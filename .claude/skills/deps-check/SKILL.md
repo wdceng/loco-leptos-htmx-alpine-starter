@@ -1,6 +1,6 @@
 ---
 name: deps-check
-description: Use when the maintainer asks to check the project's crates for bugs, issues or advisories ("check every crate we use", "is anything upstream hurting us", "what is fixed and not released", "what should we avoid"), or before a release. One pass over every dependency: the framework stacks through their own deps-check skills, then the project's other direct crates' upstream issues and every crate's advisories, each finding matched to the project's code and given one verdict (act now, avoid, wait, upgrade, nothing, unknown). Read-only; the project's list (.claude/deps.md) carries the watch list, the accepted advisories and the workarounds from run to run. Upgrades themselves are /cargo's.
+description: Use when the maintainer asks to check the project's crates for bugs, issues or advisories ("check every crate we use", "is anything upstream hurting us", "what is fixed and not released", "what should we avoid"), or before a release. One pass over every dependency: the framework stacks through their own deps-check skills, then the project's other direct crates' upstream issues and every crate's advisories, each finding matched to the project's code and given one verdict (act now, avoid, wait, upgrade, nothing, unknown). Read-only; the project's list (.claude/deps.md) carries the watch list, the accepted advisories and the workarounds from run to run. Upgrades themselves are /deps-upgrades'.
 ---
 
 # Dependency check
@@ -19,7 +19,7 @@ Read `.claude/deps.md` in the project's root: the crates it watches beyond the s
 - **The stacks**, through their own skills, run first and reported in their tier: `/loco-deps-check`, `/leptos-deps-check`, `/tauri-deps-check`, `/htmx-deps-check`, `/alpine-deps-check`, each where the project uses it (the list). A crate one of them covers is not checked again here.
 - **The project's own direct dependencies** no stack covers (the root's `[workspace.dependencies]` and each member's `[dependencies]`): their issues, in full.
 - **Every crate in each lock**, direct or not: advisories and yanked versions alone. Hundreds of crates: their issue trackers are not read.
-- Not here: which upgrades are safe (`/cargo`), the tools (`/tools`), a review of a crate's code (`cargo vet`, on the maintainer's word only).
+- Not here: which upgrades are safe (`/deps-upgrades`), the tools (`/tools`), a review of a crate's code (`cargo vet`, on the maintainer's word only).
 
 ## Steps
 
@@ -48,7 +48,7 @@ Automated reachability (OSV-Scanner's Rust call analysis) is experimental and ru
 | act now | reaches the project, harmful, and something can be done today (a fixed release past its two weeks, a config, a workaround) |
 | avoid | an API, feature or pattern to stay off until fixed: named, with a guard test proposed for the guard file |
 | wait | fixed upstream, not usable yet: the release that has it, or "unreleased", and the date it qualifies |
-| upgrade | the fix is in a release two weeks old: the version, handed to `/cargo`'s edits |
+| upgrade | the fix is in a release two weeks old: the version, handed to `/deps-upgrades`' edits |
 | nothing | does not reach the project, with the reason |
 | unknown | neither shown, with what would settle it |
 
