@@ -19,7 +19,7 @@ Read `.claude/tools.md` in the project's root: the machines by role and what eac
 - **The tools:** each project's prerequisites.md, its Install, Optional and Browsers and devices sections: every install line there is a tool. Merged into one list, each tool with the projects that need it. This skill keeps no list of its own (Rule no. 1); a tool found in use but missing from every prerequisites.md is reported, not added.
 - **The rules:** each project's Updates section (the starter's: monthly, the first Monday; a release at least two weeks old; security fixes at once; the development Mac first, then one Android lane, then the test machine; one major upgrade at a time; never while the browser lanes run; the way back kept). Where two projects' rules differ, the stricter wins and the report says so.
 - **Pins and pairs:** where a prerequisites.md states them, beside their tool (an emulator build, sqlx-cli, tauri-cli, the low bar's versions, Appium and its XCUITest driver). Two projects pinning one tool differently is a clash on a shared machine: ⚠️. A pin the machines show but no prerequisites.md states goes in the report's last line.
-- **The crates are not tools:** `/cargo` covers the upgrades, the `*-deps-check` skills the upstream bugs.
+- **The crates are not tools:** `/deps-upgrades` covers the upgrades, the `*-deps-check` skills the upstream bugs.
 - **A testing period:** if the maintainer has called one in any project (the maintainer's word, or that project's memory notes), everything is read but every "to do" is "wait".
 
 ## Reading
@@ -68,7 +68,7 @@ From each tool's own channel, with its release date: crates.io for the cargo too
 - One table, grouped by stage (write, build, test, package, sign, ship, run, the system): `Tool | Used by | Development Mac | Test machine | Server | Latest (date) | To do`.
 - Then the commands, one `&&` pipeline a machine, each a block of its own with its check: the development Mac's first, then one Android lane of a project that has one (`e2e/run.sh android`), then the test machine's. Only the ⬆️, 🔒 and ⚠️ rows; never a pinned one.
 - Then each box's line for the maintainer, with its check.
-- Then one line: what no prerequisites.md states, and `/cargo` for the crates.
+- Then one line: what no prerequisites.md states, and `/deps-upgrades` for the crates.
 - What another project's session installed for a while is listed with that session's name and left alone.
 
 ## Outstanding and verdict

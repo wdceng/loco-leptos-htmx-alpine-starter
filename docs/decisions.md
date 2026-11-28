@@ -546,10 +546,12 @@ change of mind gets a new line, and the old one moves to
 ## Working
 
 - 2026-11-19: **The maintainer's skills live here too, generic.**
-  `.claude/skills/` holds the review, the audits (security, UX, native),
-  the dependency and upgrade checks, the tools check and the coverage
-  check, each the method alone; what is the starter's own is in a list
-  beside them (`.claude/review.md`, `security.md`, `ux.md`, `native.md`,
+  `.claude/skills/` holds the review, the audits (security, UX, native,
+  SEO since 2026-11-29), the dependency and upgrade checks
+  (`/deps-upgrades`, every kind, in place of the crates-only `/cargo`
+  since 2026-11-29), the tools check and the coverage check, each the
+  method alone; what is the starter's own is in a list beside them
+  (`.claude/review.md`, `security.md`, `ux.md`, `native.md`, `seo.md`,
   `deps.md`, `tools.md`, `coverage.md`), which a new project rewrites for
   itself. Public and copied, so a guard keeps other projects' names,
   machines and addresses out (`tests/one_job.rs`); those stay in the
