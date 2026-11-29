@@ -345,6 +345,27 @@ impl Page {
         })
     }
 
+    /// The detached nodes still kept in trees whose root carries
+    /// `attribute`, once the garbage is collected: what a test tagged
+    /// before it left the page.
+    pub async fn held_tagged(&self, attribute: &str) -> WebDriverResult<usize> {
+        self.devtools("HeapProfiler.collectGarbage", json!({}))
+            .await?;
+        self.dom_ready().await?;
+        let found = self.devtools("DOM.getDetachedDomNodes", json!({})).await?;
+        Ok(found["detachedNodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|tree| {
+                tree["treeNode"]["attributes"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|name| name == attribute))
+            })
+            .map(|tree| tree["retainedNodeIds"].as_array().map_or(0, Vec::len))
+            .sum())
+    }
+
     /// A DevTools command on the page's session, Chrome's and Edge's alone:
     /// a test that needs one skips the other browsers first
     /// ([`Browser::has_devtools`]).

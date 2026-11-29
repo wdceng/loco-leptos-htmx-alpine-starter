@@ -250,6 +250,8 @@ async fn the_shell_moves_between_pages_in_place() {
             .unwrap_or_else(|| panic!("no page region:\n{body}"));
         assert!(region.contains("hx-boost:inherited"), "{region}");
         assert!(region.contains("hx-history-elt"), "{region}");
+        // An Alpine root, so the first page's region is let go as it leaves.
+        assert!(region.contains(r#"x-data="""#), "{region}");
         for status in [400, 403, 404, 405, 408, 413, 415, 500] {
             assert!(
                 region.contains(&format!("hx-status:{status}:inherited")),
