@@ -11,6 +11,9 @@
     "tailwind-csstree": "^0.4.2",
     "typescript": "^7.0.2"
   },
+  "overrides": {
+    "brace-expansion": "5.0.13"
+  },
   "engines": {
     "node": ">=24"
   }
