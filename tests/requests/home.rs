@@ -1,7 +1,7 @@
 use app::{
     app::App,
     controllers::home::DESCRIPTION,
-    paths::assets::js::SAFE_AREA_JS,
+    paths::assets::{favicon::ANDROID_CHROME_192X192_PNG, js::SAFE_AREA_JS},
     views::layout::{APP_NAME, OG_LOCALE},
 };
 use chrono::Datelike;
@@ -86,7 +86,7 @@ async fn home_renders_html() {
 /// shell: the title and description the page names, its address absolute
 /// from `server.host`, without the query, so a mail link's token never
 /// lands in a preview. No picture in the template (`OG_IMAGE`), so the
-/// small card; no canonical link unless a page names one.
+/// small card; no canonical link unless a page names one (the reset page).
 #[tokio::test]
 #[serial]
 async fn every_page_carries_its_link_preview() {
@@ -104,9 +104,9 @@ async fn every_page_carries_its_link_preview() {
             assert!(home.contains(&wanted), "{wanted}:\n{home}");
         }
         assert!(!home.contains("og:image"), "{home}");
-        assert!(!home.contains(r#"rel="canonical""#), "{home}");
 
         let reset = request.get("/reset?token=s3cret").await.text();
+        assert!(!reset.contains(r#"rel="canonical""#), "{reset}");
         assert!(
             reset.contains(r#"<meta property="og:url" content="http://localhost:5150/reset">"#),
             "{reset}"
@@ -121,6 +121,43 @@ async fn every_page_carries_its_link_preview() {
             !reset.contains("token=s3cret"),
             "the address with its token:\n{reset}"
         );
+    })
+    .await;
+}
+
+/// Each indexable page names its own address as its canonical, absolute
+/// and without the query, so `?utm_source=…` makes no second page in
+/// search; the preview's `og:url` is the same address.
+#[tokio::test]
+#[serial]
+async fn each_indexable_page_names_its_own_canonical() {
+    request::<App, _, _>(|request, _ctx| async move {
+        for path in ["/", "/login", "/register", "/forgot"] {
+            let body = request.get(&format!("{path}?utm_source=x")).await.text();
+            let address = format!("http://localhost:5150{path}");
+            for wanted in [
+                format!(r#"<link rel="canonical" href="{address}">"#),
+                format!(r#"<meta property="og:url" content="{address}">"#),
+            ] {
+                assert!(body.contains(&wanted), "{path}: {wanted}:\n{body}");
+            }
+            assert!(!body.contains("utm_source"), "{path}:\n{body}");
+        }
+    })
+    .await;
+}
+
+/// Search results want an icon larger than 48px (Google's favicon guide):
+/// the head links the 192px one.
+#[tokio::test]
+#[serial]
+async fn the_head_links_an_icon_larger_than_48px() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let body = request.get("/").await.text();
+        let wanted = format!(
+            r#"<link rel="icon" type="image/png" sizes="192x192" href="{ANDROID_CHROME_192X192_PNG}">"#
+        );
+        assert!(body.contains(&wanted), "{wanted}:\n{body}");
     })
     .await;
 }
