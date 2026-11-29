@@ -592,7 +592,8 @@ The phones:
 - **Android files not as generated:** `MainActivity.kt` (the status
   bar's colour, the system's buttons at a day-night switch), the
   libraries in `app/build.gradle.kts` (`core-ktx`, `webkit`, `appcompat`,
-  `material`, the two test ones), the Kotlin plugin in `build.gradle.kts`,
+  `material`, the two test ones), the Android and Kotlin plugins in
+  `build.gradle.kts`, the Gradle wrapper's version,
   `AndroidManifest.xml` (`taskAffinity`, backups off) and
   `res/xml/data_extraction_rules.xml`. A new `android init` overwrites
   all but the last: bring them back. The tests
@@ -635,8 +636,9 @@ The phones:
   `MainActivity.kt`. The template's acts on none.
 - **Android's `adb install` puts the app in the drawer only,** not on the
   home screen.
-- **Android builds with Java 21, not a Mac's default 27:** Gradle 9.6.1
-  fails on 27 ("Unsupported class file major version 71"). `screens.sh`,
+- **Android builds with Java 21, not a Mac's default 27:** Gradle before
+  9.8 failed on 27 ("Unsupported class file major version 71"); 21 is the
+  one tested here. `screens.sh`,
   `links.sh` and the app's browser-test lane set it (`app-for.sh`); without the profile line
   (`prerequisites.md`), put
   `JAVA_HOME=$(/usr/libexec/java_home -v 21)` on `cargo tauri android`.
