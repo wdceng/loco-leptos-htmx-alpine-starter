@@ -584,6 +584,10 @@ change of mind gets a new line, and the old one moves to
   all three workspaces. A security fix lifts it on its one command
   (`docs/prerequisites.md`, Updates); a full `cargo update` fails until
   that fix is two weeks old. As an islands app on this stack.
+- 2026-11-29: **npm's packages under two weeks held by `overrides`**
+  (`package.json`): npm has no age rule, so a fresh install would take
+  brace-expansion 5.1.0 (2026-11-23); held at 5.0.13, dropped once 5.1.0
+  is two weeks old. As an islands app on this stack.
 - 2026-10-03: **Generators run in a scratch `git worktree`**, their files
   brought over with editing tools, so every change shows as a diff.
 - 2026-10-05: **The maintainer commits:**

@@ -450,6 +450,8 @@ When (`docs/decisions.md`, Working):
   SDK (emulator, images, platform tools), Xcode and its Simulators.
 - **A release at least two weeks old.** A newer one waits for next month.
   For the crates cargo holds it (`.cargo/config.toml`, cargo 1.100+).
+  npm has no such rule: a package under two weeks old is held by
+  `overrides` in `package.json`, dropped once it qualifies.
 - **Security fixes at once**, outside the month: a crate's advisory, macOS.
   A crate's fix under two weeks old lifts cargo's rule on its one command:
 
