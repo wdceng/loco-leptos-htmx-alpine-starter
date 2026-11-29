@@ -25,7 +25,7 @@ async fn index(State(ctx): State<AppContext>, req: Request) -> Result<Response> 
         title: String::new(),
         description: DESCRIPTION.into(),
         robots: None,
-        canonical: None,
+        canonical: Some("/".into()),
     };
     render_page(&ctx, req, meta, || view! { <HomePage/> }).await
 }

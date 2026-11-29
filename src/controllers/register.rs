@@ -53,7 +53,7 @@ fn meta() -> PageMeta {
         title: pages::SIGN_UP.into(),
         description: "Make an account.".into(),
         robots: None,
-        canonical: None,
+        canonical: Some(PATH.into()),
     }
 }
 

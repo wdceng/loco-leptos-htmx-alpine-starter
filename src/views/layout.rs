@@ -320,9 +320,11 @@ pub struct PageMeta {
     /// no business in search results (the not-found page, the error page).
     /// `None` renders no tag: index and follow.
     pub robots: Option<&'static str>,
-    /// The page's one address for search engines and link previews,
-    /// absolute (`server.host` first): a page reached at several addresses
-    /// (a list sorted or filtered, say) names the plain one. `None`: no
+    /// The path of the page's one address for search engines and link
+    /// previews; the shell makes it absolute (`server.host` first). An
+    /// indexable page names its own, so a query (`?utm_source=…`) never
+    /// makes a second; a page reached at several addresses (a list sorted
+    /// or filtered, say) names the plain one. `None`: no
     /// `<link rel="canonical">`, and the preview's `og:url` is the address
     /// asked for, its query left out.
     pub canonical: Option<String>,
@@ -393,8 +395,8 @@ pub fn shell(
     let year = chrono::Utc::now().year();
     let title = full_title(&meta.title);
     let description = Some(meta.description).filter(|text| !text.is_empty());
-    let og_url = meta
-        .canonical
+    let canonical = meta.canonical.as_deref().map(|path| address.absolute(path));
+    let og_url = canonical
         .clone()
         .unwrap_or_else(|| address.absolute(&address.path));
     let og_image = OG_IMAGE.map(|path| address.absolute(path));
@@ -418,7 +420,7 @@ pub fn shell(
                 <title inner_html=title_text(&title)></title>
                 {description.clone().map(|content| view! { <meta name="description" content=content/> })}
                 {meta.robots.map(|content| view! { <meta name="robots" content=content/> })}
-                {meta.canonical.map(|href| view! { <link rel="canonical" href=href/> })}
+                {canonical.map(|href| view! { <link rel="canonical" href=href/> })}
                 // The link preview a chat or a social site draws (Open
                 // Graph; X reads the same tags, `twitter:card` its own):
                 // the title, the description, the address and, once the
@@ -449,6 +451,9 @@ pub fn shell(
                 <link rel="icon" href=paths::FAVICON sizes="any"/>
                 <link rel="icon" r#type="image/png" sizes="32x32" href=paths::FAVICON_32/>
                 <link rel="icon" r#type="image/png" sizes="16x16" href=paths::FAVICON_16/>
+                // The 192px one for search results, which want an icon
+                // larger than 48px (Google's favicon guide).
+                <link rel="icon" r#type="image/png" sizes="192x192" href=paths::assets::favicon::ANDROID_CHROME_192X192_PNG/>
                 <link rel="apple-touch-icon" sizes="180x180" href=paths::APPLE_TOUCH_ICON/>
                 // `use-credentials`: a browser fetches the manifest without
                 // cookies unless its link asks for them. Behind a Cloudflare
