@@ -66,7 +66,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Hash or check a password | `hashing::hash`, `verify`, `verify_dummy` | `src/hashing.rs` |
 | A public page search and AI assistants should know about: `/llms.txt` and `/sitemap.xml` read it | a line in `PUBLIC_PAGES` | `src/controllers/public_pages.rs` |
 | A page's structured data: one JSON-LD block in the head, escaped. Guarded | `PageMeta::structured`, `json_ld` | `src/views/layout.rs` |
-| An address on this site, absolute from `server.host` | `absolute` (`Address::absolute` on a page) | `src/views/layout.rs` |
+| An address on this site, absolute from `server.host`: a page's, a mail's link, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `security.txt`. Guarded | `absolute` (`Address::absolute` on a page) | `src/views/layout.rs` |
 
 ## Look
 

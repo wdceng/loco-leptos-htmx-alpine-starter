@@ -14,7 +14,7 @@ use crate::{
     models::users,
     settings::Settings,
     views::{
-        layout::APP_NAME,
+        layout::{APP_NAME, absolute},
         mail::{
             self, CodeFailuresMail, ForgotPasswordMail, MagicLinkMail, PasswordChangedMail,
             SignInCodeMail, WelcomeMail,
@@ -32,12 +32,12 @@ impl AuthMailer {
         Ok(stored::<Settings>(ctx)?.mail.from)
     }
 
-    /// The public origin the links in a mail start with: `server.host` as
-    /// configured, not Loco's `full_url()`, which appends the bind port.
-    /// Behind a reverse proxy that port is not the public one; locally the
-    /// host in the config carries the port itself.
-    fn origin(ctx: &AppContext) -> String {
-        ctx.config.server.host.trim_end_matches('/').to_string()
+    /// `path` as a mail's link: on `server.host` as configured, not Loco's
+    /// `full_url()`, which appends the bind port. Behind a reverse proxy
+    /// that port is not the public one; locally the host in the config
+    /// carries the port itself.
+    fn link(ctx: &AppContext, path: &str) -> String {
+        absolute(&ctx.config.server.host, path)
     }
 
     /// One mail to `user`, from `settings.mail.from`.
@@ -74,10 +74,9 @@ impl AuthMailer {
             .ok_or_else(|| Error::string("the user has no email verification token"))?;
         // A page whose button verifies, not Loco's API route: a scanner
         // that opens the link verifies nothing there (controllers/verify.rs).
-        let link = format!(
-            "{}{}?token={token}",
-            Self::origin(ctx),
-            crate::controllers::verify::PATH
+        let link = Self::link(
+            ctx,
+            &format!("{}?token={token}", crate::controllers::verify::PATH),
         );
         Self::send(
             ctx,
@@ -106,10 +105,9 @@ impl AuthMailer {
             .reset_token
             .as_deref()
             .ok_or_else(|| Error::string("the user has no reset token"))?;
-        let link = format!(
-            "{}{}?token={token}",
-            Self::origin(ctx),
-            crate::controllers::reset::PATH
+        let link = Self::link(
+            ctx,
+            &format!("{}?token={token}", crate::controllers::reset::PATH),
         );
         Self::send(
             ctx,
@@ -181,7 +179,7 @@ impl AuthMailer {
         user: &users::Model,
         browser: &str,
     ) -> Result<()> {
-        let link = format!("{}{}", Self::origin(ctx), crate::controllers::forgot::PATH);
+        let link = Self::link(ctx, crate::controllers::forgot::PATH);
         Self::send(
             ctx,
             user,
@@ -204,7 +202,7 @@ impl AuthMailer {
             .magic_link_token
             .as_deref()
             .ok_or_else(|| Error::string("the user has no magic link token"))?;
-        let link = format!("{}/api/auth/magic-link/{token}", Self::origin(ctx));
+        let link = Self::link(ctx, &format!("/api/auth/magic-link/{token}"));
         Self::send(
             ctx,
             user,

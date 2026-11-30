@@ -112,6 +112,10 @@ change of mind gets a new line, and the old one moves to
   [site names](https://developers.google.com/search/docs/appearance/site-names)
   and [robots.txt](https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt)
   guides, read 2026-11-30.
+- 2026-11-30: **One way to write an absolute address** (`absolute`), the
+  mails' and `security.txt`'s too, and **production refuses to boot on the
+  template's domain**: the canonicals, the sitemap, `robots.txt` and the
+  mails would name `example.com`.
 
 ## Environments and builds
 
