@@ -37,6 +37,7 @@ use tracing::{info, warn};
 use crate::{
     app::stored,
     controllers::home::DESCRIPTION,
+    cookies,
     settings::{Settings, is_local},
     views::{
         home::TAGLINE,
@@ -112,7 +113,10 @@ pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
             ctx.config.server.host
         )));
     }
-    if !on_https(&ctx.config.server.host) {
+    // The cookies' own test of https (`cookies::secure`): one answer, so a
+    // host that boots also sends `Secure` cookies; and every canonical and
+    // the sitemap name the https address search engines keep.
+    if !cookies::secure(ctx) {
         return Err(Error::Message(format!(
             "production won't start: server.host `{}` is not an https:// address. Put the site's https:// address in config/production.yaml (docs/production.md)",
             ctx.config.server.host
@@ -153,14 +157,6 @@ fn host_is_the_templates(host: &str) -> bool {
         .unwrap_or(name)
         .to_ascii_lowercase();
     name == "example.com" || name.ends_with(".example.com")
-}
-
-/// Whether the public origin is an `https://` one, so every canonical and
-/// the sitemap name the address search engines keep (Google's guide to
-/// duplicate URLs prefers https).
-fn on_https(host: &str) -> bool {
-    host.get(..8)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
 }
 
 /// Whether a value of the app's own is still the template's: its `TODO`
@@ -307,15 +303,6 @@ mod tests {
         assert!(!host_is_the_templates("https://shop.hr"));
         assert!(!host_is_the_templates("https://counterexample.com"));
         assert!(!host_is_the_templates("https://example.com.hr"));
-    }
-
-    #[test]
-    fn only_an_https_domain_passes() {
-        assert!(on_https("https://shop.hr"));
-        assert!(on_https("HTTPS://shop.hr/"));
-        assert!(!on_https("http://shop.hr"));
-        assert!(!on_https("shop.hr"));
-        assert!(!on_https(""));
     }
 
     #[test]

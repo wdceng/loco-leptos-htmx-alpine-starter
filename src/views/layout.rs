@@ -295,16 +295,11 @@ pub fn NextSteps(links: Vec<(&'static str, &'static str)>) -> impl IntoView {
     }
 }
 
-/// The browser tab's title: the page's own name, then the app's. An empty
-/// name is the app's alone. The one place the app's name
-/// joins a title, the 429 page's too.
+/// The browser tab's title: the page's own name, then the app's. The one
+/// place the app's name joins a title, the 429 page's too.
 #[must_use]
 pub fn full_title(name: &str) -> String {
-    if name.is_empty() {
-        APP_NAME.to_string()
-    } else {
-        format!("{name} | {APP_NAME}")
-    }
+    format!("{name} | {APP_NAME}")
 }
 
 /// Per-page values that go straight into `<head>`. The controller knows
@@ -572,7 +567,7 @@ pub fn shell(
                         <a href="/" class="inline-flex min-h-11 items-center font-semibold">
                             {APP_NAME}
                         </a>
-                        <a href=login::PATH class="inline-flex min-h-11 items-center">
+                        <a href=login::PATH class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap">
                             {pages::SIGN_IN}
                         </a>
                     </header>
@@ -617,7 +612,6 @@ mod tests {
     #[test]
     fn a_title_is_the_pages_name_then_the_apps() {
         assert_eq!(full_title("Reset"), format!("Reset | {APP_NAME}"));
-        assert_eq!(full_title(""), APP_NAME);
     }
 
     #[test]

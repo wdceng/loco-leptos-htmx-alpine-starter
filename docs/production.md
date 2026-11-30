@@ -408,6 +408,7 @@ ssh <server> "systemd-analyze security app-prod --no-pager | tail -1"
 | `settings.mail.from is not a sender` | `MAILER_FROM` must read `Name <address>` |
 | `production won't start: MAILER_HOST, … empty or still replace_me` | a secret is set but not filled in (`src/deploy_checks.rs`) |
 | `production won't start: server.host is still …example.com` | the default in `config/production.yaml` never changed |
+| `production won't start: server.host … is not an https:// address` | `host:` in `config/production.yaml` without `https://` |
 | `invalid settings: block: failed to parse timezone` | `nightly_restart.zone` isn't an IANA name (`UTC`, `Europe/Zagreb`) |
 | `settings.nightly_restart.hour must be 0 to 23` | restart hour out of range |
 | `unable to open database file` | `StateDirectory=` or `DATABASE_URL=` missing |
@@ -826,6 +827,9 @@ proxy.
 
 - Leave out the firewall loop, `import origin_check` and the `header_up`
   line.
+- Leave out the two `:80` addresses: Caddy then answers `http://` itself
+  with a redirect to https, the address search engines keep. Go-live step
+  4's `curl` check shows it.
 - Switch to `X-Forwarded-For`, which Loco calls `RightmostXForwardedFor`:
   extend `KeySource` and its config-to-key mapping in
   `src/middleware/rate_limit.rs`, and update the limiter's request tests and
