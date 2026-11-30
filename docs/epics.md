@@ -43,4 +43,4 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t3 | Merged | Android's activity library 1.10.1 to 1.13.0: its edge-to-edge now follows a configuration change itself, and a test of Back, rebuilt in 1.12 | bec9a06 |
 | E2t4 | Merged | A note to the sister app's session: its own edge-to-edge call under activity 1.13 | none, a message |
 | E2t5 | Waiting | Loco 1.4.0, two weeks old on 2026-12-14 | |
-| E2t6 | Planning | The app lane's offline start page test: in airplane mode the app never goes to its start page; fails on main too | |
+| E2t6 | Ready | The start page offline: the manifest's `ACCESS_NETWORK_STATE`, so the webview knows it is offline and says "No internet connection"; its test starts the app offline | |

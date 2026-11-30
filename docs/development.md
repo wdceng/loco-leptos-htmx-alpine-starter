@@ -596,7 +596,8 @@ The phones:
   `app/build.gradle.kts` (`core-ktx`, `webkit`, `appcompat`,
   `activity-ktx`, `material`, the two test ones), the Android and Kotlin plugins in
   `build.gradle.kts`, the Gradle wrapper's version,
-  `AndroidManifest.xml` (`taskAffinity`, backups off) and
+  `AndroidManifest.xml` (`taskAffinity`, backups off, `ACCESS_NETWORK_STATE`
+  for the webview's `navigator.onLine`) and
   `res/xml/data_extraction_rules.xml`. A new `android init` overwrites
   all but the last: bring them back. The tests
   in `src-tauri/src/lib.rs` hold the manifest's.
