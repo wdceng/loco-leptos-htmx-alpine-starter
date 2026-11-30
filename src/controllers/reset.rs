@@ -62,6 +62,7 @@ fn meta() -> PageMeta {
         robots: Some("noindex"),
         canonical: None,
         structured: None,
+        signed_in: false,
     }
 }
 

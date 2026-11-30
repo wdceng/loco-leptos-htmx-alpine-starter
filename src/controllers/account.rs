@@ -100,6 +100,8 @@ fn meta() -> PageMeta {
         robots: Some("noindex"),
         canonical: None,
         structured: None,
+        // Behind `Signed`: only a signed-in person sees it.
+        signed_in: true,
     }
 }
 

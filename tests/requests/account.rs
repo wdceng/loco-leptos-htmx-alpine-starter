@@ -58,6 +58,43 @@ async fn nobody_signed_in_is_sent_to_the_sign_in() {
     .await;
 }
 
+/// The shell's header on `body`, from its tag to its end.
+fn header(body: &str) -> &str {
+    let start = body
+        .find("<header")
+        .unwrap_or_else(|| panic!("no header: {body}"));
+    let end = body[start..]
+        .find("</header>")
+        .unwrap_or_else(|| panic!("no header's end: {body}"));
+    &body[start..start + end]
+}
+
+/// The header links the sign-in on a page anyone may see, never on one
+/// that knows its visitor is signed in: the account page, and the sign-in
+/// page while signed in.
+#[tokio::test]
+#[serial]
+async fn a_signed_in_page_links_no_sign_in() {
+    request::<App, _, _>(|request, ctx| async move {
+        user(&ctx, EMAIL, true).await;
+        let cookie = session_cookie(&request, EMAIL, MAC).await;
+        let link = r#"href="/login""#;
+        for path in ["/account", "/login"] {
+            let body = request
+                .get(path)
+                .add_header("cookie", cookie.clone())
+                .await
+                .text();
+            assert!(!header(&body).contains(link), "{path}: {}", header(&body));
+        }
+        for path in ["/", "/login"] {
+            let body = request.get(path).await.text();
+            assert!(header(&body).contains(link), "{path}: {}", header(&body));
+        }
+    })
+    .await;
+}
+
 /// The page lists where the user is signed in, this browser marked; one
 /// other signed out by its button, then every other.
 #[tokio::test]

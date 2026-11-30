@@ -39,6 +39,7 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
         robots: Some("noindex"),
         canonical: None,
         structured: None,
+        signed_in: false,
     };
     render_private_page(&ctx, req, meta, StatusCode::OK, || {
         view! { <PartsPage /> }

@@ -66,6 +66,7 @@ async fn miss(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
         robots: Some("noindex"),
         canonical: None,
         structured: None,
+        signed_in: false,
     };
     let mut res = render_page(&ctx, req, meta, || view! { <NotFoundPage/> }).await?;
     *res.status_mut() = StatusCode::NOT_FOUND;
