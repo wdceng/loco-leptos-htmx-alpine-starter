@@ -664,7 +664,9 @@ change of mind gets a new line, and the old one moves to
   `onConfigurationChanged`. It reads the scheme once a call, and the
   activity outlives the switch (`uiMode` in `configChanges`), so the
   buttons stayed light under a dark page. From an islands app on this
-  stack.
+  stack. Since 2026-11-30 androidx does it: activity 1.13 sets the bars
+  again at every configuration change, and the app's own second call is
+  gone.
 - 2026-10-29: **The app hands calls, mails and texts to the system.** On
   Android the webview opened a footer's phone number itself and showed
   its error page with no way back. `tauri-plugin-opener`, used from Rust

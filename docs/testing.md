@@ -441,8 +441,9 @@ started; the chromedriver of the webview's own version
 through adb (`e2e/src/device.rs`). It runs the boot test and
 `e2e/tests/app.rs` alone, which every other lane leaves out; in no family:
 the start page handing over, its "No internet connection" in airplane
-mode and its handover once the network is back, and another site's link
-going to the system.
+mode and its handover once the network is back, another site's link
+going to the system, the system's buttons through a day-night switch, and
+Back: the page before, then the app to the background, its process kept.
 As an islands app on this stack tests its own.
 
 - **The emulator draws in software there** (`-gpu swiftshader_indirect`):
