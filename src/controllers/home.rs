@@ -44,6 +44,7 @@ async fn index(State(ctx): State<AppContext>, req: Request) -> Result<Response> 
         robots: None,
         canonical: Some(PATH.into()),
         structured: Some(website(&ctx.config.server.host)),
+        signed_in: false,
     };
     render_page(&ctx, req, meta, || view! { <HomePage/> }).await
 }

@@ -329,6 +329,11 @@ pub struct PageMeta {
     /// structured data intro), made by [`json_ld`] alone: the home page's
     /// `WebSite` (controllers/home.rs). `None` renders none.
     pub structured: Option<JsonLd>,
+    /// A page only a signed-in person sees, which knows it: `/account`, the
+    /// sign-in page while signed in. The header's sign-in link is left out
+    /// there; every other page links it, whoever asks (a page that may be
+    /// cached can't know).
+    pub signed_in: bool,
 }
 
 /// A JSON-LD block's text, safe inside `<script>`, made by [`json_ld`]
@@ -431,6 +436,7 @@ pub fn shell(
     let title = full_title(&meta.title);
     let description = Some(meta.description).filter(|text| !text.is_empty());
     let canonical = meta.canonical.as_deref().map(|path| address.absolute(path));
+    let signed_in = meta.signed_in;
     let og_url = canonical
         .clone()
         .unwrap_or_else(|| address.absolute(&address.path));
@@ -561,15 +567,17 @@ pub fn shell(
                     // Below a status bar lying over the page, the app's
                     // webview on a phone (`--safe-area-top`). The sign-in
                     // linked from every page, so a crawler reaches it from
-                    // the home page (Google's link guide); signed in, the
-                    // page says who is.
+                    // the home page (Google's link guide), but a page that
+                    // knows its visitor is signed in (`signed_in`).
                     <header class=format!("{COLUMN} flex items-center justify-between gap-4 pt-[calc(1.5rem+var(--safe-area-top))] pb-6")>
                         <a href="/" class="inline-flex min-h-11 items-center font-semibold">
                             {APP_NAME}
                         </a>
-                        <a href=login::PATH class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap">
-                            {pages::SIGN_IN}
-                        </a>
+                        {(!signed_in).then(|| view! {
+                            <a href=login::PATH class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap">
+                                {pages::SIGN_IN}
+                            </a>
+                        })}
                     </header>
                     <main id="content" tabindex="-1" class=format!("{COLUMN} py-16 outline-hidden")>
                         {page}
@@ -623,6 +631,7 @@ mod tests {
             robots: None,
             canonical: None,
             structured: None,
+            signed_in: false,
         };
         assert_eq!(
             full_title(&meta.refused().title),
