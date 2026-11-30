@@ -27,6 +27,6 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t5 | Merged | A lazy island's chunk refused once wakes it after a move home: its test | 09cedc8 |
 | E1t6 | Merged | The home page's `WebSite` JSON-LD; `/sitemap.xml`; production's `robots.txt` naming it; one list of public pages | a1c4756 |
 | E1t6s2 | Merged | Every absolute address one way (`absolute`), guarded; production refuses to boot on the template's domain | afe069f |
-| E1t7 | Coding | Go-live: Search Console, the sitemap submitted, Bing, PageSpeed, in the deploy docs | |
-| E1t8 | Planning | A long-files guard: 800 lines before the tests, the long ones named with their reason | |
-| E1t9 | Planning | Keeping the test Mac awake during long runs: public docs or the maintainer's own file | |
+| E1t7 | Merged | Go-live: Search Console, the sitemap submitted, Bing, PageSpeed, in production's deploy doc; the epics' ids guarded | 74219ea |
+| E1t8 | Merged | A long-files guard: 800 lines before the tests, the long ones named with their reason | 7b9f596 |
+| E1t9 | Merged | Keeping the test Mac awake during long runs: in the maintainer's own file, kept out of git | none, no commit |
