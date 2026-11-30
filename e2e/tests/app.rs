@@ -3,13 +3,16 @@
 //! over to the site, another site's link leaving the app for the system
 //! while the app stays on its page (src-tauri/src/lib.rs, `destination`),
 //! the system's buttons through a day-night switch, and Back: the page
-//! before, then the app to the background. Each starts the app afresh and attaches to its webview;
-//! the system's side through adb (e2e/src/device.rs). Skipped in every
+//! before, then the app to the background. Each starts the app afresh, one
+//! of them offline, and attaches to its webview; the system's side through
+//! adb (e2e/src/device.rs). Skipped in every
 //! other lane. As an islands app on this stack tests its own.
 
 use std::time::{Duration, Instant};
 
-use app_e2e::{Page, RESET, WebDriverError, WebDriverResult, app_package, browse_app};
+use app_e2e::{
+    Page, RESET, WebDriverError, WebDriverResult, app_package, browse_app, browse_app_offline,
+};
 
 /// The page at `path` on the lane's site, its islands awake: where the
 /// app's start page hands over to.
@@ -40,30 +43,25 @@ async fn the_app_opens_the_site_from_its_start_page() {
     .await;
 }
 
-/// With no network the start page says so, and goes on to the site once
-/// the network is back (src-tauri/offline/index.html): the start page
-/// opened again in the app's webview, the device's airplane mode on, and
-/// off again whatever happened.
+/// Opened with no network, the start page says so, and goes on to the site
+/// once the network is back (src-tauri/offline/index.html): the app started
+/// with the device's airplane mode on and the lane's own way to the site cut
+/// (its `adb reverse`, which airplane mode leaves up), as a person opens it
+/// with no signal. "No internet", not "not reachable", needs the webview to
+/// follow the network (the manifest's `ACCESS_NETWORK_STATE`).
 #[tokio::test]
 async fn the_start_page_says_no_internet_and_goes_on_once_its_back() {
-    browse_app(|page| async move {
-        arrives(&page, "/").await?;
-        page.airplane(true).await?;
-        let offline = async {
-            page.eval("setTimeout(() => location.assign('http://tauri.localhost/index.html'))")
-                .await?;
-            page.until_within(
-                "the start page saying no internet",
-                "const problem = document.getElementById('problem');
-                 return !!problem && !problem.hidden
-                     && document.getElementById('problem-title').textContent === 'No internet connection'",
-                Duration::from_secs(30),
-            )
-            .await
-        }
-        .await;
+    browse_app_offline(|page| async move {
+        page.until_within(
+            "the start page saying no internet",
+            "const problem = document.getElementById('problem');
+             return !!problem && !problem.hidden
+                 && document.getElementById('problem-title').textContent === 'No internet connection'",
+            Duration::from_secs(30),
+        )
+        .await?;
+        page.site_forwarded(true).await?;
         page.airplane(false).await?;
-        offline?;
         arrives(&page, "/").await
     })
     .await;

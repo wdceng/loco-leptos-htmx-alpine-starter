@@ -102,6 +102,33 @@ where
     browse(test).await;
 }
 
+/// [`browse_app`] with the app started offline, as a person opens it with
+/// no signal: the device cut off from the site first
+/// ([`crate::device::Offline`]), and put back after the test whatever
+/// happened. The test may put it back itself sooner.
+pub async fn browse_app_offline<F, Fut>(test: F)
+where
+    F: FnOnce(Page) -> Fut,
+    Fut: Future<Output = WebDriverResult<()>> + Send + 'static,
+{
+    let run = Run::from_env();
+    if run.browser != Browser::App {
+        skipped(
+            &run.dir,
+            &test_name(),
+            run.browser,
+            "the app's test, this lane a browser's",
+        );
+        return;
+    }
+    let _offline = crate::device::Offline::start(&run)
+        .unwrap_or_else(|why| panic!("the device not cut off: {why}"));
+    if let Err(why) = crate::device::launch(&run).await {
+        panic!("the app did not start: {why}");
+    }
+    browse(test).await;
+}
+
 /// Open a session in the run's browser, run `test` with its page, and close
 /// the session whatever happened: a failure or a panic is passed on after
 /// the session is gone. A test that passed still fails when its page logged

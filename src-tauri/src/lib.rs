@@ -450,6 +450,21 @@ mod tests {
         );
     }
 
+    /// The webview knows when the phone is offline, so the start page says
+    /// "No internet connection" rather than "not reachable": Android's
+    /// WebView follows the network only for an app that may read its state
+    /// (Chromium's `StartupTasks`, 2026-11-30).
+    #[test]
+    fn android_lets_the_webview_follow_the_network() {
+        let manifest = include_str!("../gen/android/app/src/main/AndroidManifest.xml");
+        assert!(
+            manifest.contains(
+                r#"<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />"#
+            ),
+            "{manifest}"
+        );
+    }
+
     /// The launch looks like the start page it opens on, by day and at
     /// night: Android's window and splash, and the iPhone's launch screen,
     /// in the start page's surface (`--surface`, offline/index.html, which
