@@ -102,6 +102,16 @@ change of mind gets a new line, and the old one moves to
   [`CookieManager.flush`](https://developer.android.com/reference/android/webkit/CookieManager#flush())
   and the [splash screen](https://developer.android.com/develop/ui/views/launch/splash-screen),
   read 2026-11-25.
+- 2026-11-30: **Search reads one list of public pages** (`PUBLIC_PAGES`):
+  `/sitemap.xml` and `/llms.txt` both build from it, each page its own
+  canonical, and production's `/robots.txt` names the sitemap. No
+  `<lastmod>`: Google reads it only where it is accurate. The home page
+  names the site in a `WebSite` JSON-LD block, the shell's one block,
+  escaped by `json_ld`. As an islands app on this stack does it. Sources:
+  Google's [sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap),
+  [site names](https://developers.google.com/search/docs/appearance/site-names)
+  and [robots.txt](https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt)
+  guides, read 2026-11-30.
 
 ## Environments and builds
 

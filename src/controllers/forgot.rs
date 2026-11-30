@@ -48,6 +48,7 @@ fn meta() -> PageMeta {
         description: "Get a link to choose a new password.".into(),
         robots: None,
         canonical: Some(PATH.into()),
+        structured: None,
     }
 }
 

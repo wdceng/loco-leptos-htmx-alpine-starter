@@ -127,6 +127,17 @@ fn every_title_gets_the_apps_name_from_the_shell() {
     }
 }
 
+/// Structured data is the shell's one block (`PageMeta::structured`), its
+/// text made by `json_ld`, never a page's own `<script>` (2026-11-30).
+#[test]
+fn every_structured_data_block_is_the_shells() {
+    assert_one_home(
+        "application/ld+json",
+        &["views/layout.rs"],
+        "`PageMeta::structured` and `json_ld` (views/layout.rs)",
+    );
+}
+
 /// A page's heading and a page that only tells something: four pages wrote
 /// the heading's classes, the line under it and the way home themselves
 /// until 2026-10-21.

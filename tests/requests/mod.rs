@@ -18,6 +18,7 @@ mod roles;
 mod security_headers;
 mod security_txt;
 mod sign_in_code;
+mod sitemap;
 mod stack;
 mod up;
 mod verify;

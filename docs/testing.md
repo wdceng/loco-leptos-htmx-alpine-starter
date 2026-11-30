@@ -164,6 +164,11 @@ so the suite runs in about a second.
 - `tests/requests/llms.rs`: `/llms.txt` is Markdown starting with
   `# APP_NAME`, its links start with `server.host`, and each one answers
   200.
+- `tests/requests/sitemap.rs`: `/sitemap.xml` is XML, its addresses the
+  public pages on `server.host`.
+- `tests/requests/home.rs`: each public page names its own canonical and
+  is never `noindex`; the home page alone carries the `WebSite` JSON-LD
+  block, its name and URL.
 - Robots tags and the manifest: the home page has no
   `<meta name="robots">` and its manifest link asks for credentials
   (`home.rs`); the 404 and error pages say `noindex` (`not_found.rs`,
@@ -215,8 +220,13 @@ so the suite runs in about a second.
   `/pkg/app.css`.
 - `src/controllers/llms.rs`: the body starts with the app name and the
   description, and a host with a trailing `/` gives no `//` in the links.
-- `src/controllers/robots.rs`: `/robots.txt` on production (`Allow: /`) and
-  on staging. The harness only boots the `test` environment.
+- `src/controllers/robots.rs`: `/robots.txt` on production (`Allow: /` and
+  its `Sitemap:` line) and on staging. The harness only boots the `test`
+  environment.
+- `src/controllers/sitemap.rs`: every public page listed absolute, no
+  `//`, and an address escaped.
+- `src/views/layout.rs`: a JSON-LD block's words can't end it
+  (`</script>`) and it reads back the same.
 - `src/views/mail.rs`: a mail is a whole HTML document with its link and no
   `<!>` hydration markers, and markup in a visitor's name arrives escaped.
 - `src/deploy_checks.rs`: real secret values pass, and empty, blank and

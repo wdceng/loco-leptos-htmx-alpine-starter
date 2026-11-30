@@ -67,6 +67,7 @@ fn meta() -> PageMeta {
         // A page reached from a mail, never from a search.
         robots: Some("noindex"),
         canonical: None,
+        structured: None,
     }
 }
 
