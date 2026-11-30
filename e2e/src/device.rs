@@ -128,6 +128,16 @@ impl Page {
             .map(drop)
     }
 
+    /// The app's process id, on top or in the background; `None` when it
+    /// doesn't run (`pidof` finds none).
+    pub async fn app_pid(&self) -> WebDriverResult<Option<String>> {
+        let pid = self
+            .on_device(&["shell", "pidof", &app_package()])
+            .await
+            .unwrap_or_default();
+        Ok(Some(pid.trim().to_owned()).filter(|pid| !pid.is_empty()))
+    }
+
     /// The package Android shows on top, by its resumed activity; empty in
     /// the moment between two (as `src-tauri/links.sh` reads it).
     pub async fn on_top(&self) -> WebDriverResult<String> {

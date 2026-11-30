@@ -1,14 +1,15 @@
 //! The Android app's own tests, the app lane's alone (`e2e/run.sh app`):
 //! what the app does that no browser lane sees, its start page handing
-//! over to the site, and another site's link leaving the app for the
-//! system while the app stays on its page (src-tauri/src/lib.rs,
-//! `destination`). Each starts the app afresh and attaches to its webview;
+//! over to the site, another site's link leaving the app for the system
+//! while the app stays on its page (src-tauri/src/lib.rs, `destination`),
+//! the system's buttons through a day-night switch, and Back: the page
+//! before, then the app to the background. Each starts the app afresh and attaches to its webview;
 //! the system's side through adb (e2e/src/device.rs). Skipped in every
 //! other lane. As an islands app on this stack tests its own.
 
 use std::time::{Duration, Instant};
 
-use app_e2e::{Page, WebDriverError, WebDriverResult, app_package, browse_app};
+use app_e2e::{Page, RESET, WebDriverError, WebDriverResult, app_package, browse_app};
 
 /// The page at `path` on the lane's site, its islands awake: where the
 /// app's start page hands over to.
@@ -102,8 +103,45 @@ async fn another_sites_link_goes_to_the_system_and_the_app_stays() {
     .await;
 }
 
+/// Android's Back in the app: the page before, through Tauri's own Back
+/// (`AppPlugin`, on androidx's dispatcher), then, with no page left, the
+/// app to the background (`MainActivity.onBackPressed`), the same process
+/// still there a few seconds later: a finished activity's end
+/// (`onDestroy`) comes only after the launcher is on top. The path androidx
+/// rebuilt on its NavigationEvent in activity 1.12.
+#[tokio::test]
+async fn back_goes_to_the_page_before_then_the_app_to_the_background() {
+    browse_app(|page| async move {
+        arrives(&page, "/").await?;
+        page.add_link(RESET).await?;
+        page.move_to("#e2e-link", RESET).await?;
+        page.system_back().await?;
+        page.until(
+            "Back to the page before",
+            "return location.pathname === '/'",
+        )
+        .await?;
+        let app = app_package();
+        assert_eq!(page.on_top().await?, app, "the app still on top");
+        let pid = page.app_pid().await?;
+        assert!(pid.is_some(), "the app's process before the last Back");
+        page.system_back().await?;
+        page.until_on_top(
+            "another app than this one",
+            |top| !top.is_empty() && top != app,
+            Duration::from_secs(20),
+        )
+        .await?;
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        assert_eq!(page.app_pid().await?, pid, "the app ended, not sent back");
+        Ok(())
+    })
+    .await;
+}
+
 /// Android's buttons at the foot follow a day-night switch while the app
-/// runs, as they are at a start (`MainActivity.onConfigurationChanged`).
+/// runs, as they are at a start (androidx's `enableEdgeToEdge`, set again
+/// at every configuration change since activity 1.13).
 /// The emulator back on the day's after, whatever the result.
 #[tokio::test]
 async fn the_system_buttons_follow_the_night() {

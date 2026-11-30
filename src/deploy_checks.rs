@@ -7,9 +7,10 @@
 //!   `docs/production.md` writes into `secrets.production.env`) refuses the
 //!   boot, and so does `settings.security.contact` still at the template's
 //!   `example.com`: `security.txt` would send reports nowhere; so does
-//!   `server.host` still at it: the canonicals, the sitemap, `robots.txt`
-//!   and the mails' links would name another site; and so do
-//!   the app's name and description still the template's `TODO`. Dev-server
+//!   `server.host` still at it, or not `https://`: the canonicals, the
+//!   sitemap, `robots.txt` and the mails' links would name another site or
+//!   a plain-http one; and so do the app's name, description and tagline
+//!   still the template's `TODO`. Dev-server
 //!   and staging keep their mail placeholders on purpose: they boot without
 //!   a mail account, and their mail fails to send. No JWT secret is
 //!   checked: the configs carry none (src/app.rs, Loco's auth API
@@ -36,8 +37,12 @@ use tracing::{info, warn};
 use crate::{
     app::stored,
     controllers::home::DESCRIPTION,
+    cookies,
     settings::{Settings, is_local},
-    views::layout::{APP_NAME, SHORT_NAME},
+    views::{
+        home::TAGLINE,
+        layout::{APP_NAME, SHORT_NAME},
+    },
 };
 
 /// What `docs/production.md` writes for a value still to be filled in.
@@ -74,14 +79,15 @@ fn not_filled_in(values: &[(&'static str, String)]) -> Vec<&'static str> {
 }
 
 /// Refuses production's boot with a mail secret that is empty or still
-/// `replace_me`, with the template's security contact or domain, or with
-/// the app's name or description still `TODO`. Every other environment
-/// passes.
+/// `replace_me`, with the template's security contact or domain, a domain
+/// not on `https://`, or with the app's name, description or tagline still
+/// `TODO`. Every other environment passes.
 ///
 /// # Errors
 /// Production with `MAILER_HOST`, `MAILER_USER` or `MAILER_PASSWORD` not
-/// filled in, the template's security contact or `server.host`, or
-/// `APP_NAME`, `SHORT_NAME` or `DESCRIPTION` still `TODO`.
+/// filled in, the template's security contact or `server.host`, a
+/// `server.host` not on `https://`, or `APP_NAME`, `SHORT_NAME`,
+/// `DESCRIPTION` or `TAGLINE` still `TODO`.
 pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
     let env = &ctx.environment;
     if !matches!(env, Environment::Production) {
@@ -107,10 +113,20 @@ pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
             ctx.config.server.host
         )));
     }
+    // The cookies' own test of https (`cookies::secure`): one answer, so a
+    // host that boots also sends `Secure` cookies; and every canonical and
+    // the sitemap name the https address search engines keep.
+    if !cookies::secure(ctx) {
+        return Err(Error::Message(format!(
+            "production won't start: server.host `{}` is not an https:// address. Put the site's https:// address in config/production.yaml (docs/production.md)",
+            ctx.config.server.host
+        )));
+    }
     let unnamed: Vec<&str> = [
         ("APP_NAME", APP_NAME),
         ("SHORT_NAME", SHORT_NAME),
         ("DESCRIPTION", DESCRIPTION),
+        ("TAGLINE", TAGLINE),
     ]
     .into_iter()
     .filter(|(_, value)| still_todo(value))
