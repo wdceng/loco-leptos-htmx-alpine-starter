@@ -10,6 +10,7 @@ the work is named in words with its date.
 | Epic | Name | What it holds |
 |---|---|---|
 | E1 | A sister app's week | What an islands app on this stack built in the week to 2026-11-29, applied here: the tasks below |
+| E2 | Upkeep | Audits, upgrades and the Macs' tools that came up after the first epic: the tasks below |
 
 ## E1: a sister app's week
 
@@ -30,3 +31,13 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t7 | Merged | Go-live: Search Console, the sitemap submitted, Bing, PageSpeed, in production's deploy doc; the epics' ids guarded | 74219ea |
 | E1t8 | Merged | A long-files guard: 800 lines before the tests, the long ones named with their reason | 7b9f596 |
 | E1t9 | Merged | Keeping the test Mac awake during long runs: in the maintainer's own file, kept out of git | none, no commit |
+
+## E2: upkeep
+
+| Task | Stage | What | Merged |
+|---|---|---|---|
+| E2t1 | Analysing | An SEO audit of the starter, read-only, findings by severity | |
+| E2t2 | Planning | The docs' lines that call Java 27 a Mac's default, since the Macs keep Java 21 alone (2026-11-30) | |
+| E2t3 | Coding | Android's activity library 1.10.1 to 1.13.0: its edge-to-edge now follows a configuration change itself, and its Back handling rebuilt in 1.12 | |
+| E2t4 | Merged | A note to the sister app's session: its own edge-to-edge call under activity 1.13 | none, a message |
+| E2t5 | Waiting | Loco 1.4.0, two weeks old on 2026-12-14 | |
