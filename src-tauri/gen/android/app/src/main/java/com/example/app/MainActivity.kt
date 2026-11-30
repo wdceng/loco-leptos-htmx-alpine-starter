@@ -29,11 +29,9 @@ class MainActivity : TauriActivity() {
   // Transparent, as Android draws it, until the first page says its colour.
   private var color = Color.TRANSPARENT
 
-  // The scheme the system's buttons were last set for (UI_MODE_NIGHT_*).
-  private var night = Configuration.UI_MODE_NIGHT_UNDEFINED
-
+  // Once: androidx 1.13 sets the system's bars again at every configuration
+  // change, a day-night switch among them (activity 1.13.0's notes).
   override fun onCreate(savedInstanceState: Bundle?) {
-    night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
   }
@@ -95,20 +93,23 @@ class MainActivity : TauriActivity() {
     super.setContentView(layout)
   }
 
-  // A turn or a day-night switch: the system's buttons set again for the
-  // scheme, and the page's media queries answer anew once the webview has
-  // taken its new size and scheme, a moment later.
+  // A turn or a day-night switch: androidx sets the system's bars for the
+  // scheme, the status bar's icons too. Those are set back from the colour
+  // already shown at once (a turn at night left light icons on the white
+  // page), then from the page once the webview has taken its new size and
+  // scheme.
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
-    // The system's buttons for the new scheme, at a day-night switch alone:
-    // enableEdgeToEdge reads the scheme once a call, and sets the status
-    // bar too, which paintStatusBar sets back below.
-    val nightNow = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
-    if (nightNow != night) {
-      night = nightNow
-      enableEdgeToEdge()
-    }
+    window.decorView.post { iconsForColor() }
     webView?.postDelayed({ paintStatusBar() }, RESETTLE_MS)
+  }
+
+  // The clock and icons dark on a light colour and light on a dark one,
+  // for the colour the protection shows; none yet, the system's left.
+  private fun iconsForColor() {
+    if (color == Color.TRANSPARENT) return
+    WindowCompat.getInsetsController(window, window.decorView)
+      .isAppearanceLightStatusBars = ColorUtils.calculateLuminance(color) > 0.5
   }
 
   // Called by the app's Rust at every page load (src-tauri/src/lib.rs) and
@@ -122,11 +123,8 @@ class MainActivity : TauriActivity() {
         if (HEX.matches(hex)) {
           color = Color.parseColor(hex)
           statusBar?.setColor(color)
-          // The clock and icons dark on a light colour and light on a dark
-          // one: Android sets them by the system's scheme once, at the start,
-          // and a day-night switch left them dark on a dark page.
-          WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = ColorUtils.calculateLuminance(color) > 0.5
+          // Android sets the icons by the system's scheme, not the page's.
+          iconsForColor()
         }
       }
     }
