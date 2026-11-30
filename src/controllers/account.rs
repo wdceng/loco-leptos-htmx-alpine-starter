@@ -100,6 +100,8 @@ fn meta() -> PageMeta {
         robots: Some("noindex"),
         canonical: None,
         structured: None,
+        // Behind `Signed`: only a signed-in person sees it.
+        signed_in: true,
     }
 }
 
@@ -392,6 +394,7 @@ async fn delete(
 async fn deleted(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
         title: "Account deleted".into(),
+        signed_in: false,
         ..meta()
     };
     render_private_page(&ctx, req, meta, StatusCode::OK, || {

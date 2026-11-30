@@ -89,6 +89,14 @@ where
         path: req.uri().path().to_owned(),
     };
 
+    // A page answered to a post is the page the form was on, sent back with
+    // what it refused, or the page it led to: its address stays the one the
+    // browser is at. htmx would push the form's own, an address that may
+    // answer only a post, so a reload there or Back would fail. A form that
+    // redirects leads to a GET's page, which pushes as usual. A GET's page
+    // carries its head's address for a move (`shell`'s `fetched`).
+    let posted = !matches!(*req.method(), Method::GET | Method::HEAD);
+
     let render = leptos_axum::render_app_to_stream_with_context(
         move || provide_context(nonce.clone()),
         move || {
@@ -97,16 +105,11 @@ where
                 assets.clone(),
                 address.clone(),
                 meta.clone(),
+                !posted,
                 page(),
             )
         },
     );
-    // A page answered to a post is the page the form was on, sent back with
-    // what it refused, or the page it led to: its address stays the one the
-    // browser is at. htmx would push the form's own, an address that may
-    // answer only a post, so a reload there or Back would fail. A form that
-    // redirects leads to a GET's page, which pushes as usual.
-    let posted = !matches!(*req.method(), Method::GET | Method::HEAD);
     let mut res = render(req).await;
     let headers = res.headers_mut();
     headers.insert(CONTENT_SECURITY_POLICY, csp);

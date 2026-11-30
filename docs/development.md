@@ -592,11 +592,12 @@ The phones:
   generated. Their names and ids come from `tauri.conf.json` at that
   moment: after a rename, generate them again.
 - **Android files not as generated:** `MainActivity.kt` (the status
-  bar's colour, the system's buttons at a day-night switch), the
-  libraries in `app/build.gradle.kts` (`core-ktx`, `webkit`, `appcompat`,
-  `material`, the two test ones), the Android and Kotlin plugins in
+  bar's colour, Back, the cookies, the process's end), the libraries in
+  `app/build.gradle.kts` (`core-ktx`, `webkit`, `appcompat`,
+  `activity-ktx`, `material`, the two test ones), the Android and Kotlin plugins in
   `build.gradle.kts`, the Gradle wrapper's version,
-  `AndroidManifest.xml` (`taskAffinity`, backups off) and
+  `AndroidManifest.xml` (`taskAffinity`, backups off, `ACCESS_NETWORK_STATE`
+  for the webview's `navigator.onLine`) and
   `res/xml/data_extraction_rules.xml`. A new `android init` overwrites
   all but the last: bring them back. The tests
   in `src-tauri/src/lib.rs` hold the manifest's.
@@ -638,9 +639,9 @@ The phones:
   `MainActivity.kt`. The template's acts on none.
 - **Android's `adb install` puts the app in the drawer only,** not on the
   home screen.
-- **Android builds with Java 21, not a Mac's default 27:** Gradle before
-  9.8 failed on 27 ("Unsupported class file major version 71"); 21 is the
-  one tested here. `screens.sh`,
+- **Android builds with Java 21,** the one tested here: Gradle before 9.8
+  failed on Java 27 ("Unsupported class file major version 71").
+  `screens.sh`,
   `links.sh` and the app's browser-test lane set it (`app-for.sh`); without the profile line
   (`prerequisites.md`), put
   `JAVA_HOME=$(/usr/libexec/java_home -v 21)` on `cargo tauri android`.
@@ -793,7 +794,7 @@ names.
 | The mail sender | `config/development.yaml`, `config/test.yaml`, `config/e2e.yaml`, `config/dev-server.yaml`, `config/staging.yaml`; production reads `MAILER_FROM` |
 | The security contact | `contact:` under `security:` in `config/production.yaml`; production won't boot on `example.com` |
 | The domain | `host:` under `server:` in `config/production.yaml`; production won't boot on `example.com` |
-| The tagline | `src/views/home.rs` |
+| The tagline, under the home page's heading and before the app's name in its title | `TAGLINE` in `src/views/home.rs` |
 | Favicon and the apps' icons | `public/favicon/`, `src-tauri/icons/`, the phones' in `gen/`: four drawings of one logo ("The app", Icons), never the site's icon run through `cargo tauri icon` |
 | Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger` |
 | The app's name, id and address | `src-tauri/tauri.conf.json` (`productName`, `mainBinaryName`, `title`, `identifier`, `connect-src`; the identifier letters, digits and dots only, not ending in `.app`); `<title>` and `SITE` in `src-tauri/offline/index.html`; then the phones' projects again ("The app") |

@@ -132,6 +132,7 @@ async fn page(
         robots: Some("noindex"),
         canonical: None,
         structured: None,
+        signed_in: false,
     };
     render_page(ctx, req, meta, move || view! { <Notice heading lead /> }).await
 }

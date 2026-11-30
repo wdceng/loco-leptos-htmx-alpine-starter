@@ -9,7 +9,7 @@ use loco_rs::prelude::*;
 use crate::{
     render::render_page,
     views::{
-        home::HomePage,
+        home::{HomePage, TAGLINE},
         layout::{APP_NAME, JsonLd, PageMeta, absolute, json_ld},
     },
 };
@@ -37,12 +37,14 @@ fn website(host: &str) -> JsonLd {
 async fn index(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
         lang: "en",
-        // The app's name alone (`full_title`).
-        title: String::new(),
+        // The tagline, then the app's name (`full_title`): what search
+        // results show for the home page (Google's title links guide).
+        title: TAGLINE.into(),
         description: DESCRIPTION.into(),
         robots: None,
         canonical: Some(PATH.into()),
         structured: Some(website(&ctx.config.server.host)),
+        signed_in: false,
     };
     render_page(&ctx, req, meta, || view! { <HomePage/> }).await
 }

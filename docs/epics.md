@@ -10,6 +10,7 @@ the work is named in words with its date.
 | Epic | Name | What it holds |
 |---|---|---|
 | E1 | A sister app's week | What an islands app on this stack built in the week to 2026-11-29, applied here: the tasks below |
+| E2 | Upkeep | Audits, upgrades and the Macs' tools that came up after the first epic: the tasks below |
 
 ## E1: a sister app's week
 
@@ -23,6 +24,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t2 | Merged | `brace-expansion` held at 5.0.13 by an npm override until 5.1.0 is two weeks old | ed605d3 |
 | E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07 | |
 | E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
+| E1t3s2 | Testing | After a move in place and after Back, the head's canonical and `og:url` the page shown, not the first one loaded: htmx's partials, from an islands app on this stack (2026-11-30) | |
 | E1t4 | Merged | The page's region an Alpine root, so the first page's region is let go as it leaves; its memory test | 0b00ec4 |
 | E1t5 | Merged | A lazy island's chunk refused once wakes it after a move home: its test | 09cedc8 |
 | E1t6 | Merged | The home page's `WebSite` JSON-LD; `/sitemap.xml`; production's `robots.txt` naming it; one list of public pages | a1c4756 |
@@ -30,3 +32,16 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t7 | Merged | Go-live: Search Console, the sitemap submitted, Bing, PageSpeed, in production's deploy doc; the epics' ids guarded | 74219ea |
 | E1t8 | Merged | A long-files guard: 800 lines before the tests, the long ones named with their reason | 7b9f596 |
 | E1t9 | Merged | Keeping the test Mac awake during long runs: in the maintainer's own file, kept out of git | none, no commit |
+
+## E2: upkeep
+
+| Task | Stage | What | Merged |
+|---|---|---|---|
+| E2t1 | Merged | An SEO audit of the starter, read-only: 0 Critical, High or Medium, 5 Low (`.claude/seo.md`, Last audit) | none, a report |
+| E2t1s2 | Merged | The audit's five Lows fixed: an https host refused otherwise, http to https at go-live, the sign-in linked from every page, the noindex comments, the home title's tagline | d8061e3 |
+| E2t1s3 | Merged | The header's sign-in left out of pages that know their visitor is signed in | c609a0d |
+| E2t2 | Ready | The docs' lines that call Java 27 a Mac's default, since the Macs keep Java 21 alone (2026-11-30) | |
+| E2t3 | Merged | Android's activity library 1.10.1 to 1.13.0: its edge-to-edge now follows a configuration change itself, and a test of Back, rebuilt in 1.12 | bec9a06 |
+| E2t4 | Merged | A note to the sister app's session: its own edge-to-edge call under activity 1.13 | none, a message |
+| E2t5 | Waiting | Loco 1.4.0, two weeks old on 2026-12-14 | |
+| E2t6 | Ready | The start page offline: the manifest's `ACCESS_NETWORK_STATE`, so the webview knows it is offline and says "No internet connection"; its test starts the app offline | |

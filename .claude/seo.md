@@ -12,7 +12,7 @@ Read by `/seo-audit`.
 
 ## Templates
 
-The head for all: `Meta` and `Head` in `src/views/layout.rs` (title, description, `robots`, `canonical`, Open Graph with a 1200×630 `og:image`), through `render_page` (`src/render.rs`).
+The head for all: `shell` in `src/views/layout.rs` from each page's `PageMeta` (title, description, `robots`, `canonical`, the JSON-LD, Open Graph with a 1200×630 `og:image` once `OG_IMAGE` is set), through `render_page` (`src/render.rs`).
 
 | Template | Route | Index |
 |---|---|---|
@@ -30,8 +30,10 @@ The head for all: `Meta` and `Head` in `src/views/layout.rs` (title, description
 
 - `/llms.txt` lists every public page (`CLAUDE.md`, "A new public page"): kept, though no search engine reads it.
 - 2026-11-30: the sitemap carries no `<lastmod>`: the template's pages have no day they changed, and Google reads it only where it is accurate.
-
-None else yet: the maintainer's calls go here, dated.
+- 2026-11-30: http goes to https at Cloudflare (Always Use HTTPS, production's go-live step 4), not by dropping Caddy's `:80` addresses.
+- 2026-11-30: the header links the sign-in on every page, so a crawler reaches the public pages from `/`; a project may move it, never drop the link from `/`. A page that knows its visitor is signed in (`PageMeta::signed_in`: the account page, the sign-in page while signed in) leaves it out; those pages are `noindex` or `no-store`, never a crawler's.
+- 2026-11-30: staging and the dev server keep `Disallow: /` beside their `X-Robots-Tag: noindex`; Google never reads the header there, and that is accepted.
+- 2026-11-30: the home page's title is the tagline, then the app's name (`TAGLINE`); the site's name stays `APP_NAME` in the `WebSite` JSON-LD.
 
 ## Trade
 
@@ -39,4 +41,4 @@ None: no products, no locations.
 
 ## Last audit
 
-None yet.
+2026-11-30, the whole site, tip main `389beff`: 0 Critical, 0 High, 0 Medium, 5 Low, all five fixed the same day (production refuses a non-https `server.host`; Always Use HTTPS at go-live; the header's sign-in link; the staging and dev-server comments on `noindex`; the home title's tagline). Deferred until live: field data, the live reports, off-site.

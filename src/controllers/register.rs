@@ -55,6 +55,7 @@ fn meta() -> PageMeta {
         robots: None,
         canonical: Some(PATH.into()),
         structured: None,
+        signed_in: false,
     }
 }
 

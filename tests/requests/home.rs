@@ -2,7 +2,10 @@ use app::{
     app::App,
     controllers::{home::DESCRIPTION, public_pages::PUBLIC_PAGES},
     paths::assets::{favicon::ANDROID_CHROME_192X192_PNG, js::SAFE_AREA_JS},
-    views::layout::{APP_NAME, OG_LOCALE},
+    views::{
+        home::TAGLINE,
+        layout::{APP_NAME, OG_LOCALE},
+    },
 };
 use chrono::Datelike;
 use loco_rs::testing::prelude::*;
@@ -27,7 +30,10 @@ async fn home_renders_html() {
             "not a document:\n{body}"
         );
         assert!(body.contains("<html lang=\"en\">"));
-        assert!(body.contains(&format!("<title>{APP_NAME}</title>")));
+        assert!(
+            body.contains(&format!("<title>{TAGLINE} | {APP_NAME}</title>")),
+            "the tagline, then the app's name:\n{body}"
+        );
         // Footer year is computed at render time, not hardcoded.
         let year = chrono::Utc::now().year();
         assert!(
@@ -96,19 +102,22 @@ async fn every_page_carries_its_link_preview() {
             r#"<meta property="og:type" content="website">"#.to_owned(),
             format!(r#"<meta property="og:site_name" content="{APP_NAME}">"#),
             format!(r#"<meta property="og:locale" content="{OG_LOCALE}">"#),
-            format!(r#"<meta property="og:title" content="{APP_NAME}">"#),
+            format!(r#"<meta property="og:title" content="{TAGLINE} | {APP_NAME}">"#),
             format!(r#"<meta property="og:description" content="{DESCRIPTION}">"#),
-            r#"<meta property="og:url" content="http://localhost:5150/">"#.to_owned(),
+            r#"<meta property="og:url" content="http://localhost:5150/" data-page-head="">"#
+                .to_owned(),
             r#"<meta name="twitter:card" content="summary">"#.to_owned(),
         ] {
-            assert!(home.contains(&wanted), "{wanted}:\n{home}");
+            assert!(head(&home).contains(&wanted), "{wanted}:\n{home}");
         }
         assert!(!home.contains("og:image"), "{home}");
 
         let reset = request.get("/reset?token=s3cret").await.text();
         assert!(!reset.contains(r#"rel="canonical""#), "{reset}");
         assert!(
-            reset.contains(r#"<meta property="og:url" content="http://localhost:5150/reset">"#),
+            head(&reset).contains(
+                r#"<meta property="og:url" content="http://localhost:5150/reset" data-page-head="">"#
+            ),
             "{reset}"
         );
         assert!(
@@ -125,6 +134,66 @@ async fn every_page_carries_its_link_preview() {
     .await;
 }
 
+/// `body`'s `<head>`, up to its end: the tags the page loaded whole shows,
+/// apart from the copies its partials carry for a move.
+fn head(body: &str) -> &str {
+    body.split_once("</head>").map_or(body, |(head, _)| head)
+}
+
+/// A GET's page carries its head's address twice more at the body's end,
+/// for a move htmx swaps in (`moved_head`, views/layout.rs): one partial
+/// taking the first page's address out of the `<head>`, one putting this
+/// page's in, the token of a mail's link never in it. A post's answer stays
+/// at its address and carries none.
+#[tokio::test]
+#[serial]
+async fn a_pages_head_address_goes_with_a_move() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let taken_out =
+            r#"<template hx="" type="partial" hx-target="head [data-page-head]" hx-swap="delete"></template>"#;
+        let put_in = r#"<template hx="" type="partial" hx-target="head" hx-swap="beforeend">"#;
+        for htmx in [false, true] {
+            let mut asked = request.get("/login");
+            if htmx {
+                asked = asked.add_header("hx-request", "true");
+            }
+            let body = asked.await.text();
+            let (_, tail) = body.split_once("</head>").expect("a head");
+            assert!(tail.contains(taken_out), "htmx {htmx}: {tail}");
+            let put = tail
+                .split_once(put_in)
+                .map(|(_, rest)| rest)
+                .unwrap_or_else(|| panic!("htmx {htmx}: no partial putting it in: {tail}"));
+            for wanted in [
+                r#"<link rel="canonical" href="http://localhost:5150/login" data-page-head="">"#,
+                r#"<meta property="og:url" content="http://localhost:5150/login" data-page-head="">"#,
+            ] {
+                assert!(put.contains(wanted), "htmx {htmx}: {wanted}: {put}");
+            }
+        }
+        let reset = request.get("/reset?token=s3cret").await.text();
+        let (_, tail) = reset.split_once("</head>").expect("a head");
+        assert!(
+            tail.contains(r#"<meta property="og:url" content="http://localhost:5150/reset" data-page-head="">"#),
+            "{tail}"
+        );
+        assert!(
+            !reset.contains("token=s3cret"),
+            "an address with its token: {reset}"
+        );
+        let refused = request
+            .post("/login")
+            .form(&super::prepare_data::sign_in(
+                "nobody@example.com",
+                "wrong-password",
+            ))
+            .await
+            .text();
+        assert!(!refused.contains(r#"type="partial""#), "a post's answer: {refused}");
+    })
+    .await;
+}
+
 /// Each public page (`PUBLIC_PAGES`, the sitemap's) names its own address
 /// as its canonical, absolute and without the query, so `?utm_source=…`
 /// makes no second page in search; the preview's `og:url` is the same
@@ -137,13 +206,44 @@ async fn each_indexable_page_names_its_own_canonical() {
             let body = request.get(&format!("{path}?utm_source=x")).await.text();
             let address = format!("http://localhost:5150{path}");
             for wanted in [
-                format!(r#"<link rel="canonical" href="{address}">"#),
-                format!(r#"<meta property="og:url" content="{address}">"#),
+                format!(r#"<link rel="canonical" href="{address}" data-page-head="">"#),
+                format!(r#"<meta property="og:url" content="{address}" data-page-head="">"#),
             ] {
-                assert!(body.contains(&wanted), "{path}: {wanted}:\n{body}");
+                assert!(head(&body).contains(&wanted), "{path}: {wanted}:\n{body}");
             }
             assert!(!body.contains("utm_source"), "{path}:\n{body}");
             assert!(!body.contains("noindex"), "{path}:\n{body}");
+        }
+    })
+    .await;
+}
+
+/// A crawler starting at the home page reaches every public page by plain
+/// links (Google's link guide: every page linked from another): the
+/// header's sign-in from `/`, the rest from the sign-in page.
+#[tokio::test]
+#[serial]
+async fn every_public_page_is_reached_by_links_from_home() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let wanted: Vec<&str> = PUBLIC_PAGES.iter().map(|page| page.path).collect();
+        let href = regex::Regex::new(r##"<a [^>]*href="(/[^"#?]*)""##).expect("regex");
+        let mut reached = vec!["/".to_owned()];
+        let mut next = 0;
+        while next < reached.len() {
+            let body = request.get(&reached[next]).await.text();
+            next += 1;
+            for found in href.captures_iter(&body) {
+                let path = found[1].to_owned();
+                if wanted.contains(&path.as_str()) && !reached.contains(&path) {
+                    reached.push(path);
+                }
+            }
+        }
+        for path in wanted {
+            assert!(
+                reached.iter().any(|seen| seen == path),
+                "{path} not reached by links from /: {reached:?}"
+            );
         }
     })
     .await;

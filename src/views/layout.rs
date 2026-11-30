@@ -22,11 +22,13 @@ use leptos::{
 
 use crate::{
     assets::Assets,
+    controllers::login,
     islands::{BUILD_META, Navigation, PAGE_ANNOUNCE, PAGE_REGION, PAGE_STATUSES},
     paths::{
         self,
         assets::{js, vendor},
     },
+    views::pages,
 };
 
 /// htmx's settings, its `htmx-config` meta: no indicator styles of its own
@@ -293,16 +295,11 @@ pub fn NextSteps(links: Vec<(&'static str, &'static str)>) -> impl IntoView {
     }
 }
 
-/// The browser tab's title: the page's own name, then the app's. An empty
-/// name is the app's alone (the home page). The one place the app's name
-/// joins a title, the 429 page's too.
+/// The browser tab's title: the page's own name, then the app's. The one
+/// place the app's name joins a title, the 429 page's too.
 #[must_use]
 pub fn full_title(name: &str) -> String {
-    if name.is_empty() {
-        APP_NAME.to_string()
-    } else {
-        format!("{name} | {APP_NAME}")
-    }
+    format!("{name} | {APP_NAME}")
 }
 
 /// Per-page values that go straight into `<head>`. The controller knows
@@ -313,7 +310,7 @@ pub struct PageMeta {
     /// BCP 47 tag for `<html lang>`.
     pub lang: &'static str,
     /// The page's own name, never the app's: the shell adds it
-    /// ([`full_title`]). Empty for the home page.
+    /// ([`full_title`]). The tagline for the home page (`TAGLINE`).
     pub title: String,
     pub description: String,
     /// A `<meta name="robots">` value: `Some("noindex")` for pages that have
@@ -332,6 +329,11 @@ pub struct PageMeta {
     /// structured data intro), made by [`json_ld`] alone: the home page's
     /// `WebSite` (controllers/home.rs). `None` renders none.
     pub structured: Option<JsonLd>,
+    /// A page only a signed-in person sees, which knows it: `/account`, the
+    /// sign-in page while signed in. The header's sign-in link is left out
+    /// there; every other page links it, whoever asks (a page that may be
+    /// cached can't know).
+    pub signed_in: bool,
 }
 
 /// A JSON-LD block's text, safe inside `<script>`, made by [`json_ld`]
@@ -415,17 +417,67 @@ fn OgMeta(property: &'static str, #[prop(into)] content: String) -> impl IntoVie
         .attr("content", content)
 }
 
+/// Marks the `<head>` tags a move replaces ([`page_address`]).
+const PAGE_HEAD: &str = "data-page-head";
+
+/// The page's own address in the `<head>`, the one writer of both tags: its
+/// canonical where it names one, and `og:url`, the canonical or else the
+/// path without its query (a token never in it), each marked
+/// [`PAGE_HEAD`]. What a phone's Share sends, so a move carries them
+/// ([`moved_head`]).
+fn page_address(address: &Address, canonical: Option<&str>) -> impl IntoView + use<> {
+    let canonical = canonical.map(|path| address.absolute(path));
+    let og_url = canonical
+        .clone()
+        .unwrap_or_else(|| address.absolute(&address.path));
+    let canonical = canonical.map(|href| {
+        leptos::html::link()
+            .attr("rel", "canonical")
+            .attr("href", href)
+            .attr(PAGE_HEAD, "")
+    });
+    let og_url = leptos::html::meta()
+        .attr("property", "og:url")
+        .attr("content", og_url)
+        .attr(PAGE_HEAD, "");
+    view! { {canonical} {og_url} }
+}
+
+/// For a page htmx swaps in, which keeps only its `<title>` (htmx 4.0.1):
+/// two htmx partials, read from the whole answer, a restore by Back or
+/// Forward too, that take the first page's [`PAGE_HEAD`] tags out of the
+/// `<head>` and put the new page's in, htmx's own way, no script of ours
+/// (`template[hx]` partials, htmx 4). A page loaded whole leaves them
+/// unread. An islands app on this stack does the same.
+fn moved_head(address: &Address, canonical: Option<&str>) -> impl IntoView + use<> {
+    // Built by hand: `view!` takes no attribute named `hx`.
+    let partial = |target: String, swap: &'static str| {
+        leptos::html::template()
+            .attr("hx", "")
+            .attr("type", "partial")
+            .attr("hx-target", target)
+            .attr("hx-swap", swap)
+    };
+    view! {
+        {partial(format!("head [{PAGE_HEAD}]"), "delete")}
+        {partial("head".into(), "beforeend").child(page_address(address, canonical))}
+    }
+}
+
 /// Wraps `page` in the full document. `options` comes from
 /// `[package.metadata.leptos]` (or the env vars cargo-leptos sets) and
 /// tells the hydration scripts where the bundle lives. `assets` was resolved
 /// at boot (`src/assets.rs`): the stylesheet's address, hashed in a release
 /// build, and the build's name. `address` is where the page is served, for
-/// the link previews.
+/// the link previews. `fetched`: the answer to a GET, which htmx may swap in
+/// as a move, so it carries its head's address for htmx ([`moved_head`]); a
+/// post's answer stays at the address the browser is at, so it carries none.
 pub fn shell(
     options: LeptosOptions,
     assets: Assets,
     address: Address,
     meta: PageMeta,
+    fetched: bool,
     page: impl IntoView,
 ) -> impl IntoView {
     // Rendered per request on the server, so the footer never goes stale.
@@ -433,10 +485,9 @@ pub fn shell(
     let year = chrono::Utc::now().year();
     let title = full_title(&meta.title);
     let description = Some(meta.description).filter(|text| !text.is_empty());
-    let canonical = meta.canonical.as_deref().map(|path| address.absolute(path));
-    let og_url = canonical
-        .clone()
-        .unwrap_or_else(|| address.absolute(&address.path));
+    let page_head = page_address(&address, meta.canonical.as_deref());
+    let moved = fetched.then(|| moved_head(&address, meta.canonical.as_deref()));
+    let signed_in = meta.signed_in;
     let og_image = OG_IMAGE.map(|path| address.absolute(path));
 
     view! {
@@ -458,7 +509,7 @@ pub fn shell(
                 <title inner_html=title_text(&title)></title>
                 {description.clone().map(|content| view! { <meta name="description" content=content/> })}
                 {meta.robots.map(|content| view! { <meta name="robots" content=content/> })}
-                {canonical.map(|href| view! { <link rel="canonical" href=href/> })}
+                {page_head}
                 // A data block no browser runs, so the CSP's script rule
                 // never applies to it; its text made safe by `json_ld`.
                 {meta.structured.map(|json| view! {
@@ -466,15 +517,15 @@ pub fn shell(
                 })}
                 // The link preview a chat or a social site draws (Open
                 // Graph; X reads the same tags, `twitter:card` its own):
-                // the title, the description, the address and, once the
-                // app has one, the picture (`OG_IMAGE`), the large card
-                // then; the small card without it.
+                // the title, the description, the address (`og:url`, with
+                // the canonical above) and, once the app has one, the
+                // picture (`OG_IMAGE`), the large card then; the small card
+                // without it.
                 <OgMeta property="og:type" content="website"/>
                 <OgMeta property="og:site_name" content=APP_NAME/>
                 <OgMeta property="og:locale" content=OG_LOCALE/>
                 <OgMeta property="og:title" content=title/>
                 {description.map(|content| view! { <OgMeta property="og:description" content/> })}
-                <OgMeta property="og:url" content=og_url/>
                 {og_image.clone().map(|image| view! {
                     <OgMeta property="og:image" content=image/>
                     <OgMeta property="og:image:width" content="1200"/>
@@ -562,11 +613,19 @@ pub fn shell(
                 // `x-on:…window` listener in it, is let go as it leaves.
                 <div id=PAGE_REGION class="contents" hx-history-elt="" x-data="" {..region_attributes()}>
                     // Below a status bar lying over the page, the app's
-                    // webview on a phone (`--safe-area-top`).
-                    <header class=format!("{COLUMN} pt-[calc(1.5rem+var(--safe-area-top))] pb-6")>
+                    // webview on a phone (`--safe-area-top`). The sign-in
+                    // linked from every page, so a crawler reaches it from
+                    // the home page (Google's link guide), but a page that
+                    // knows its visitor is signed in (`signed_in`).
+                    <header class=format!("{COLUMN} flex items-center justify-between gap-4 pt-[calc(1.5rem+var(--safe-area-top))] pb-6")>
                         <a href="/" class="inline-flex min-h-11 items-center font-semibold">
                             {APP_NAME}
                         </a>
+                        {(!signed_in).then(|| view! {
+                            <a href=login::PATH class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap">
+                                {pages::SIGN_IN}
+                            </a>
+                        })}
                     </header>
                     <main id="content" tabindex="-1" class=format!("{COLUMN} py-16 outline-hidden")>
                         {page}
@@ -581,6 +640,8 @@ pub fn shell(
                 // What a move needs beyond htmx, for the whole visit: outside
                 // the region, so a move never replaces it (src/islands.rs).
                 <Navigation/>
+                // The head's address for a move (`moved_head`).
+                {moved}
             </body>
         </html>
     }
@@ -609,7 +670,6 @@ mod tests {
     #[test]
     fn a_title_is_the_pages_name_then_the_apps() {
         assert_eq!(full_title("Reset"), format!("Reset | {APP_NAME}"));
-        assert_eq!(full_title(""), APP_NAME);
     }
 
     #[test]
@@ -621,6 +681,7 @@ mod tests {
             robots: None,
             canonical: None,
             structured: None,
+            signed_in: false,
         };
         assert_eq!(
             full_title(&meta.refused().title),

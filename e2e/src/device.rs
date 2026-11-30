@@ -26,7 +26,8 @@ fn adb_tool() -> String {
 }
 
 /// `adb -s <device> <args>`'s output, or why it failed. Blocking: called
-/// off the async threads.
+/// off the async threads, or before a test starts and after it ends
+/// ([`Offline`]).
 fn adb(tool: &str, device: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(tool)
         .args(["-s", device])
@@ -79,6 +80,64 @@ pub(crate) async fn launch(run: &Run) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// The `adb reverse` rule of the lane's site at `base`
+/// (`http://localhost:5180`): its port, `tcp:5180`.
+fn site_rule(base: &str) -> String {
+    let port = base
+        .trim_end_matches('/')
+        .rsplit(':')
+        .next()
+        .unwrap_or_default();
+    format!("tcp:{port}")
+}
+
+/// The adb arguments of airplane mode on or off.
+fn airplane_args(on: bool) -> [&'static str; 5] {
+    let mode = if on { "enable" } else { "disable" };
+    ["shell", "cmd", "connectivity", "airplane-mode", mode]
+}
+
+/// The lane's device cut off from the site for a test that starts the app
+/// offline: airplane mode on and the site's `adb reverse` taken away, which
+/// airplane mode leaves up. Both are put back when it is dropped, whatever
+/// the test did or how it ended.
+pub(crate) struct Offline {
+    tool: String,
+    device: String,
+    rule: String,
+}
+
+impl Offline {
+    /// The device cut off, blocking: called before the app starts.
+    pub(crate) fn start(run: &Run) -> Result<Self, String> {
+        let offline = Self {
+            tool: adb_tool(),
+            device: run.device.clone(),
+            rule: site_rule(&run.base),
+        };
+        adb(&offline.tool, &offline.device, &airplane_args(true))?;
+        adb(
+            &offline.tool,
+            &offline.device,
+            &["reverse", "--remove", &offline.rule],
+        )?;
+        Ok(offline)
+    }
+}
+
+impl Drop for Offline {
+    fn drop(&mut self) {
+        let (tool, device) = (&self.tool, &self.device);
+        // Said, never silent: a device left cut off fails every later test.
+        if let Err(why) = adb(tool, device, &["reverse", &self.rule, &self.rule]) {
+            eprintln!("offline: the site's rule not put back: {why}");
+        }
+        if let Err(why) = adb(tool, device, &airplane_args(false)) {
+            eprintln!("offline: airplane mode not turned off: {why}");
+        }
+    }
+}
+
 impl Page {
     /// `args` to adb on the lane's device, off the async threads.
     async fn on_device(&self, args: &[&str]) -> WebDriverResult<String> {
@@ -93,13 +152,23 @@ impl Page {
         .map_err(WebDriverError::RequestFailed)
     }
 
+    /// The lane's site reached from the device, or cut off: its port's
+    /// `adb reverse` (`e2e/run.sh`) put back or taken away. It rides on
+    /// adb, not the device's network, so airplane mode leaves it up.
+    pub async fn site_forwarded(&self, on: bool) -> WebDriverResult<()> {
+        let rule = site_rule(&self.url(""));
+        let args: Vec<&str> = if on {
+            vec!["reverse", &rule, &rule]
+        } else {
+            vec!["reverse", "--remove", &rule]
+        };
+        self.on_device(&args).await.map(drop)
+    }
+
     /// The device's airplane mode on or off: no network for the app, adb
     /// still reaching the device.
     pub async fn airplane(&self, on: bool) -> WebDriverResult<()> {
-        let mode = if on { "enable" } else { "disable" };
-        self.on_device(&["shell", "cmd", "connectivity", "airplane-mode", mode])
-            .await
-            .map(drop)
+        self.on_device(&airplane_args(on)).await.map(drop)
     }
 
     /// The device's scheme switched to the night's (`night`) or the day's,
@@ -126,6 +195,16 @@ impl Page {
         self.on_device(&["shell", "input", "keyevent", "KEYCODE_BACK"])
             .await
             .map(drop)
+    }
+
+    /// The app's process id, on top or in the background; `None` when it
+    /// doesn't run (`pidof` finds none).
+    pub async fn app_pid(&self) -> WebDriverResult<Option<String>> {
+        let pid = self
+            .on_device(&["shell", "pidof", &app_package()])
+            .await
+            .unwrap_or_default();
+        Ok(Some(pid.trim().to_owned()).filter(|pid| !pid.is_empty()))
     }
 
     /// The package Android shows on top, by its resumed activity; empty in

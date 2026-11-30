@@ -120,6 +120,26 @@ change of mind gets a new line, and the old one moves to
   its tests fails `tests/one_job.rs`, to ask whether it holds two jobs;
   one that is one job, or data, is named in `LONG_ON_PURPOSE` with its
   reason. As an islands app on this stack does it.
+- 2026-11-30: **Java 21 alone on the Macs** for the Android builds: a
+  long-term release (Adoptium to 2031), the one tested; 27 is no
+  long-term release and nothing used it. A move to 25, the next long-term
+  release, later and on its own, with AGP 9.5, which fixes a warning on
+  25; the sister app first.
+- 2026-11-30: **The Android app asks for `ACCESS_NETWORK_STATE`:** the
+  system WebView follows the network only for an app that may read it
+  (Chromium's `StartupTasks`), so `navigator.onLine` stayed true offline
+  and the start page said "not reachable" where it means "no internet". A
+  normal permission, shown to no one. Tested by starting the app offline;
+  a page sent from the site to the start page never arrived there on the
+  emulator, a question left open.
+- 2026-11-30: **The head's address follows a move by htmx's own
+  partials:** htmx 4.0.1 keeps only a swapped page's `<title>`, so the
+  first page's canonical and `og:url` stayed after a move and after Back,
+  and a phone's Share sent that page. Every GET's answer carries two
+  `template[hx]` partials, one deleting the old tags, one adding the new,
+  from the one writer (`page_address`). No script of ours. `og:url` is the
+  server's value, never the address bar (a token stays out). As an islands
+  app on this stack does it.
 
 ## Environments and builds
 
@@ -664,7 +684,9 @@ change of mind gets a new line, and the old one moves to
   `onConfigurationChanged`. It reads the scheme once a call, and the
   activity outlives the switch (`uiMode` in `configChanges`), so the
   buttons stayed light under a dark page. From an islands app on this
-  stack.
+  stack. Since 2026-11-30 androidx does it: activity 1.13 sets the bars
+  again at every configuration change, and the app's own second call is
+  gone.
 - 2026-10-29: **The app hands calls, mails and texts to the system.** On
   Android the webview opened a footer's phone number itself and showed
   its error page with no way back. `tauri-plugin-opener`, used from Rust

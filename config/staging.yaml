@@ -84,7 +84,9 @@ server:
         # subdomain.
         Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
         # Staging must never appear in search results. robots.txt keeps
-        # crawlers out; this drops any URL they reach through a link.
+        # crawlers out, so Google never reads this header and may list a
+        # linked address by its URL alone; this keeps out the engines that
+        # don't read robots.txt.
         X-Robots-Tag: noindex, nofollow
     # Loco's welcome page for unmatched routes: off. The app's own fallback
     # (src/controllers/not_found.rs) answers them with a real 404.
