@@ -26,7 +26,8 @@ fn adb_tool() -> String {
 }
 
 /// `adb -s <device> <args>`'s output, or why it failed. Blocking: called
-/// off the async threads.
+/// off the async threads, or before a test starts and after it ends
+/// ([`Offline`]).
 fn adb(tool: &str, device: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(tool)
         .args(["-s", device])
@@ -127,8 +128,13 @@ impl Offline {
 impl Drop for Offline {
     fn drop(&mut self) {
         let (tool, device) = (&self.tool, &self.device);
-        let _ = adb(tool, device, &["reverse", &self.rule, &self.rule]);
-        let _ = adb(tool, device, &airplane_args(false));
+        // Said, never silent: a device left cut off fails every later test.
+        if let Err(why) = adb(tool, device, &["reverse", &self.rule, &self.rule]) {
+            eprintln!("offline: the site's rule not put back: {why}");
+        }
+        if let Err(why) = adb(tool, device, &airplane_args(false)) {
+            eprintln!("offline: airplane mode not turned off: {why}");
+        }
     }
 }
 
