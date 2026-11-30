@@ -22,11 +22,13 @@ use leptos::{
 
 use crate::{
     assets::Assets,
+    controllers::login,
     islands::{BUILD_META, Navigation, PAGE_ANNOUNCE, PAGE_REGION, PAGE_STATUSES},
     paths::{
         self,
         assets::{js, vendor},
     },
+    views::pages,
 };
 
 /// htmx's settings, its `htmx-config` meta: no indicator styles of its own
@@ -294,7 +296,7 @@ pub fn NextSteps(links: Vec<(&'static str, &'static str)>) -> impl IntoView {
 }
 
 /// The browser tab's title: the page's own name, then the app's. An empty
-/// name is the app's alone (the home page). The one place the app's name
+/// name is the app's alone. The one place the app's name
 /// joins a title, the 429 page's too.
 #[must_use]
 pub fn full_title(name: &str) -> String {
@@ -313,7 +315,7 @@ pub struct PageMeta {
     /// BCP 47 tag for `<html lang>`.
     pub lang: &'static str,
     /// The page's own name, never the app's: the shell adds it
-    /// ([`full_title`]). Empty for the home page.
+    /// ([`full_title`]). The tagline for the home page (`TAGLINE`).
     pub title: String,
     pub description: String,
     /// A `<meta name="robots">` value: `Some("noindex")` for pages that have
@@ -562,10 +564,16 @@ pub fn shell(
                 // `x-on:…window` listener in it, is let go as it leaves.
                 <div id=PAGE_REGION class="contents" hx-history-elt="" x-data="" {..region_attributes()}>
                     // Below a status bar lying over the page, the app's
-                    // webview on a phone (`--safe-area-top`).
-                    <header class=format!("{COLUMN} pt-[calc(1.5rem+var(--safe-area-top))] pb-6")>
+                    // webview on a phone (`--safe-area-top`). The sign-in
+                    // linked from every page, so a crawler reaches it from
+                    // the home page (Google's link guide); signed in, the
+                    // page says who is.
+                    <header class=format!("{COLUMN} flex items-center justify-between gap-4 pt-[calc(1.5rem+var(--safe-area-top))] pb-6")>
                         <a href="/" class="inline-flex min-h-11 items-center font-semibold">
                             {APP_NAME}
+                        </a>
+                        <a href=login::PATH class="inline-flex min-h-11 items-center">
+                            {pages::SIGN_IN}
                         </a>
                     </header>
                     <main id="content" tabindex="-1" class=format!("{COLUMN} py-16 outline-hidden")>

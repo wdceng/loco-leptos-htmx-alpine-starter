@@ -785,7 +785,13 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
 3. The Caddy block (Step 4), validated and reloaded.
 4. Once https works: Cloudflare, SSL/TLS, Edge Certificates, HSTS 12
    months, subdomains and preload on. That matches the header in
-   `config/production.yaml`.
+   `config/production.yaml`. There too, Always Use HTTPS on: an
+   `http://` address answers a 301 to its https one, the address search
+   engines keep. The check prints `301` and an `https://` location:
+
+   ```bash
+   curl -sI http://<domain>/login | grep -iE '^(HTTP|location)'
+   ```
 5. A backup, which the template doesn't set up: the database every night
    with `sqlite3 … ".backup"` (never a copy of the live file), and the
    uploads' folder (`/var/lib/app-prod/uploads`) with it, encrypted on the

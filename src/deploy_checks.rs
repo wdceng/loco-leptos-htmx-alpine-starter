@@ -7,9 +7,10 @@
 //!   `docs/production.md` writes into `secrets.production.env`) refuses the
 //!   boot, and so does `settings.security.contact` still at the template's
 //!   `example.com`: `security.txt` would send reports nowhere; so does
-//!   `server.host` still at it: the canonicals, the sitemap, `robots.txt`
-//!   and the mails' links would name another site; and so do
-//!   the app's name and description still the template's `TODO`. Dev-server
+//!   `server.host` still at it, or not `https://`: the canonicals, the
+//!   sitemap, `robots.txt` and the mails' links would name another site or
+//!   a plain-http one; and so do the app's name, description and tagline
+//!   still the template's `TODO`. Dev-server
 //!   and staging keep their mail placeholders on purpose: they boot without
 //!   a mail account, and their mail fails to send. No JWT secret is
 //!   checked: the configs carry none (src/app.rs, Loco's auth API
@@ -37,7 +38,10 @@ use crate::{
     app::stored,
     controllers::home::DESCRIPTION,
     settings::{Settings, is_local},
-    views::layout::{APP_NAME, SHORT_NAME},
+    views::{
+        home::TAGLINE,
+        layout::{APP_NAME, SHORT_NAME},
+    },
 };
 
 /// What `docs/production.md` writes for a value still to be filled in.
@@ -74,14 +78,15 @@ fn not_filled_in(values: &[(&'static str, String)]) -> Vec<&'static str> {
 }
 
 /// Refuses production's boot with a mail secret that is empty or still
-/// `replace_me`, with the template's security contact or domain, or with
-/// the app's name or description still `TODO`. Every other environment
-/// passes.
+/// `replace_me`, with the template's security contact or domain, a domain
+/// not on `https://`, or with the app's name, description or tagline still
+/// `TODO`. Every other environment passes.
 ///
 /// # Errors
 /// Production with `MAILER_HOST`, `MAILER_USER` or `MAILER_PASSWORD` not
-/// filled in, the template's security contact or `server.host`, or
-/// `APP_NAME`, `SHORT_NAME` or `DESCRIPTION` still `TODO`.
+/// filled in, the template's security contact or `server.host`, a
+/// `server.host` not on `https://`, or `APP_NAME`, `SHORT_NAME`,
+/// `DESCRIPTION` or `TAGLINE` still `TODO`.
 pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
     let env = &ctx.environment;
     if !matches!(env, Environment::Production) {
@@ -107,10 +112,17 @@ pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
             ctx.config.server.host
         )));
     }
+    if !on_https(&ctx.config.server.host) {
+        return Err(Error::Message(format!(
+            "production won't start: server.host `{}` is not an https:// address. Put the site's https:// address in config/production.yaml (docs/production.md)",
+            ctx.config.server.host
+        )));
+    }
     let unnamed: Vec<&str> = [
         ("APP_NAME", APP_NAME),
         ("SHORT_NAME", SHORT_NAME),
         ("DESCRIPTION", DESCRIPTION),
+        ("TAGLINE", TAGLINE),
     ]
     .into_iter()
     .filter(|(_, value)| still_todo(value))
@@ -141,6 +153,14 @@ fn host_is_the_templates(host: &str) -> bool {
         .unwrap_or(name)
         .to_ascii_lowercase();
     name == "example.com" || name.ends_with(".example.com")
+}
+
+/// Whether the public origin is an `https://` one, so every canonical and
+/// the sitemap name the address search engines keep (Google's guide to
+/// duplicate URLs prefers https).
+fn on_https(host: &str) -> bool {
+    host.get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
 }
 
 /// Whether a value of the app's own is still the template's: its `TODO`
@@ -287,6 +307,15 @@ mod tests {
         assert!(!host_is_the_templates("https://shop.hr"));
         assert!(!host_is_the_templates("https://counterexample.com"));
         assert!(!host_is_the_templates("https://example.com.hr"));
+    }
+
+    #[test]
+    fn only_an_https_domain_passes() {
+        assert!(on_https("https://shop.hr"));
+        assert!(on_https("HTTPS://shop.hr/"));
+        assert!(!on_https("http://shop.hr"));
+        assert!(!on_https("shop.hr"));
+        assert!(!on_https(""));
     }
 
     #[test]
