@@ -23,8 +23,9 @@ server:
   port: <%= get_env(name="PORT", default="5150") %>
   # Loopback, as production: Caddy on the same box is the one way in.
   binding: <%= get_env(name="BINDING", default="127.0.0.1") %>
-  # Public origin of the dev server, used for links in outgoing mail.
-  # Not a secret, so it has a default; HOST overrides it at start.
+  # Public origin of the dev server: every absolute address (the mails'
+  # links, the canonicals). Not a secret, so it has a default; HOST
+  # overrides it at start.
   host: <%= get_env(name="HOST", default="https://dev.example.com") %>
   # No `X-Powered-By` header.
   ident: ""

@@ -7,7 +7,7 @@ use axum::{http::header::CONTENT_TYPE, response::IntoResponse};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use loco_rs::prelude::*;
 
-use crate::{app::stored, settings::Settings};
+use crate::{app::stored, settings::Settings, views::layout::absolute};
 
 /// The file's address, fixed by RFC 9116.
 pub const PATH: &str = "/.well-known/security.txt";
@@ -18,13 +18,13 @@ const VALID_FOR_DAYS: i64 = 180;
 /// The file for `contact`, served from `host`, answered at `now`.
 #[must_use]
 pub fn body_for(contact: &str, host: &str, now: DateTime<Utc>) -> String {
-    let host = host.trim_end_matches('/');
     let expires = (now + Duration::days(VALID_FOR_DAYS)).to_rfc3339_opts(SecondsFormat::Secs, true);
+    let canonical = absolute(host, PATH);
     format!(
         "Contact: {contact}\n\
          Expires: {expires}\n\
          Preferred-Languages: en\n\
-         Canonical: {host}{PATH}\n"
+         Canonical: {canonical}\n"
     )
 }
 

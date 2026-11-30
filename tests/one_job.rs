@@ -138,6 +138,24 @@ fn every_structured_data_block_is_the_shells() {
     );
 }
 
+/// An address on this site is `absolute`'s: the mails and `security.txt`
+/// trimmed `server.host` their own way until 2026-11-30. Loco's
+/// `full_url()` adds the bind port, never the public one.
+#[test]
+fn every_absolute_address_is_absolutes() {
+    for pattern in [
+        "trim_end_matches('/')",
+        "trim_end_matches(\"/\")",
+        "full_url(",
+    ] {
+        assert_one_home(
+            pattern,
+            &["views/layout.rs"],
+            "`absolute` (views/layout.rs)",
+        );
+    }
+}
+
 /// A page's heading and a page that only tells something: four pages wrote
 /// the heading's classes, the line under it and the way home themselves
 /// until 2026-10-21.

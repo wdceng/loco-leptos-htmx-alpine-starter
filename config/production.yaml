@@ -37,8 +37,9 @@ server:
   # The unit sets it too; a unit that lost the line still never listens on
   # every interface. In a container, set BINDING=0.0.0.0.
   binding: <%= get_env(name="BINDING", default="127.0.0.1") %>
-  # Public origin of the live site, used for links in outgoing mail. Not a
-  # secret, so it has a default; HOST overrides it at start.
+  # Public origin of the live site: every absolute address (the mails'
+  # links, the canonicals, the sitemap, robots.txt). Not a secret, so it
+  # has a default; HOST overrides it at start. The boot refuses example.com.
   host: <%= get_env(name="HOST", default="https://example.com") %>
   # Value of the `X-Powered-By` response header. Empty removes the header:
   # no reason to advertise the stack.

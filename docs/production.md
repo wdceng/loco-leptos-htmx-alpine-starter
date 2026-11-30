@@ -407,6 +407,7 @@ ssh <server> "systemd-analyze security app-prod --no-pager | tail -1"
 | a `get_env` error naming `MAILER_*` | `secrets.env` missing or incomplete |
 | `settings.mail.from is not a sender` | `MAILER_FROM` must read `Name <address>` |
 | `production won't start: MAILER_HOST, … empty or still replace_me` | a secret is set but not filled in (`src/deploy_checks.rs`) |
+| `production won't start: server.host is still …example.com` | the default in `config/production.yaml` never changed |
 | `invalid settings: block: failed to parse timezone` | `nightly_restart.zone` isn't an IANA name (`UTC`, `Europe/Zagreb`) |
 | `settings.nightly_restart.hour must be 0 to 23` | restart hour out of range |
 | `unable to open database file` | `StateDirectory=` or `DATABASE_URL=` missing |

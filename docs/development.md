@@ -792,6 +792,7 @@ names.
 | The link preview's picture, 1200×630 (optional) | `OG_IMAGE` in `src/views/layout.rs`; `OG_LOCALE` beside it for another language |
 | The mail sender | `config/development.yaml`, `config/test.yaml`, `config/e2e.yaml`, `config/dev-server.yaml`, `config/staging.yaml`; production reads `MAILER_FROM` |
 | The security contact | `contact:` under `security:` in `config/production.yaml`; production won't boot on `example.com` |
+| The domain | `host:` under `server:` in `config/production.yaml`; production won't boot on `example.com` |
 | The tagline | `src/views/home.rs` |
 | Favicon and the apps' icons | `public/favicon/`, `src-tauri/icons/`, the phones' in `gen/`: four drawings of one logo ("The app", Icons), never the site's icon run through `cargo tauri icon` |
 | Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger` |

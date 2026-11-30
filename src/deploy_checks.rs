@@ -6,7 +6,9 @@
 //!   password that is empty or still reads `replace_me` (the placeholder
 //!   `docs/production.md` writes into `secrets.production.env`) refuses the
 //!   boot, and so does `settings.security.contact` still at the template's
-//!   `example.com`: `security.txt` would send reports nowhere; and so do
+//!   `example.com`: `security.txt` would send reports nowhere; so does
+//!   `server.host` still at it: the canonicals, the sitemap, `robots.txt`
+//!   and the mails' links would name another site; and so do
 //!   the app's name and description still the template's `TODO`. Dev-server
 //!   and staging keep their mail placeholders on purpose: they boot without
 //!   a mail account, and their mail fails to send. No JWT secret is
@@ -72,13 +74,14 @@ fn not_filled_in(values: &[(&'static str, String)]) -> Vec<&'static str> {
 }
 
 /// Refuses production's boot with a mail secret that is empty or still
-/// `replace_me`, with the template's security contact, or with the app's
-/// name or description still `TODO`. Every other environment passes.
+/// `replace_me`, with the template's security contact or domain, or with
+/// the app's name or description still `TODO`. Every other environment
+/// passes.
 ///
 /// # Errors
 /// Production with `MAILER_HOST`, `MAILER_USER` or `MAILER_PASSWORD` not
-/// filled in, the template's security contact, or `APP_NAME`, `SHORT_NAME` or
-/// `DESCRIPTION` still `TODO`.
+/// filled in, the template's security contact or `server.host`, or
+/// `APP_NAME`, `SHORT_NAME` or `DESCRIPTION` still `TODO`.
 pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
     let env = &ctx.environment;
     if !matches!(env, Environment::Production) {
@@ -96,6 +99,12 @@ pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
         return Err(Error::Message(format!(
             "production won't start: settings.security.contact is still `{}`. Put the real address in config/production.yaml (docs/security.md)",
             settings.security.contact
+        )));
+    }
+    if host_is_the_templates(&ctx.config.server.host) {
+        return Err(Error::Message(format!(
+            "production won't start: server.host is still `{}`. Put the site's address in config/production.yaml (docs/production.md)",
+            ctx.config.server.host
         )));
     }
     let unnamed: Vec<&str> = [
@@ -119,6 +128,19 @@ pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
 /// Whether the security contact is still the template's.
 fn contact_is_a_placeholder(contact: &str) -> bool {
     contact.contains("example.com") || contact.contains(PLACEHOLDER)
+}
+
+/// Whether the public origin's host name is still the template's
+/// (`example.com`, the default in config/production.yaml, or one of its
+/// subdomains), never a real name that only holds the words.
+fn host_is_the_templates(host: &str) -> bool {
+    let name = host.split_once("://").map_or(host, |(_, rest)| rest);
+    let name = name
+        .split(['/', ':'])
+        .next()
+        .unwrap_or(name)
+        .to_ascii_lowercase();
+    name == "example.com" || name.ends_with(".example.com")
 }
 
 /// Whether a value of the app's own is still the template's: its `TODO`
@@ -254,6 +276,17 @@ mod tests {
         assert!(contact_is_a_placeholder("mailto:replace_me"));
         assert!(!contact_is_a_placeholder("mailto:security@shop.hr"));
         assert!(!contact_is_a_placeholder("https://shop.hr/security"));
+    }
+
+    #[test]
+    fn the_templates_domain_is_refused() {
+        assert!(host_is_the_templates("https://example.com"));
+        assert!(host_is_the_templates("https://example.com/"));
+        assert!(host_is_the_templates("https://EXAMPLE.COM:443"));
+        assert!(host_is_the_templates("https://stg.example.com"));
+        assert!(!host_is_the_templates("https://shop.hr"));
+        assert!(!host_is_the_templates("https://counterexample.com"));
+        assert!(!host_is_the_templates("https://example.com.hr"));
     }
 
     #[test]
