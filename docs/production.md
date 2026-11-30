@@ -792,7 +792,22 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
    box with `age` to a public key whose private half never touches the
    box, then off the box, `0600`, seven kept, and a restore tried once,
    decrypting it.
-6. Submit `<domain>` at https://hstspreload.org. **Last on purpose:** from
+6. Search engines, once `https://<domain>` answers:
+   - Google Search Console, Add property, Domain: `<domain>`, without
+     `https://` or `www`. Add the TXT record it gives to the zone (name
+     `@`), then Verify. **Keep the record:** Search Console checks it
+     again and, after a warning and a grace period, ends your access
+     without it.
+   - There, Sitemaps: submit `https://<domain>/sitemap.xml`. URL
+     Inspection on `https://<domain>/`: Request indexing.
+   - Bing Webmaster Tools, My Sites, Import: sign in with the Google
+     account that owns the property. The site comes verified, with its
+     sitemap.
+   - PageSpeed Insights on `/` and `/login`, Mobile and Desktop: LCP 2.5 s
+     or less, CLS 0.1 or less. A new site has no field data yet: check
+     Search Console's Core Web Vitals report 28 days later; a small site
+     may still have none.
+7. Submit `<domain>` at https://hstspreload.org. **Last on purpose:** from
    then on every subdomain must be https, and removal takes months.
 
 ## Without Cloudflare
