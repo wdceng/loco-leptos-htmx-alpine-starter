@@ -116,6 +116,10 @@ change of mind gets a new line, and the old one moves to
   mails' and `security.txt`'s too, and **production refuses to boot on the
   template's domain**: the canonicals, the sitemap, `robots.txt` and the
   mails would name `example.com`.
+- 2026-11-30: **One file, one job:** a Rust file past 800 lines before
+  its tests fails `tests/one_job.rs`, to ask whether it holds two jobs;
+  one that is one job, or data, is named in `LONG_ON_PURPOSE` with its
+  reason. As an islands app on this stack does it.
 
 ## Environments and builds
 
