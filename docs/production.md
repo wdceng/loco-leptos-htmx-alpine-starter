@@ -408,6 +408,7 @@ ssh <server> "systemd-analyze security app-prod --no-pager | tail -1"
 | `settings.mail.from is not a sender` | `MAILER_FROM` must read `Name <address>` |
 | `production won't start: MAILER_HOST, … empty or still replace_me` | a secret is set but not filled in (`src/deploy_checks.rs`) |
 | `production won't start: server.host is still …example.com` | the default in `config/production.yaml` never changed |
+| `production won't start: server.host … is not an https:// address` | `host:` in `config/production.yaml` without `https://` |
 | `invalid settings: block: failed to parse timezone` | `nightly_restart.zone` isn't an IANA name (`UTC`, `Europe/Zagreb`) |
 | `settings.nightly_restart.hour must be 0 to 23` | restart hour out of range |
 | `unable to open database file` | `StateDirectory=` or `DATABASE_URL=` missing |
@@ -785,7 +786,13 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
 3. The Caddy block (Step 4), validated and reloaded.
 4. Once https works: Cloudflare, SSL/TLS, Edge Certificates, HSTS 12
    months, subdomains and preload on. That matches the header in
-   `config/production.yaml`.
+   `config/production.yaml`. There too, Always Use HTTPS on: an
+   `http://` address answers a 301 to its https one, the address search
+   engines keep. The check prints `301` and an `https://` location:
+
+   ```bash
+   curl -sI http://<domain>/login | grep -iE '^(HTTP|location)'
+   ```
 5. A backup, which the template doesn't set up: the database every night
    with `sqlite3 … ".backup"` (never a copy of the live file), and the
    uploads' folder (`/var/lib/app-prod/uploads`) with it, encrypted on the
@@ -820,6 +827,9 @@ proxy.
 
 - Leave out the firewall loop, `import origin_check` and the `header_up`
   line.
+- Leave out the two `:80` addresses: Caddy then answers `http://` itself
+  with a redirect to https, the address search engines keep. Go-live step
+  4's `curl` check shows it.
 - Switch to `X-Forwarded-For`, which Loco calls `RightmostXForwardedFor`:
   extend `KeySource` and its config-to-key mapping in
   `src/middleware/rate_limit.rs`, and update the limiter's request tests and
