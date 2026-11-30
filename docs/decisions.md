@@ -120,6 +120,11 @@ change of mind gets a new line, and the old one moves to
   its tests fails `tests/one_job.rs`, to ask whether it holds two jobs;
   one that is one job, or data, is named in `LONG_ON_PURPOSE` with its
   reason. As an islands app on this stack does it.
+- 2026-11-30: **Java 21 alone on the Macs** for the Android builds: a
+  long-term release (Adoptium to 2031), the one tested; 27 is no
+  long-term release and nothing used it. A move to 25, the next long-term
+  release, later and on its own, with AGP 9.5, which fixes a warning on
+  25; the sister app first.
 
 ## Environments and builds
 
