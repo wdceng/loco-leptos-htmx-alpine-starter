@@ -196,6 +196,7 @@ impl Hooks for App {
             .add_route(controllers::reset::routes())
             .add_route(controllers::verify::routes(ctx))
             .add_route(controllers::robots::routes())
+            .add_route(controllers::sitemap::routes())
             .add_route(controllers::security_txt::routes())
             .add_route(controllers::llms::routes())
             .add_route(controllers::manifest::routes())

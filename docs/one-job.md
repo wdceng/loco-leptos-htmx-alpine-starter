@@ -64,7 +64,9 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | An email address as it is stored and looked up: lowercase | `normalized_email` | `src/models/users.rs` |
 | A request's line in the log: its route's pattern or its path, never a query | `RequestLog`, `logged_path` | `src/middleware/request_log.rs` |
 | Hash or check a password | `hashing::hash`, `verify`, `verify_dummy` | `src/hashing.rs` |
-| A page AI assistants should know about | a line in `/llms.txt` | `src/controllers/llms.rs` |
+| A public page search and AI assistants should know about: `/llms.txt` and `/sitemap.xml` read it | a line in `PUBLIC_PAGES` | `src/controllers/public_pages.rs` |
+| A page's structured data: one JSON-LD block in the head, escaped. Guarded | `PageMeta::structured`, `json_ld` | `src/views/layout.rs` |
+| An address on this site, absolute from `server.host` | `absolute` (`Address::absolute` on a page) | `src/views/layout.rs` |
 
 ## Look
 

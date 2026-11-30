@@ -105,8 +105,8 @@ doing one thing.
   command a block, a hint above it. Gotchas: one bold line, one sentence.
 - **A config change that alters policy** (headers, CSP, rate limits, cache,
   timeout) updates `tests/config.rs` with it.
-- **A new public page** gets a line in `/llms.txt`
-  (`src/controllers/llms.rs`).
+- **A new public page** gets a line in `PUBLIC_PAGES`
+  (`src/controllers/public_pages.rs`).
 
 ## Role
 

@@ -99,6 +99,7 @@ fn meta() -> PageMeta {
         // A page of one signed-in person, never a search's.
         robots: Some("noindex"),
         canonical: None,
+        structured: None,
     }
 }
 

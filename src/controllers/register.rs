@@ -54,6 +54,7 @@ fn meta() -> PageMeta {
         description: "Make an account.".into(),
         robots: None,
         canonical: Some(PATH.into()),
+        structured: None,
     }
 }
 

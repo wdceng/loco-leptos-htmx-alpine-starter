@@ -1,6 +1,6 @@
 use app::{
     app::App,
-    controllers::home::DESCRIPTION,
+    controllers::{home::DESCRIPTION, public_pages::PUBLIC_PAGES},
     paths::assets::{favicon::ANDROID_CHROME_192X192_PNG, js::SAFE_AREA_JS},
     views::layout::{APP_NAME, OG_LOCALE},
 };
@@ -125,14 +125,15 @@ async fn every_page_carries_its_link_preview() {
     .await;
 }
 
-/// Each indexable page names its own address as its canonical, absolute
-/// and without the query, so `?utm_source=…` makes no second page in
-/// search; the preview's `og:url` is the same address.
+/// Each public page (`PUBLIC_PAGES`, the sitemap's) names its own address
+/// as its canonical, absolute and without the query, so `?utm_source=…`
+/// makes no second page in search; the preview's `og:url` is the same
+/// address; and none is `noindex`, which a listed page must never be.
 #[tokio::test]
 #[serial]
 async fn each_indexable_page_names_its_own_canonical() {
     request::<App, _, _>(|request, _ctx| async move {
-        for path in ["/", "/login", "/register", "/forgot"] {
+        for path in PUBLIC_PAGES.map(|page| page.path) {
             let body = request.get(&format!("{path}?utm_source=x")).await.text();
             let address = format!("http://localhost:5150{path}");
             for wanted in [
@@ -142,6 +143,34 @@ async fn each_indexable_page_names_its_own_canonical() {
                 assert!(body.contains(&wanted), "{path}: {wanted}:\n{body}");
             }
             assert!(!body.contains("utm_source"), "{path}:\n{body}");
+            assert!(!body.contains("noindex"), "{path}:\n{body}");
+        }
+    })
+    .await;
+}
+
+/// The home page alone names the site for search results: a `WebSite`
+/// block, its name and its address absolute (Google's site names guide).
+#[tokio::test]
+#[serial]
+async fn the_home_page_names_the_site_in_structured_data() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let block = |body: &str| {
+            let start = body.find(r#"<script type="application/ld+json">"#)?;
+            let text = &body[start..];
+            let text = &text[text.find('>')? + 1..];
+            Some(text[..text.find("</script>")?].to_owned())
+        };
+        let home = request.get("/").await.text();
+        let text = block(&home).unwrap_or_else(|| panic!("no JSON-LD:\n{home}"));
+        let data: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+        assert_eq!(data["@context"], "https://schema.org", "{data}");
+        assert_eq!(data["@type"], "WebSite", "{data}");
+        assert_eq!(data["name"], APP_NAME, "{data}");
+        assert_eq!(data["url"], "http://localhost:5150/", "{data}");
+        for page in &PUBLIC_PAGES[1..] {
+            let body = request.get(page.path).await.text();
+            assert_eq!(block(&body), None, "{}:\n{body}", page.path);
         }
     })
     .await;

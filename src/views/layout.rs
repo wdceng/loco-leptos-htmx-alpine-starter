@@ -328,6 +328,36 @@ pub struct PageMeta {
     /// `<link rel="canonical">`, and the preview's `og:url` is the address
     /// asked for, its query left out.
     pub canonical: Option<String>,
+    /// The page's structured data, a JSON-LD block in the head (Google's
+    /// structured data intro), made by [`json_ld`] alone: the home page's
+    /// `WebSite` (controllers/home.rs). `None` renders none.
+    pub structured: Option<JsonLd>,
+}
+
+/// A JSON-LD block's text, safe inside `<script>`, made by [`json_ld`]
+/// alone (its field private), so no page puts raw text in the head's block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JsonLd(String);
+
+impl JsonLd {
+    /// The text the shell writes into the block.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// `value` as a JSON-LD block's text: every `<`, `>` and `&` as JSON's own
+/// escape, so no value can end the block (`</script>`), and it reads the same.
+#[must_use]
+pub fn json_ld(value: &serde_json::Value) -> JsonLd {
+    JsonLd(
+        value
+            .to_string()
+            .replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+            .replace('&', "\\u0026"),
+    )
 }
 
 impl PageMeta {
@@ -364,8 +394,16 @@ impl Address {
     /// `path` on this site, absolute.
     #[must_use]
     pub fn absolute(&self, path: &str) -> String {
-        format!("{}{path}", self.host.trim_end_matches('/'))
+        absolute(&self.host, path)
     }
+}
+
+/// `path` on the site whose public origin is `host` (`server.host`),
+/// absolute: the one way a page, `/sitemap.xml`, `/robots.txt` and
+/// `/llms.txt` write an address.
+#[must_use]
+pub fn absolute(host: &str, path: &str) -> String {
+    format!("{}{path}", host.trim_end_matches('/'))
 }
 
 /// A link preview's `<meta property=…>`: Open Graph names its tags with
@@ -421,6 +459,11 @@ pub fn shell(
                 {description.clone().map(|content| view! { <meta name="description" content=content/> })}
                 {meta.robots.map(|content| view! { <meta name="robots" content=content/> })}
                 {canonical.map(|href| view! { <link rel="canonical" href=href/> })}
+                // A data block no browser runs, so the CSP's script rule
+                // never applies to it; its text made safe by `json_ld`.
+                {meta.structured.map(|json| view! {
+                    <script r#type="application/ld+json" inner_html=json.0></script>
+                })}
                 // The link preview a chat or a social site draws (Open
                 // Graph; X reads the same tags, `twitter:card` its own):
                 // the title, the description, the address and, once the
@@ -577,11 +620,24 @@ mod tests {
             description: String::new(),
             robots: None,
             canonical: None,
+            structured: None,
         };
         assert_eq!(
             full_title(&meta.refused().title),
             format!("Error: Reset | {APP_NAME}")
         );
+    }
+
+    #[test]
+    fn a_json_ld_block_cannot_be_ended_by_its_words() {
+        let block = json_ld(&serde_json::json!({ "name": "</script><b>A & B</b>" }));
+        let text = block.as_str();
+        assert!(
+            !text.contains('<') && !text.contains('>') && !text.contains('&'),
+            "{text}"
+        );
+        let back: serde_json::Value = serde_json::from_str(text).expect("still JSON");
+        assert_eq!(back["name"], "</script><b>A & B</b>");
     }
 
     #[test]

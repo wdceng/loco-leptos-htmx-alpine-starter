@@ -38,6 +38,7 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
         description: "The template's parts, for the browser tests.".into(),
         robots: Some("noindex"),
         canonical: None,
+        structured: None,
     };
     render_private_page(&ctx, req, meta, StatusCode::OK, || {
         view! { <PartsPage /> }

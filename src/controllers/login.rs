@@ -74,6 +74,7 @@ fn meta() -> PageMeta {
         description: "Sign in to your account.".into(),
         robots: None,
         canonical: Some(PATH.into()),
+        structured: None,
     }
 }
 

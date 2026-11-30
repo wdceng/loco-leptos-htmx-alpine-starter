@@ -401,7 +401,9 @@ A page, `/about` from the home page:
    at the component, set its `PageMeta` title and the URL in `routes()`,
    add `pub mod about;` to `src/controllers/mod.rs`.
 3. In `src/app.rs`, `fn routes`: add `.add_route(controllers::about::routes())`.
-4. A public page gets a line in `/llms.txt` (`src/controllers/llms.rs`).
+4. A public page gets a line in `PUBLIC_PAGES`
+   (`src/controllers/public_pages.rs`), which `/llms.txt` and
+   `/sitemap.xml` read, and names its own `canonical`.
 
 `cargo loco routes` lists every URL.
 

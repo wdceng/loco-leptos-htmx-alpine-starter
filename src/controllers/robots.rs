@@ -4,18 +4,25 @@
 
 use loco_rs::{environment::Environment, prelude::*};
 
-/// The file body for a given environment. Kept separate from the handler so
+use crate::{controllers::sitemap, views::layout::absolute};
+
+/// The file body for a given environment, production's naming its sitemap
+/// on `host` (Google's sitemaps guide). Kept separate from the handler so
 /// both branches can be unit-tested without booting the app.
-pub fn body_for(env: &Environment) -> &'static str {
+#[must_use]
+pub fn body_for(env: &Environment, host: &str) -> String {
     match env {
-        Environment::Production => "User-agent: *\nAllow: /\n",
-        _ => "User-agent: *\nDisallow: /\n",
+        Environment::Production => format!(
+            "User-agent: *\nAllow: /\n\nSitemap: {}\n",
+            absolute(host, sitemap::PATH)
+        ),
+        _ => "User-agent: *\nDisallow: /\n".to_string(),
     }
 }
 
 #[debug_handler]
 async fn robots(State(ctx): State<AppContext>) -> Result<Response> {
-    format::text(body_for(&ctx.environment))
+    format::text(&body_for(&ctx.environment, &ctx.config.server.host))
 }
 
 pub fn routes() -> Routes {
@@ -27,10 +34,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn production_is_open() {
+    fn production_is_open_and_names_its_sitemap() {
         assert_eq!(
-            body_for(&Environment::Production),
-            "User-agent: *\nAllow: /\n"
+            body_for(&Environment::Production, "https://example.com/"),
+            "User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n"
         );
     }
 
@@ -42,7 +49,11 @@ mod tests {
             Environment::Any("dev-server".into()),
             Environment::Any("staging".into()),
         ] {
-            assert_eq!(body_for(&env), "User-agent: *\nDisallow: /\n", "{env:?}");
+            assert_eq!(
+                body_for(&env, "https://example.com"),
+                "User-agent: *\nDisallow: /\n",
+                "{env:?}"
+            );
         }
     }
 }

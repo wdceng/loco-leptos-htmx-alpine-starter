@@ -2,34 +2,37 @@
 //! title, one sentence, and links to the pages that matter, in Markdown.
 //! A route rather than a file under `public/`, like `robots.txt`, so it's
 //! never cached for a year and the links follow the environment's host.
-//!
-//! Add a line under "Pages" for every public page you add; leave out pages
-//! a visitor can't use without logging in.
+//! Its pages are the public ones (`PUBLIC_PAGES`,
+//! controllers/public_pages.rs).
 
 use axum::{http::header::CONTENT_TYPE, response::IntoResponse};
 use loco_rs::prelude::*;
 
 use crate::{
-    controllers::home::DESCRIPTION,
-    views::{
-        layout::APP_NAME,
-        pages::{FORGOT_PASSWORD, SIGN_IN, SIGN_UP},
-    },
+    controllers::{home::DESCRIPTION, public_pages::PUBLIC_PAGES},
+    views::layout::{APP_NAME, absolute},
 };
 
 /// The Markdown for a site whose public origin is `host`, each page by its
 /// own name (`views/pages.rs`).
 #[must_use]
 pub fn body_for(host: &str) -> String {
-    let host = host.trim_end_matches('/');
+    let pages: String = PUBLIC_PAGES
+        .iter()
+        .map(|page| {
+            format!(
+                "- [{}]({}): {}\n",
+                page.name,
+                absolute(host, page.path),
+                page.about
+            )
+        })
+        .collect();
     format!(
         "# {APP_NAME}\n\n\
          > {DESCRIPTION}\n\n\
          ## Pages\n\n\
-         - [Home]({host}/): what the site is\n\
-         - [{SIGN_IN}]({host}/login): sign in to your account\n\
-         - [{SIGN_UP}]({host}/register): make an account\n\
-         - [{FORGOT_PASSWORD}]({host}/forgot): get a link to choose a new one\n"
+         {pages}"
     )
 }
 
