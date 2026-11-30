@@ -412,8 +412,9 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)                   # Gradle's Ja
 export LANG=en_US.UTF-8                                            # CocoaPods' encoding
 ```
 
-- **Java 21, not the newest:** Gradle runs on `JAVA_HOME`. Temurin 27 is
-  untested with the app's Gradle 9.9.2.
+- **Java 21, a long-term release, the one Android builds are tested on:**
+  Gradle runs on `JAVA_HOME`. Install `temurin@21` alone: the plain
+  `temurin` cask is the newest Java, which nothing here uses.
 - **`LANG`:** without a UTF-8 terminal, CocoaPods warns "CocoaPods
   requires your terminal to be using UTF-8 encoding".
 - **The first Android build fetches build-tools and platform 36 itself.**
