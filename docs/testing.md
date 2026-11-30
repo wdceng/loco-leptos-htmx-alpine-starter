@@ -534,7 +534,8 @@ and an emulator's is the one of its Chrome's version
 - **Blocked** (`e2e/tests/blocked.rs`, Chrome and Edge): with htmx refused
   a link and a form are page loads; with Alpine or the WASM refused a move
   and a refused form still stay in place; with a lazy island's chunk
-  refused the islands after it still wake.
+  refused the islands after it still wake, and it wakes after a move home
+  once the chunk is let through.
 - **Memory** (`e2e/tests/memory.rs`): an island that leaves is freed; twenty
   moves and twenty Back and Forward steps keep the documents, detached
   nodes, listeners, JS heap and WASM memory flat, measured three times;

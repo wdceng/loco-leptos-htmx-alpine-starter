@@ -133,30 +133,64 @@ fn awake(component: &str) -> String {
     )
 }
 
-/// The home page's lazy island's chunk refused, its loader's own file
-/// (`IslandsCheck`, a copy in the cache too): it stays asleep, and the
-/// shell's `Navigation` after it in the page still wakes (the vendored
+/// The home page loaded with its lazy island's chunk refused, its loader's
+/// own file (`IslandsCheck`, a copy in the cache too): it stays asleep, and
+/// the shell's `Navigation` after it in the page still wakes (the vendored
 /// Leptos fix, Cargo.toml's [patch.crates-io]).
+async fn home_without_the_islands_checks_chunk(page: &Page) -> WebDriverResult<()> {
+    page.allow_errors();
+    page.block(&["*/pkg/split_islands_check_loader_*"]).await?;
+    page.devtools(
+        "Network.setCacheDisabled",
+        serde_json::json!({ "cacheDisabled": true }),
+    )
+    .await?;
+    page.load("/").await?;
+    page.until("Navigation awake", &awake("Navigation")).await?;
+    assert_eq!(
+        page.eval(&awake("IslandsCheck")).await?,
+        Value::from(false),
+        "the refused island on the page and asleep"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn without_a_lazy_islands_chunk_the_islands_after_it_wake() {
     browse(|page| async move {
         if !can_block(&page) {
             return Ok(());
         }
-        page.allow_errors();
-        page.block(&["*/pkg/split_islands_check_loader_*"]).await?;
-        page.devtools(
-            "Network.setCacheDisabled",
-            serde_json::json!({ "cacheDisabled": true }),
+        home_without_the_islands_checks_chunk(&page).await
+    })
+    .await;
+}
+
+/// The chunk let through after the load: a move away in place and home
+/// again wakes the island, its failed load kept by none of the vendored
+/// Leptos's fallible loader, wasm_split_helpers 0.2.3's `ensure_loaded`
+/// and the split loader's JS (wasm_split_cli_support 0.2.5). Home by a
+/// press, not `move_to`, so the island named here is the check that fails.
+#[tokio::test]
+async fn a_lazy_islands_chunk_refused_once_wakes_it_after_a_move_home() {
+    browse(|page| async move {
+        if !can_block(&page) {
+            return Ok(());
+        }
+        home_without_the_islands_checks_chunk(&page).await?;
+        page.block(&[]).await?;
+        page.mark().await?;
+        page.add_link(RESET).await?;
+        page.move_to("#e2e-link", RESET).await?;
+        page.press("header a[href='/']").await?;
+        page.until("home in place", "return location.pathname === '/'")
+            .await?;
+        page.until(
+            "IslandsCheck awake after the move home",
+            &awake("IslandsCheck"),
         )
         .await?;
-        page.load("/").await?;
-        page.until("Navigation awake", &awake("Navigation")).await?;
-        assert_eq!(
-            page.eval(&awake("IslandsCheck")).await?,
-            Value::from(false),
-            "the refused island on the page and asleep"
-        );
+        assert!(page.in_place().await?, "the moves in place");
         Ok(())
     })
     .await;
