@@ -6,7 +6,9 @@
 //! Comments are not read: a comment may name what the code may not do.
 //!
 //! A new guard is one `assert_one_home` call, its doc saying which break it
-//! keeps out and when it was found.
+//! keeps out and when it was found. Two read wider and by their own rule:
+//! the long files' guard, the Rust under `migration/src` and
+//! `src-tauri/src` too, and the epics' ids, the repo's text.
 
 use std::{
     fs,
@@ -567,6 +569,60 @@ fn the_check_finds_code_and_leaves_comments_and_the_home() {
     assert!(
         outside_home("pub const TITLE", &["views/layout.rs"]).is_empty(),
         "its home not left out"
+    );
+}
+
+/// The Rust the long files' guard reads: the server's, the migrations' and
+/// the app's own; the browser tests' harness, test code, stays outside it.
+const RUST_ROOTS: [&str; 3] = ["src", "migration/src", "src-tauri/src"];
+
+/// How many lines a file may hold before its tests.
+const LINES_BEFORE_TESTS: usize = 800;
+
+/// The files past [`LINES_BEFORE_TESTS`] that are one job, or data, with
+/// the reason, as `root/path`.
+const LONG_ON_PURPOSE: [(&str, &str); 0] = [];
+
+/// One file, one job: a source file grown past [`LINES_BEFORE_TESTS`]
+/// before its tests (`#[cfg(test)]`, or the server's alone,
+/// `#[cfg(all(test, not(target_arch = "wasm32")))]` in `src/islands.rs`)
+/// fails, to ask whether it holds two jobs, a
+/// module of its own letting one's insides go private and the compiler
+/// keeping the job to its one way. It forces no split: a file that is one
+/// job, or data, goes on [`LONG_ON_PURPOSE`] with its reason (an islands
+/// app on this stack, 2026-11-27).
+#[test]
+fn every_long_file_has_answered_whether_it_holds_two_jobs() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let excused: Vec<&str> = LONG_ON_PURPOSE.iter().map(|(file, _)| *file).collect();
+    let mut long = Vec::new();
+    for top in RUST_ROOTS {
+        let files = sources(&root.join(top));
+        assert!(!files.is_empty(), "no Rust read under {top}");
+        for path in files {
+            let shown = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let text =
+                fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let lines = text
+                .lines()
+                .take_while(|line| {
+                    let line = line.trim();
+                    line != "#[cfg(test)]" && !line.starts_with("#[cfg(all(test,")
+                })
+                .count();
+            if lines > LINES_BEFORE_TESTS && !excused.contains(&shown.as_str()) {
+                long.push(format!("{shown}: {lines} lines before its tests"));
+            }
+        }
+    }
+    assert!(
+        long.is_empty(),
+        "past {LINES_BEFORE_TESTS} lines: does the file hold two jobs? What would be private behind a module of its own? Split it there, or put it on `LONG_ON_PURPOSE` with its reason (docs/one-job.md, \"One file, one job\"):\n{}",
+        long.join("\n")
     );
 }
 
