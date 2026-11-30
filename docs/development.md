@@ -638,9 +638,9 @@ The phones:
   `MainActivity.kt`. The template's acts on none.
 - **Android's `adb install` puts the app in the drawer only,** not on the
   home screen.
-- **Android builds with Java 21, not a Mac's default 27:** Gradle before
-  9.8 failed on 27 ("Unsupported class file major version 71"); 21 is the
-  one tested here. `screens.sh`,
+- **Android builds with Java 21,** the one tested here: Gradle before 9.8
+  failed on Java 27 ("Unsupported class file major version 71").
+  `screens.sh`,
   `links.sh` and the app's browser-test lane set it (`app-for.sh`); without the profile line
   (`prerequisites.md`), put
   `JAVA_HOME=$(/usr/libexec/java_home -v 21)` on `cargo tauri android`.

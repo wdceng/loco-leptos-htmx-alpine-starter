@@ -76,9 +76,9 @@ case $1 in
     echo "$app"
     ;;
   # The Android app, a debug APK for the emulators' arm64, built with Java
-  # 21, the one tested here: Gradle before 9.8 ran on Java up to 26, and a
-  # Mac's default Java 27 failed it ("Unsupported class file major version 71",
-  # an islands app on this stack, 2026-10-29). A JAVA_HOME already set is
+  # 21, the one tested here: Gradle before 9.8 failed on Java 27
+  # ("Unsupported class file major version 71", an islands app on this
+  # stack, 2026-10-29). A JAVA_HOME already set is
   # kept. A debug build, whose webview a driver can attach to (wry turns
   # its debugging on in debug builds alone).
   android)
