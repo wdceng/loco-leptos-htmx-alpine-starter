@@ -1,0 +1,32 @@
+# Epics
+
+The work by epic and task. An epic has a branch (`e1-words`), made from
+main; a task a branch of its own (`e1t7-words`) from the epic's, or from
+the task before it while that one is unmerged; a sub-task, a follow-up of
+its task, `e1t6s2-words`. A task merges into its epic's branch, the epic
+into main. The ids live here and in the branch names alone; anywhere else
+the work is named in words with its date.
+
+| Epic | Name | What it holds |
+|---|---|---|
+| E1 | A sister app's week | What an islands app on this stack built in the week to 2026-11-29, applied here: the tasks below |
+
+## E1: a sister app's week
+
+Its first six tasks were merged into main before the epic had a branch
+(2026-11-29 and 11-30).
+
+| Task | Stage | What | Merged |
+|---|---|---|---|
+| E1t1 | Merged | Gradle 9.9.2 (four High advisories), AGP 9.3.3, uuid 1.29.2 | 2f26572 |
+| E1t1s2 | Waiting | uuid 1.29.3, two weeks old on 2026-12-01 | |
+| E1t2 | Merged | `brace-expansion` held at 5.0.13 by an npm override until 5.1.0 is two weeks old | ed605d3 |
+| E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07 | |
+| E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
+| E1t4 | Merged | The page's region an Alpine root, so the first page's region is let go as it leaves; its memory test | 0b00ec4 |
+| E1t5 | Merged | A lazy island's chunk refused once wakes it after a move home: its test | 09cedc8 |
+| E1t6 | Merged | The home page's `WebSite` JSON-LD; `/sitemap.xml`; production's `robots.txt` naming it; one list of public pages | a1c4756 |
+| E1t6s2 | Merged | Every absolute address one way (`absolute`), guarded; production refuses to boot on the template's domain | afe069f |
+| E1t7 | Coding | Go-live: Search Console, the sitemap submitted, Bing, PageSpeed, in the deploy docs | |
+| E1t8 | Planning | A long-files guard: 800 lines before the tests, the long ones named with their reason | |
+| E1t9 | Planning | Keeping the test Mac awake during long runs: public docs or the maintainer's own file | |

@@ -142,6 +142,7 @@ kept out of git.
 1. Work through "Start a new project" in `docs/development.md`.
 2. Replace this file's first line with what the project is, in one
    sentence.
-3. Empty `docs/decisions.md` and `docs/tried-and-dropped.md` down to their
-   headings, keeping the entries the new project still lives by.
+3. Empty `docs/decisions.md`, `docs/tried-and-dropped.md` and
+   `docs/epics.md` down to their headings, keeping the entries the new
+   project still lives by.
 4. Keep the rules. Grow `docs/one-job.md` from the first component.
