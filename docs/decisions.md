@@ -132,6 +132,14 @@ change of mind gets a new line, and the old one moves to
   normal permission, shown to no one. Tested by starting the app offline;
   a page sent from the site to the start page never arrived there on the
   emulator, a question left open.
+- 2026-11-30: **The head's address follows a move by htmx's own
+  partials:** htmx 4.0.1 keeps only a swapped page's `<title>`, so the
+  first page's canonical and `og:url` stayed after a move and after Back,
+  and a phone's Share sent that page. Every GET's answer carries two
+  `template[hx]` partials, one deleting the old tags, one adding the new,
+  from the one writer (`page_address`). No script of ours. `og:url` is the
+  server's value, never the address bar (a token stays out). As an islands
+  app on this stack does it.
 
 ## Environments and builds
 

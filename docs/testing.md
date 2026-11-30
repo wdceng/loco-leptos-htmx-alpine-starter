@@ -168,7 +168,9 @@ so the suite runs in about a second.
   public pages on `server.host`.
 - `tests/requests/home.rs`: each public page names its own canonical and
   is never `noindex`; the home page alone carries the `WebSite` JSON-LD
-  block, its name and URL.
+  block, its name and URL; a GET's page carries its head's address in two
+  htmx partials for a move, without a mail link's token, a post's answer
+  none.
 - Robots tags and the manifest: the home page has no
   `<meta name="robots">` and its manifest link asks for credentials
   (`home.rs`); the 404 and error pages say `noindex` (`not_found.rs`,
@@ -516,7 +518,9 @@ and an emulator's is the one of its Chrome's version
 - **Moves** (`e2e/tests/moves.rs`): the lazy island wakes; a link moves in
   place with its title, the focus on `<main>` and the title read out; no
   field takes the focus on the way (htmx's refocus by `id`, blurred
-  first); Back restores the scroll; a 404, a 500 and a 403 show in the region; a
+  first); Back restores the scroll; after a move and after Back the head
+  names the page shown (its canonical and `og:url`); a 404, a 500 and a
+  403 show in the region; a
   refused form swaps in, keeps the address and keeps the focus in its
   field; a second press sends no second post; a sent form looks busy until
   its slow answer; a newer build and a gateway's 502 load a link plainly,
