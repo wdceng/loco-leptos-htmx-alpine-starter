@@ -75,6 +75,7 @@ fn meta() -> PageMeta {
         robots: None,
         canonical: Some(PATH.into()),
         structured: None,
+        signed_in: false,
     }
 }
 
@@ -84,7 +85,11 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     match signed_in(&ctx, req.headers()).await? {
         Some(signed) => {
             let name = signed.user.name;
-            render_private_page(&ctx, req, meta(), StatusCode::OK, move || {
+            let meta = PageMeta {
+                signed_in: true,
+                ..meta()
+            };
+            render_private_page(&ctx, req, meta, StatusCode::OK, move || {
                 view! { <SignedIn name=name.clone() /> }
             })
             .await
