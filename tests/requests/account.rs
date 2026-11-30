@@ -71,7 +71,7 @@ fn header(body: &str) -> &str {
 
 /// The header links the sign-in on a page anyone may see, never on one
 /// that knows its visitor is signed in: the account page, and the sign-in
-/// page while signed in.
+/// page while signed in. The page after a deleted account links it again.
 #[tokio::test]
 #[serial]
 async fn a_signed_in_page_links_no_sign_in() {
@@ -87,7 +87,7 @@ async fn a_signed_in_page_links_no_sign_in() {
                 .text();
             assert!(!header(&body).contains(link), "{path}: {}", header(&body));
         }
-        for path in ["/", "/login"] {
+        for path in ["/", "/login", "/account/deleted"] {
             let body = request.get(path).await.text();
             assert!(header(&body).contains(link), "{path}: {}", header(&body));
         }
