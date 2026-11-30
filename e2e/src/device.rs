@@ -128,13 +128,14 @@ impl Page {
             .map(drop)
     }
 
-    /// Whether the app's process runs, on top or in the background.
-    pub async fn app_running(&self) -> WebDriverResult<bool> {
+    /// The app's process id, on top or in the background; `None` when it
+    /// doesn't run (`pidof` finds none).
+    pub async fn app_pid(&self) -> WebDriverResult<Option<String>> {
         let pid = self
             .on_device(&["shell", "pidof", &app_package()])
             .await
             .unwrap_or_default();
-        Ok(!pid.trim().is_empty())
+        Ok(Some(pid.trim().to_owned()).filter(|pid| !pid.is_empty()))
     }
 
     /// The package Android shows on top, by its resumed activity; empty in
