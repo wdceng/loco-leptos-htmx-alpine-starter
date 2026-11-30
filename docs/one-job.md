@@ -15,6 +15,9 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
   rows it checked.
 - **Guarded:** a row marked so has a test in `tests/one_job.rs` that fails
   on the job's pattern anywhere but its home.
+- **One file, one job:** a Rust file past 800 lines before its tests
+  fails there too, asking whether it holds two jobs: split it, or name it
+  in `LONG_ON_PURPOSE` with its reason.
 
 ## Pages
 
