@@ -440,8 +440,9 @@ started; the chromedriver of the webview's own version
 (`androidUseRunningApp`, `Browser::App`), and the system's side goes
 through adb (`e2e/src/device.rs`). It runs the boot test and
 `e2e/tests/app.rs` alone, which every other lane leaves out; in no family:
-the start page handing over, its "No internet connection" in airplane
-mode and its handover once the network is back, another site's link
+the start page handing over, its "No internet connection" with the app
+started in airplane mode and the lane's `adb reverse` cut (which airplane
+mode leaves up), and its handover once both are back, another site's link
 going to the system, the system's buttons through a day-night switch, and
 Back: the page before, then the app to the background, its process kept.
 As an islands app on this stack tests its own.

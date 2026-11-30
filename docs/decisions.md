@@ -125,6 +125,13 @@ change of mind gets a new line, and the old one moves to
   long-term release and nothing used it. A move to 25, the next long-term
   release, later and on its own, with AGP 9.5, which fixes a warning on
   25; the sister app first.
+- 2026-11-30: **The Android app asks for `ACCESS_NETWORK_STATE`:** the
+  system WebView follows the network only for an app that may read it
+  (Chromium's `StartupTasks`), so `navigator.onLine` stayed true offline
+  and the start page said "not reachable" where it means "no internet". A
+  normal permission, shown to no one. Tested by starting the app offline;
+  a page sent from the site to the start page never arrived there on the
+  emulator, a question left open.
 
 ## Environments and builds
 
