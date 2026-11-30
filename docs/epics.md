@@ -36,8 +36,11 @@ Its first six tasks were merged into main before the epic had a branch
 
 | Task | Stage | What | Merged |
 |---|---|---|---|
-| E2t1 | Analysing | An SEO audit of the starter, read-only, findings by severity | |
-| E2t2 | Planning | The docs' lines that call Java 27 a Mac's default, since the Macs keep Java 21 alone (2026-11-30) | |
-| E2t3 | Coding | Android's activity library 1.10.1 to 1.13.0: its edge-to-edge now follows a configuration change itself, and its Back handling rebuilt in 1.12 | |
+| E2t1 | Merged | An SEO audit of the starter, read-only: 0 Critical, High or Medium, 5 Low (`.claude/seo.md`, Last audit) | none, a report |
+| E2t1s2 | Merged | The audit's five Lows fixed: an https host refused otherwise, http to https at go-live, the sign-in linked from every page, the noindex comments, the home title's tagline | d8061e3 |
+| E2t1s3 | Merged | The header's sign-in left out of pages that know their visitor is signed in | c609a0d |
+| E2t2 | Ready | The docs' lines that call Java 27 a Mac's default, since the Macs keep Java 21 alone (2026-11-30) | |
+| E2t3 | Merged | Android's activity library 1.10.1 to 1.13.0: its edge-to-edge now follows a configuration change itself, and a test of Back, rebuilt in 1.12 | bec9a06 |
 | E2t4 | Merged | A note to the sister app's session: its own edge-to-edge call under activity 1.13 | none, a message |
 | E2t5 | Waiting | Loco 1.4.0, two weeks old on 2026-12-14 | |
+| E2t6 | Planning | The app lane's offline start page test: in airplane mode the app never goes to its start page; fails on main too | |
