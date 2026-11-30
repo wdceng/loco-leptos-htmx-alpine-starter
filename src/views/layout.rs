@@ -513,8 +513,11 @@ pub fn shell(
                 // and Forward put the earlier page (`hx-history-elt`). Out of
                 // the layout (`contents`), so the body still lays out the
                 // header, `<main>` and the footer. `<main>` takes the focus
-                // after a move (`Navigation`), out of the Tab order.
-                <div id=PAGE_REGION class="contents" hx-history-elt="" {..region_attributes()}>
+                // after a move (`Navigation`), out of the Tab order. An Alpine
+                // root of its own (`x-data`): Alpine cleans up only the trees
+                // it marked at its start, so the first page's region, and an
+                // `x-on:…window` listener in it, is let go as it leaves.
+                <div id=PAGE_REGION class="contents" hx-history-elt="" x-data="" {..region_attributes()}>
                     // Below a status bar lying over the page, the app's
                     // webview on a phone (`--safe-area-top`).
                     <header class=format!("{COLUMN} pt-[calc(1.5rem+var(--safe-area-top))] pb-6")>

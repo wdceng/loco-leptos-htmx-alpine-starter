@@ -191,6 +191,46 @@ async fn an_island_that_leaves_is_freed() {
     .await;
 }
 
+/// The region loaded with the document is let go once a move has put
+/// another in its place, as every later one is: Alpine cleans up only the
+/// trees it marked at its start, its `x-data` roots (alpinejs's
+/// `onMutate`, 3.17.5; an islands app on this stack, 2026-11-26). Tagged
+/// at the load, three moves away and back, then no detached tree tagged:
+/// from the home page, and from the sign-in page, whose form is Alpine's.
+#[tokio::test]
+async fn the_first_pages_region_is_let_go_after_a_move() {
+    browse(|page| async move {
+        if !page.browser.has_devtools() {
+            page.skip("no DevTools: nothing to count");
+            return Ok(());
+        }
+        if !page.can_count_detached().await? {
+            page.skip("this DevTools can't list detached nodes");
+            return Ok(());
+        }
+        page.devtools("Log.disable", json!({})).await?;
+        page.driver_devtools("Log.disable", json!({})).await?;
+        for start in ["/", "/login"] {
+            page.open(start).await?;
+            page.mark().await?;
+            page.eval("document.getElementById('page').dataset.e2eFirst = ''; return true")
+                .await?;
+            for _ in 0..3 {
+                page.add_link(RESET).await?;
+                page.move_to("#e2e-link", RESET).await?;
+                page.add_link(start).await?;
+                page.move_to("#e2e-link", start).await?;
+            }
+            assert!(page.in_place().await?, "{start}: every move in place");
+            tokio::time::sleep(REST).await;
+            let held = page.held_tagged("data-e2e-first").await?;
+            assert_eq!(held, 0, "{start}: the first page's region still held");
+        }
+        Ok(())
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn moves_leave_nothing_behind() {
     browse(|page| async move {

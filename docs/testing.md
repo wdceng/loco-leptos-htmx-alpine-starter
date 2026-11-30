@@ -537,7 +537,9 @@ and an emulator's is the one of its Chrome's version
   refused the islands after it still wake.
 - **Memory** (`e2e/tests/memory.rs`): an island that leaves is freed; twenty
   moves and twenty Back and Forward steps keep the documents, detached
-  nodes, listeners, JS heap and WASM memory flat, measured three times.
+  nodes, listeners, JS heap and WASM memory flat, measured three times;
+  the first page's own region, from home and from the sign-in page, let
+  go after three moves away and back.
 - **Health** (`e2e/tests/health.rs`), on one page of each kind (`PAGES`;
   a new page goes in): no sideways scroll at 360 to 1440 px, every control
   44px tall at a phone's width, nothing the accessibility audit (axe-core,
