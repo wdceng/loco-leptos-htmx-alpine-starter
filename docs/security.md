@@ -42,7 +42,7 @@ updates it in the same commit.
 | Lines of someone else's in a mail | The name, the one field a visitor types that a mail repeats, is one line: a line break or another control character is refused with the name's rule; a tab or a pasted line or paragraph separator becomes a space, and the marks that turn text around (U+202A to U+202E, U+2066 to U+2069) are dropped, before the check and the save | `src/models/users.rs` | `src/models/users.rs`, `tests/requests/register.rs` |
 | A link in the app opening a file or another app | The app hands the system only the schemes it names; any other goes nowhere | `src-tauri/src/lib.rs` | `src-tauri/src/lib.rs` |
 | The app's session on another phone | Android's backup and its transfer to a new phone are off (`allowBackup`, `res/xml/data_extraction_rules.xml`): the webview keeps the session's cookie | `src-tauri/gen/android/app/src/main/` | `src-tauri/src/lib.rs` |
-| Known-vulnerable crates | `cargo audit` as the production deploy's first gate (`production.md`), and in CI when Actions is on | `.cargo/audit.toml` | the deploy chain |
+| Known-vulnerable crates and npm packages | `cargo audit` over the three locks and `npm audit` with every suite run (`testing.md`, Advisories); `cargo audit` as the production deploy's first gate (`production.md`), and in CI when Actions is on | `.cargo/audit.toml`, `.claude/deps.md` | the suite's `advisories` line, the deploy chain |
 
 ## The review of 2026-10-18
 

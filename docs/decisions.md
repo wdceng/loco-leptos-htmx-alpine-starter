@@ -388,6 +388,12 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-01: **The advisories at every suite run:** `cargo audit` over
+  the three locks and `npm audit` (testing.md, Advisories), so an
+  advisory published between two checks is seen the day the suite runs,
+  not before the next deploy. As an islands app on this stack. Its first
+  run found GHSA-ghv9-86vm-4v8m, `cross-spawn` under ESLint, Windows
+  alone: accepted until 7.1.0's two weeks (`.claude/deps.md`).
 - 2026-12-01: **A cross-site post is refused by tower-http's `CsrfLayer`
   on every route** (`CrossSite`), in place of the `SameSite` extractor
   (2026-11-17), which read `Sec-Fetch-Site` alone: a post without it was
