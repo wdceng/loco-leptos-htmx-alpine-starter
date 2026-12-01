@@ -347,18 +347,26 @@ fn every_sqlx_transaction_begins_one_way() {
     assert_one_home("pool.begin", &["sql.rs"], "`write` (src/sql.rs)");
 }
 
-/// Whether another site's page sent a post is read in one place, the
-/// extractor `SameSite` every form's target takes: a check in a handler's
-/// body ran after its body was read and was free to be forgotten, until
-/// 2026-11-17 (`tests/requests/canaries.rs` posts to every route). In any
-/// case, as a header's name is read: `Sec-Fetch-Site` slipped past a
-/// case-sensitive guard in an islands app on this stack.
+/// Whether another site's page sent a post is decided in one place, the
+/// layer `CrossSite`, tower-http's `CsrfLayer` on every route (the
+/// maintainer's call, 2026-12-01; an extractor each handler took until
+/// then, and a check in a handler's body until 2026-11-17): no code of
+/// ours reads the headers it decides by, so no second check grows beside
+/// it. Its place in the stack: tests/requests/stack.rs; every post
+/// refused: tests/requests/canaries.rs. The header in any case, as its
+/// name is read: `Sec-Fetch-Site` slipped past a case-sensitive guard in
+/// an islands app on this stack.
 #[test]
-fn every_cross_site_check_is_the_extractor() {
+fn every_cross_site_check_is_the_layer() {
+    assert_one_home(
+        "CsrfLayer",
+        &["middleware/cross_site.rs"],
+        "`CrossSite` (src/middleware/cross_site.rs)",
+    );
     assert_one_home_any_case(
         "sec-fetch-site",
-        &["controllers/cross_site.rs"],
-        "`SameSite` (src/controllers/cross_site.rs)",
+        &[],
+        "`CrossSite` (src/middleware/cross_site.rs), which decides it",
     );
 }
 

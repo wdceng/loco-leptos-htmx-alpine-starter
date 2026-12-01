@@ -23,6 +23,7 @@ use migration::Migrator;
 use crate::{
     assets, controllers, cookies, deploy_checks, hashing, maintenance,
     middleware::{
+        cross_site::CrossSite,
         error_page::ErrorPages,
         rate_limit::{self, RateLimit},
         request_log::RequestLog,
@@ -159,7 +160,10 @@ impl Hooks for App {
     /// and outside `etag`, `catch_panic` and `limit_payload` (a refused
     /// request never has its body read; nothing of ours there can panic).
     /// Loco's `etag` only answers `If-None-Match` for a response that
-    /// already carries an ETag, and nothing in this app sets one.
+    /// already carries an ETag: the files' own, which `ServeDir` sets and
+    /// answers itself. And `cross_site`, just inside `error_page`, so a
+    /// post another site's page sent gets the site's 403 page
+    /// (middleware/cross_site.rs).
     fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
         let mut stack = default_middleware_stack(ctx);
         // Loco's `static` is replaced (its `static:` block in the config
@@ -175,6 +179,8 @@ impl Hooks for App {
         // secure_headers and the logger, so the page gets their headers and
         // its own log line (middleware/error_page.rs).
         stack.insert_after("timeout_request", Box::new(ErrorPages::from_context(ctx)));
+        // Between the two: inside `error_page`, so its 403 is the site's page.
+        stack.insert_after("timeout_request", Box::new(CrossSite));
         stack
     }
 

@@ -3,7 +3,8 @@
 //! warning for a name they do not find, `replace` then changing nothing and
 //! `insert_after` appending at the far end, so a renamed Loco middleware
 //! would quietly bring Loco's own logger back, with the query in its lines,
-//! or put the error pages outside the security headers.
+//! or put the error pages outside the security headers, or the cross-site
+//! check nowhere.
 
 use app::app::App;
 use loco_rs::{app::Hooks, testing::prelude::*};
@@ -26,9 +27,11 @@ async fn the_sites_own_layers_stand_where_they_must() {
         assert!(!names.contains(&"static") && !names.contains(&"fallback"));
         // The limiter just outside remote_ip, which it reads the visitor by.
         assert_eq!(at("rate_limit"), at("remote_ip") + 1, "{names:?}");
-        // The error pages just outside the time limit, inside the headers,
-        // the request log and the request id.
-        assert_eq!(at("error_page"), at("timeout_request") + 1, "{names:?}");
+        // The cross-site posts refused just outside the time limit, the
+        // error pages just outside them, so a refusal is the site's 403
+        // page, all inside the headers, the request log and the request id.
+        assert_eq!(at("cross_site"), at("timeout_request") + 1, "{names:?}");
+        assert_eq!(at("error_page"), at("cross_site") + 1, "{names:?}");
         assert!(
             at("error_page") < at("secure_headers")
                 && at("secure_headers") < at("logger")
