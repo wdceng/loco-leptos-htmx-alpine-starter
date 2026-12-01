@@ -340,9 +340,9 @@ async fn the_shell_moves_between_pages_in_place() {
 
         // htmx first, its extensions and the glue after it, Alpine last.
         let order = [
-            "/vendor/htmx-4.0.1.min.js",
-            "/vendor/hx-alpine-compat-4.0.1.min.js",
-            "/vendor/hx-preload-4.0.1.min.js",
+            "/vendor/htmx-4.0.2.min.js",
+            "/vendor/hx-alpine-compat-4.0.2.min.js",
+            "/vendor/hx-preload-4.0.2.min.js",
             "/js/htmx-islands.js",
             "/vendor/alpinejs-csp-3.17.5.min.js",
         ];
