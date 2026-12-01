@@ -20,7 +20,7 @@ Its first six tasks were merged into main before the epic had a branch
 | Task | Stage | What | Merged |
 |---|---|---|---|
 | E1t1 | Merged | Gradle 9.9.2 (four High advisories), AGP 9.3.3, uuid 1.29.2 | 2f26572 |
-| E1t1s2 | Testing | uuid 1.29.3, two weeks old on 2026-12-01, in both locks that hold it | |
+| E1t1s2 | Merged | uuid 1.29.3, two weeks old on 2026-12-01, in both locks that hold it | 66c4ee0 |
 | E1t2 | Merged | `brace-expansion` held at 5.0.13 by an npm override until 5.1.0 is two weeks old | ed605d3 |
 | E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07 | |
 | E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
@@ -50,3 +50,4 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t8 | Merged | The advisories checked with every suite run: `cargo audit` over the three locks and `npm audit` (2026-12-01) | fe6db48 |
 | E2t9 | Merged | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | 0fabdf8 |
 | E2t9s2 | Merged | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | d6b214b |
+| E2t9s3 | To merge | The README names the cross-site check, the advisories and the scan (2026-12-01) | |
