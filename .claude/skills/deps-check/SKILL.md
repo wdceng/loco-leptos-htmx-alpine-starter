@@ -23,7 +23,7 @@ Read `.claude/deps.md` in the project's root: the crates it watches beyond the s
 
 ## Steps
 
-1. **Versions.** Each crate's locked version, and more than one version of a crate in a lock as a finding of its own:
+1. **Versions.** Each crate's locked version (more than one version of a crate in a lock is `/deps-align`'s):
 
    ```sh
    awk -v n="image" '$0=="name = \""n"\""{getline; gsub(/version = |"/,""); print; exit}' Cargo.lock
