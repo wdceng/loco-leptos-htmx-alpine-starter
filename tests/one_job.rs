@@ -672,13 +672,15 @@ fn every_long_file_has_answered_whether_it_holds_two_jobs() {
 
 /// The folders and files the epics' ids are looked for in: the repo's own
 /// text, its build output and the epics' own list left out.
-const ID_ROOTS: [&str; 18] = [
+const ID_ROOTS: [&str; 20] = [
+    "security",
     "src",
     "tests",
     "migration",
     "e2e/src",
     "e2e/tests",
     "e2e/run.sh",
+    "e2e/lib",
     "e2e/.config",
     "src-tauri",
     "docs",

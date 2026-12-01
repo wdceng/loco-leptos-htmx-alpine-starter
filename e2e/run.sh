@@ -115,18 +115,9 @@ kind=${kind%-beta}
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-e2e="$root/target/e2e"
-export CARGO_TARGET_DIR="$e2e"
-export LEPTOS_SITE_ROOT=target/e2e/site
-export LOCO_ENV=e2e
-
-# The site and the tests, built once; a lane a family run starts skips it
-# (E2E_BUILT), several builds at once waiting on one another's lock.
-# `--split`: the real lazy path.
-build() {
-  cargo leptos build --split
-  cargo test --manifest-path e2e/Cargo.toml --no-run
-}
+# The site's build, start and stop, shared with the scan (security/).
+# shellcheck source=e2e/lib/site.sh
+source "$root/e2e/lib/site.sh"
 
 # The families' lanes, the devices first, each family longest first: a
 # device boots slower beside lanes already running, and the short lanes
@@ -746,12 +737,7 @@ if [[ -n $safari_app ]] && pgrep -xq "$safari_app"; then
   exit 1
 fi
 
-for port in "$site" "$driver_port" "$smtp" "$web"; do
-  if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
-    echo "port $port is taken: a run still going, or something else on it" >&2
-    exit 1
-  fi
-done
+ports_free "$site" "$driver_port" "$smtp" "$web"
 
 if [[ -z ${E2E_BUILT:-} ]]; then
   build
@@ -759,20 +745,17 @@ if [[ -z ${E2E_BUILT:-} ]]; then
   booting=$SECONDS
 fi
 
-# A fresh lane: its database (config/e2e.yaml, E2E_LANE_DIR), the pages a
-# failed test left, the skipped tests, and the broken lane's mark and its
-# count (e2e/src/session.rs), one run's never stopping the next. The start
-# mark: the reports newer than it are this lane's.
-rm -f "$lane/app_e2e.sqlite" "$lane"/app_e2e.sqlite-* "$lane/skipped.txt"
-rm -f "$lane/no-session" "$lane/session-failures"
+# A fresh lane: the pages a failed test left, the skipped tests, and the
+# broken lane's mark and its count (e2e/src/session.rs), one run's never
+# stopping the next; its database is `start_site`'s. The start mark: the
+# reports newer than it are this lane's.
+rm -f "$lane/skipped.txt" "$lane/no-session" "$lane/session-failures"
 rm -rf "$lane/failures"
 touch "$lane/started"
 
-pids=()
 stop() {
   stop_device
-  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
-  wait 2>/dev/null || true
+  stop_site
   # Safari stays open after the driver's sessions; it was closed when the
   # run began (above), so the one open now is the run's own. Quit as an app
   # would be, which a driven Safari can ignore, then ended.
@@ -786,38 +769,11 @@ stop() {
 }
 trap stop EXIT
 
-# The lane's Mailpit, a database of its own, fresh each run: Mailpits
-# started in the same second without one shared a temporary file, and a
-# lane stopped at "database is locked" (an islands app on this stack).
-if ! command -v mailpit >/dev/null; then
-  echo "no mailpit on this Mac: the lanes read the site's mails from it (docs/prerequisites.md)" >&2
-  exit 1
-fi
-rm -f "$lane/mailpit.db"*
-mailpit --database "$lane/mailpit.db" --smtp "127.0.0.1:$smtp" --listen "127.0.0.1:$web" --quiet &
-pids+=($!)
-E2E_PORT=$site E2E_LANE_DIR="target/e2e/$browser" E2E_SMTP_PORT=$smtp "$e2e/debug/app" start >"$lane/server.log" 2>&1 &
-pids+=($!)
+start_site
 start_device
 "${driver[@]}" >"$lane/driver.log" 2>&1 &
 driver_pid=$!
 pids+=($!)
-
-# The site and the driver up within a minute, or the lane stops with their
-# last words.
-wait_up() {
-  local waited=0
-  until curl -sf "http://localhost:$site/_ping" >/dev/null && curl -sf "http://localhost:$driver_port/status" >/dev/null &&
-    curl -sf "http://localhost:$web/livez" >/dev/null; do
-    if ((waited >= 60)); then
-      echo "the site or the driver did not start; $lane/server.log and driver.log:" >&2
-      tail -20 "$lane/server.log" "$lane/driver.log" >&2
-      exit 1
-    fi
-    sleep 1
-    waited=$((waited + 1))
-  done
-}
 wait_up
 
 export E2E_BROWSER=$browser E2E_BASE="http://localhost:$site" E2E_DRIVER="http://localhost:$driver_port" \

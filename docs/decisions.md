@@ -388,6 +388,13 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-01: **A security scan from outside** (`security/scan.sh`):
+  ZAP's baseline and Nuclei's HTTP templates against a throwaway site
+  started as a browser lane's (`e2e/lib/site.sh`), then our own forged
+  cross-site posts. Docker for the scanners alone, each image pinned by
+  its digest. Passive only: no active scan, no signed-in pages yet. As an
+  islands app on this stack scans its own; its scan found the missing
+  `Origin` check the same day.
 - 2026-12-01: **The advisories at every suite run:** `cargo audit` over
   the three locks and `npm audit` (testing.md, Advisories), so an
   advisory published between two checks is seen the day the suite runs,
