@@ -374,8 +374,13 @@ impl PageMeta {
     }
 }
 
-/// The language of the link previews (`og:locale`), the same as the
-/// pages' `lang`, written the way Open Graph asks (`language_TERRITORY`).
+/// The site's language, a BCP 47 tag: every page's `<html lang>`, the
+/// mails', the 429 page's and the web manifest's. The start page built
+/// into the app (`src-tauri/offline/index.html`) writes it once more.
+pub const LANG: &str = "en";
+
+/// The language of the link previews (`og:locale`), the same as
+/// [`LANG`], written the way Open Graph asks (`language_TERRITORY`).
 pub const OG_LOCALE: &str = "en_US";
 
 /// The picture a link preview shows (`og:image`): 1200×630, a constant
@@ -681,7 +686,7 @@ mod tests {
     #[test]
     fn a_refused_forms_title_starts_with_error() {
         let meta = PageMeta {
-            lang: "en",
+            lang: LANG,
             title: "Reset".into(),
             description: String::new(),
             robots: None,

@@ -37,7 +37,7 @@ use crate::{
     render::render_private_page,
     sql,
     views::{
-        layout::PageMeta,
+        layout::{LANG, PageMeta},
         login::{CodeForm, CodeProblem, LoginForm, SignedIn},
         pages,
     },
@@ -69,7 +69,7 @@ pub struct Submitted {
 
 fn meta() -> PageMeta {
     PageMeta {
-        lang: "en",
+        lang: LANG,
         title: pages::SIGN_IN.into(),
         description: "Sign in to your account.".into(),
         robots: None,

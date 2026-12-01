@@ -194,10 +194,10 @@ fn site_of(csp: &str) -> Option<Url> {
         .and_then(|source| Url::parse(source).ok())
 }
 
-/// The schemes the system opens for the app: a call, a mail, a text, and
-/// the messengers whose own links the site may hold. A link to another app
-/// (`whatsapp:`, `tg:`) needs its scheme here; any other goes nowhere.
-const SYSTEM_SCHEMES: [&str; 5] = ["tel", "mailto", "sms", "viber", "fb-messenger"];
+/// The schemes the system opens for the app: a call, a mail, a text. A
+/// link to another app (`viber:`, `whatsapp:`, `tg:`) needs its scheme
+/// here; any other goes nowhere.
+const SYSTEM_SCHEMES: [&str; 3] = ["tel", "mailto", "sms"];
 
 /// Where an address the page follows goes.
 #[derive(Debug, PartialEq, Eq)]
@@ -261,8 +261,6 @@ mod tests {
             "tel:+15550100",
             "mailto:hello@example.com",
             "sms:?&body=Hello",
-            "viber://forward?text=Hello",
-            "fb-messenger://share?link=https%3A%2F%2Fexample.com",
             "https://wa.me/?text=Hello",
             "https://www.facebook.com/sharer/sharer.php?u=x",
             "https://maps.app.goo.gl/abc",

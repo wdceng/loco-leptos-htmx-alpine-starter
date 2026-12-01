@@ -40,7 +40,7 @@ use crate::{
     render::{accepts_html, render_page},
     views::{
         error::wording,
-        layout::{Notice, PageMeta},
+        layout::{LANG, Notice, PageMeta},
     },
 };
 
@@ -126,7 +126,7 @@ async fn page(
     *req.headers_mut() = headers;
     let (heading, lead) = wording(status);
     let meta = PageMeta {
-        lang: "en",
+        lang: LANG,
         title: heading.into(),
         description: lead.into(),
         robots: Some("noindex"),

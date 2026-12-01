@@ -28,7 +28,7 @@ use crate::{
     render::render_token_page,
     sql,
     views::{
-        layout::PageMeta,
+        layout::{LANG, PageMeta},
         reset::{ResetDone, ResetExpired, ResetForm},
     },
 };
@@ -54,7 +54,7 @@ pub struct Submitted {
 
 fn meta() -> PageMeta {
     PageMeta {
-        lang: "en",
+        lang: LANG,
         title: "Reset your password".into(),
         description: "Choose a new password for your account.".into(),
         // A page reached from a mail, never from a search.
