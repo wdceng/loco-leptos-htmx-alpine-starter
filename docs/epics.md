@@ -20,12 +20,12 @@ Its first six tasks were merged into main before the epic had a branch
 | Task | Stage | What | Merged |
 |---|---|---|---|
 | E1t1 | Merged | Gradle 9.9.2 (four High advisories), AGP 9.3.3, uuid 1.29.2 | 2f26572 |
-| E1t1s2 | Waiting | uuid 1.29.3, two weeks old on 2026-12-01 | |
+| E1t1s2 | Merged | uuid 1.29.3, two weeks old on 2026-12-01, in both locks that hold it | 66c4ee0 |
 | E1t2 | Merged | `brace-expansion` held at 5.0.13 by an npm override until 5.1.0 is two weeks old | ed605d3 |
 | E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07 | |
 | E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
 | E1t3s2 | Merged | After a move in place and after Back, the head's canonical and `og:url` the page shown, not the first one loaded: htmx's partials, from an islands app on this stack (2026-11-30) | 817052d |
-| E1t3s3 | To merge | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | |
+| E1t3s3 | Merged | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | a620750 |
 | E1t4 | Merged | The page's region an Alpine root, so the first page's region is let go as it leaves; its memory test | 0b00ec4 |
 | E1t5 | Merged | A lazy island's chunk refused once wakes it after a move home: its test | 09cedc8 |
 | E1t6 | Merged | The home page's `WebSite` JSON-LD; `/sitemap.xml`; production's `robots.txt` naming it; one list of public pages | a1c4756 |
@@ -46,7 +46,8 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t4 | Merged | A note to the sister app's session: its own edge-to-edge call under activity 1.13 | none, a message |
 | E2t5 | Waiting | Loco 1.4.0, two weeks old on 2026-12-14 | |
 | E2t6 | Merged | The start page offline: the manifest's `ACCESS_NETWORK_STATE`, so the webview knows it is offline and says "No internet connection"; its test starts the app offline | 7c7255c |
-| E2t7 | To merge | Cross-site posts refused by tower-http's `CsrfLayer` on every route, the `Origin` checked where an old browser sends no `Sec-Fetch-Site`, in place of the extractor; tower-http 0.7.1 (2026-12-01) | |
-| E2t8 | To merge | The advisories checked with every suite run: `cargo audit` over the three locks and `npm audit` (2026-12-01) | |
-| E2t9 | To merge | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | |
-| E2t9s2 | To merge | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | |
+| E2t7 | Merged | Cross-site posts refused by tower-http's `CsrfLayer` on every route, the `Origin` checked where an old browser sends no `Sec-Fetch-Site`, in place of the extractor; tower-http 0.7.1 (2026-12-01) | 5d90a51 |
+| E2t8 | Merged | The advisories checked with every suite run: `cargo audit` over the three locks and `npm audit` (2026-12-01) | fe6db48 |
+| E2t9 | Merged | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | 0fabdf8 |
+| E2t9s2 | Merged | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | d6b214b |
+| E2t9s3 | To merge | The README names the cross-site check, the advisories and the scan (2026-12-01) | |
