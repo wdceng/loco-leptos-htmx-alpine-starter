@@ -86,7 +86,7 @@ src-tauri/linux.sh
 |---|---|---|
 | Server, database, accounts, e-mail, jobs | Loco's Rest API starter | Loco 1.3.1 (SQLite only), Sea-ORM 2.0.4 |
 | Pages, rendered on the server | Leptos in islands mode | 0.9.0-rc1, its release candidate |
-| Moves between pages, without a reload | htmx 4 | 4.0.1, its preload and alpine-compat extensions 4.0.1 |
+| Moves between pages, without a reload | htmx 4 | 4.0.2, its preload and alpine-compat extensions 4.0.2 |
 | Small page state, like a menu | Alpine, its CSP build | 3.17.5 |
 | Styling | Tailwind v4, its default look | v4, the one cargo-leptos downloads, unpinned |
 | The app's own queries | SQLx `query!`, checked at compile time | 0.9.0 |
@@ -245,7 +245,7 @@ forever (Leptos #4959).
 | Leptos 0.9: a timer helper's callback kept by the root owner, which lives as long as the tab in islands mode | Not reported yet | None | No island calls Leptos's timer helpers: a job makes its callback once (`Job`, `src/islands.rs`), a test refuses the helpers | A Leptos release that frees such a callback |
 | Leptos 0.9: a lazy island whose chunk fails to load hangs the islands script, every island after it asleep | [#5024](https://github.com/leptos-rs/leptos/issues/5024) | Open | `leptos` and `leptos_macro` patched from `vendor/` (`Cargo.toml`, `[patch.crates-io]`) | A Leptos release with the fix |
 | htmx: Chrome 150 to 156 drops the comments Leptos hydrates by | [#4147](https://github.com/bigskysoftware/htmx/issues/4147) | Chrome 157 | `public/js/htmx-islands.js` removes `parseHTMLUnsafe`, so htmx parses with DOMParser | **Stays** while Chrome 150 to 156 are above the low bar |
-| htmx 4.0.1: every swap fails in Chrome 124 to 145, from its own fix for the row above ([#4150](https://github.com/bigskysoftware/htmx/pull/4150)) | [#4182](https://github.com/bigskysoftware/htmx/issues/4182) | Open | The same line: with `parseHTMLUnsafe` gone, htmx never makes the call | **Stays** until a release fixes #4182 and Chrome 156 is below the low bar |
+| htmx 4.0.1: every swap fails in Chrome 124 to 145, from its own fix for the row above ([#4150](https://github.com/bigskysoftware/htmx/pull/4150)) | [#4182](https://github.com/bigskysoftware/htmx/issues/4182) | htmx 4.0.2, taken 2026-12-01 | The same line: with `parseHTMLUnsafe` gone, htmx never makes the call | Goes with the row above, once Chrome 156 is below the low bar |
 | htmx 4: an extension loaded with `defer` can miss the first page, so its links don't preload (seen in Chrome 114) | [#4170](https://github.com/bigskysoftware/htmx/issues/4170) | Closed: `defer` is outside htmx's documented way | htmx and its extensions as plain tags, as its docs show | Stays: it's the documented way |
 
 ## Docs

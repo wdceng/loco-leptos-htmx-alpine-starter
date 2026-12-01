@@ -31,8 +31,8 @@ In npm, which has no ignore file, so `npm audit`'s line stays red until it ends:
 
 ## Workarounds
 
-- **sqlx #4434** (a connection a full disk left inside a transaction): `close_stuck` in `src/sql.rs`, through `sql::write`. Canary: `a_connection_stuck_in_a_transaction_is_closed_and_the_write_goes_on` (`tests/models/sql_pool.rs`). Fixed in sqlx 0.9.1 (#4473); once taken, `close_stuck` goes.
-- **htmx #4147 and #4182** (`parseHTMLUnsafe` dropping Leptos's comments, then refused by older Chrome): `delete Document.parseHTMLUnsafe` in `public/js/htmx-islands.js`. Ends once Chrome 156 is below the low bar and an htmx release has #4182's fix.
+- **sqlx #4434** (a connection a full disk left inside a transaction): fixed in sqlx 0.9.1 (#4473), taken 2026-12-01, `close_stuck` gone. Its test stays: `a_transaction_sqlite_ended_leaves_the_connection_writing` (`tests/models/sql_pool.rs`).
+- **htmx #4147 and #4182** (`parseHTMLUnsafe` dropping Leptos's comments, then refused by older Chrome): `delete Document.parseHTMLUnsafe` in `public/js/htmx-islands.js`. #4182 fixed in htmx 4.0.2, taken 2026-12-01; ends once Chrome 156 is below the low bar.
 - **leptos-rs/leptos#5024** (a lazy island whose chunk fails to load hung the islands script, every island after it asleep): `leptos` and `leptos_macro` 0.9.0-rc1 vendored with the fix (`vendor/`, `Cargo.toml`'s `[patch.crates-io]`). Canaries: `without_a_lazy_islands_chunk_the_islands_after_it_wake` (`e2e/tests/blocked.rs`) and `the_islands_loader_goes_on_past_an_island_that_fails` (`tests/requests/home.rs`). Ends with a Leptos release that has it.
 - **htmx #4193** (the history state wiped): `keep_scroll` merges `htmx: true` (`HTMX_KEY`, `src/islands.rs`); `e2e/tests/moves.rs` checks it. Ends with a release that has #4198.
 
