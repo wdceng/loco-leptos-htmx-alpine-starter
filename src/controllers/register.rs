@@ -26,7 +26,7 @@ use crate::{
     models::users::{self, RegisterParams, name_or_email_problem, password_problem},
     render::render_private_page,
     views::{
-        layout::PageMeta,
+        layout::{LANG, PageMeta},
         pages,
         register::{RegisterForm, RegisterSent},
     },
@@ -48,7 +48,7 @@ pub struct Submitted {
 
 fn meta() -> PageMeta {
     PageMeta {
-        lang: "en",
+        lang: LANG,
         title: pages::SIGN_UP.into(),
         description: "Make an account.".into(),
         robots: None,

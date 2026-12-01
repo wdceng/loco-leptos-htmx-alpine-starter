@@ -6,9 +6,10 @@
 //! Comments are not read: a comment may name what the code may not do.
 //!
 //! A new guard is one `assert_one_home` call, its doc saying which break it
-//! keeps out and when it was found. Two read wider and by their own rule:
+//! keeps out and when it was found. Three read wider and by their own rule:
 //! the long files' guard, the Rust under `migration/src` and
-//! `src-tauri/src` too, and the epics' ids, the repo's text.
+//! `src-tauri/src` too; the epics' ids, the repo's text; the hex colours,
+//! the stylesheet.
 
 use std::{
     fs,
@@ -126,6 +127,45 @@ fn every_title_gets_the_apps_name_from_the_shell() {
             &["views/layout.rs"],
             "`full_title` (views/layout.rs), the title the page's name alone",
         );
+    }
+}
+
+/// The site's language is `LANG`: eleven pages, the mails, the 429 page
+/// and the manifest each wrote `"en"` until 2026-12-01, so a site in
+/// another language had to find them all.
+#[test]
+fn the_sites_language_is_written_once() {
+    for pattern in ["lang: \"", "lang=\"", "\"lang\": \""] {
+        assert_one_home(pattern, &["views/layout.rs"], "`LANG` (views/layout.rs)");
+    }
+}
+
+/// `SURFACE_HEX` and `BRAND_HEX` repeat two of the stylesheet's role
+/// colours where CSS can't reach (2026-12-01). Each pair below is the
+/// stylesheet's line and the hex of its Tailwind colour: a new colour
+/// changes the line, its constant and the pair here together.
+#[test]
+fn the_hex_colours_are_the_stylesheets() {
+    use app::views::layout::{BRAND_HEX, SURFACE_HEX};
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("style/tailwind.css");
+    let css = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    for (line, hex, constant) in [
+        (
+            "--color-surface: var(--color-white);",
+            "#ffffff",
+            SURFACE_HEX,
+        ),
+        (
+            "--color-primary: var(--color-blue-600);",
+            "#155dfc",
+            BRAND_HEX,
+        ),
+    ] {
+        assert!(
+            css.contains(line),
+            "style/tailwind.css no longer holds `{line}`: give its new colour's hex to its constant in src/views/layout.rs and here"
+        );
+        assert_eq!(constant, hex, "`{line}` is {hex}");
     }
 }
 

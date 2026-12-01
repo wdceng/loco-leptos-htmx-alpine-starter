@@ -17,7 +17,11 @@ use loco_rs::{environment::Environment, prelude::*};
 use crate::{
     render::render_private_page,
     settings,
-    views::{layout::PageMeta, pages, parts::PartsPage},
+    views::{
+        layout::{LANG, PageMeta},
+        pages,
+        parts::PartsPage,
+    },
 };
 
 /// The page's address.
@@ -33,7 +37,7 @@ pub fn mounted_in(env: &Environment) -> bool {
 #[debug_handler]
 async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
-        lang: "en",
+        lang: LANG,
         title: pages::PARTS.into(),
         description: "The template's parts, for the browser tests.".into(),
         robots: Some("noindex"),
