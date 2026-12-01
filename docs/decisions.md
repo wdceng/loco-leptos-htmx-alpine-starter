@@ -362,7 +362,7 @@ change of mind gets a new line, and the old one moves to
 - 2026-10-21: **Health tests on every page kind** (`e2e/tests/health.rs`):
   no sideways scroll at five widths, 44px tap targets, the accessibility
   audit, Reduce Motion, twenty loads in one tab. **axe-core vendored**
-  into `e2e/vendor/` (4.14.0, MPL-2.0, byte for byte from npm): the
+  into `e2e/vendor/` (4.14.1 since 2026-12-01, MPL-2.0, byte for byte from npm): the
   template has no Node, and the site never serves it.
 - 2026-10-18: **The memory tests turn DevTools' log off** while they
   measure: it keeps every element an entry names, and Chrome's notice
