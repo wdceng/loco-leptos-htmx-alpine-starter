@@ -25,7 +25,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07 | |
 | E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
 | E1t3s2 | Merged | After a move in place and after Back, the head's canonical and `og:url` the page shown, not the first one loaded: htmx's partials, from an islands app on this stack (2026-11-30) | 817052d |
-| E1t3s3 | Planning | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | |
+| E1t3s3 | Testing | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | |
 | E1t4 | Merged | The page's region an Alpine root, so the first page's region is let go as it leaves; its memory test | 0b00ec4 |
 | E1t5 | Merged | A lazy island's chunk refused once wakes it after a move home: its test | 09cedc8 |
 | E1t6 | Merged | The home page's `WebSite` JSON-LD; `/sitemap.xml`; production's `robots.txt` naming it; one list of public pages | a1c4756 |
