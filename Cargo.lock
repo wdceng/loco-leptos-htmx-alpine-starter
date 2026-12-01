@@ -152,7 +152,7 @@ dependencies = [
  "sqlx",
  "tera",
  "tokio",
- "tower-http 0.6.11",
+ "tower-http 0.7.1",
  "tower_governor",
  "tracing",
  "tracing-subscriber",
@@ -5429,6 +5429,7 @@ dependencies = [
  "tokio-util",
  "tower-layer",
  "tower-service",
+ "tracing",
 ]
 
 [[package]]

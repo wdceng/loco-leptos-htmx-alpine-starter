@@ -27,7 +27,7 @@ use sqlx::SqlitePool;
 
 use crate::{
     app::stored,
-    controllers::{cross_site::SameSite, signed::Signed},
+    controllers::signed::Signed,
     cookies,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
@@ -166,7 +166,6 @@ async fn page(State(ctx): State<AppContext>, signed: Signed, req: Request) -> Re
 async fn avatar(
     State(ctx): State<AppContext>,
     signed: Signed,
-    _: SameSite,
     parts: Parts,
     mut form: Multipart,
 ) -> Result<Response> {
@@ -262,7 +261,6 @@ async fn forget_unused(pool: &SqlitePool, folder: &std::path::Path, name: &str) 
 async fn close(
     State(ctx): State<AppContext>,
     signed: Signed,
-    _: SameSite,
     Path(id): Path<i64>,
 ) -> Result<Response> {
     if Session::close_of(sql::pool(&ctx), signed.user.id, id)
@@ -276,11 +274,7 @@ async fn close(
 
 /// `POST /account/browsers/close-others`: every browser but this one
 /// signed out, then the page again.
-async fn close_others(
-    State(ctx): State<AppContext>,
-    signed: Signed,
-    _: SameSite,
-) -> Result<Response> {
+async fn close_others(State(ctx): State<AppContext>, signed: Signed) -> Result<Response> {
     Session::close_others(sql::pool(&ctx), signed.user.id, signed.session.id)
         .await
         .map_err(Error::wrap)?;
@@ -298,7 +292,6 @@ async fn close_others(
 async fn password(
     State(ctx): State<AppContext>,
     mut signed: Signed,
-    _: SameSite,
     parts: Parts,
     Form(form): Form<NewPassword>,
 ) -> Result<Response> {
@@ -353,7 +346,6 @@ async fn password(
 async fn delete(
     State(ctx): State<AppContext>,
     signed: Signed,
-    _: SameSite,
     parts: Parts,
     Form(form): Form<Deletion>,
 ) -> Result<Response> {

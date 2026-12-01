@@ -17,6 +17,7 @@ use leptos::{
         any_attribute::{AnyAttribute, IntoAnyAttribute},
         custom::custom_attribute,
     },
+    either::Either,
     prelude::*,
 };
 
@@ -430,17 +431,22 @@ fn page_address(address: &Address, canonical: Option<&str>) -> impl IntoView + u
     let og_url = canonical
         .clone()
         .unwrap_or_else(|| address.absolute(&address.path));
-    let canonical = canonical.map(|href| {
-        leptos::html::link()
-            .attr("rel", "canonical")
-            .attr("href", href)
-            .attr(PAGE_HEAD, "")
-    });
     let og_url = leptos::html::meta()
         .attr("property", "og:url")
         .attr("content", og_url)
         .attr(PAGE_HEAD, "");
-    view! { {canonical} {og_url} }
+    // Either, never an `Option`, whose `None` leaves a marker (`<!>`) that
+    // a move would add to the head each time.
+    match canonical {
+        Some(href) => Either::Left((
+            leptos::html::link()
+                .attr("rel", "canonical")
+                .attr("href", href)
+                .attr(PAGE_HEAD, ""),
+            og_url,
+        )),
+        None => Either::Right(og_url),
+    }
 }
 
 /// For a page htmx swaps in, which keeps only its `<title>` (htmx 4.0.1):
