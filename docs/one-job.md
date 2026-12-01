@@ -139,7 +139,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Job | Use | Where |
 |---|---|---|
 | A query of the app's own | `sqlx::query!` on `sql::pool(&ctx)` | `src/sql.rs` |
-| A transaction of the app's own. Guarded | `sql::write`: `BEGIN IMMEDIATE`, a connection a full disk left stuck closed (sqlx #4434) | `src/sql.rs` |
+| A transaction of the app's own. Guarded | `sql::write`: `BEGIN IMMEDIATE` | `src/sql.rs` |
 | A picture someone uploads: checked, made with fixed settings, kept outside the site's folder, named by its hash, served for a year | `uploads::avatar`, `make_avatar` (off the async threads, a `Place` among `AT_ONCE`), `keep`, `forget`, `name_of`; `settings.uploads.path`; served by `controllers::uploads` | `src/uploads.rs`, `src/controllers/uploads.rs` |
 | An element focused without scrolling the page | `focus_quietly` | `src/islands.rs` |
 | A photo shrunk in the browser before it goes | a file field's `data-shrink` and `data-shrink-under`, the `shrink` the `Navigation` island arms | `src/islands/shrink.rs` |

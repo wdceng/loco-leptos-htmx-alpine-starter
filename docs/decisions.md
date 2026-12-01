@@ -141,6 +141,11 @@ change of mind gets a new line, and the old one moves to
   from the one writer (`page_address`). No script of ours. `og:url` is the
   server's value, never the address bar (a token stays out). As an islands
   app on this stack does it.
+- 2026-12-01: **sqlx 0.9.1, and `close_stuck` gone:** 0.9.1 fixes a
+  connection left counting a transaction SQLite ended itself after a full
+  disk (#4434, by #4473), so `sql::write` is a plain `BEGIN IMMEDIATE`
+  again. Its test stays, proving the connection writes on. Taken on the
+  maintainer's word a day before two weeks.
 
 ## Environments and builds
 
@@ -386,6 +391,12 @@ change of mind gets a new line, and the old one moves to
   brings does nothing, as htmx skips what it has set up.
   `Page::add_link` no longer processes the region itself. As an islands
   app on this stack.
+- 2026-12-01: **htmx 4.0.2,** its two extensions with it (both unchanged
+  from 4.0.1, byte for byte), from npm's tarball against its hash, on the
+  maintainer's word a day before two weeks. It undoes 4.0.1's call that
+  failed every swap in Chrome 124 to 145 (#4182); `delete
+  Document.parseHTMLUnsafe` stays for Chrome 150 to 156. `keep_scroll`
+  stays too: #4198 is not in it.
 
 ## Security
 
