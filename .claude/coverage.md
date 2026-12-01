@@ -24,9 +24,13 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 - The views: `src/views/`, the mails in `src/views/mail.rs`.
 - The stylesheet: `style/tailwind.css`.
 - The hand-written JS: `public/js/`, the app's start page `src-tauri/offline/index.html`.
-- The scripts: `e2e/run.sh`, `tools/upstream.sh`, `src-tauri/{app-for,devices,links,screens,linux}.sh`, `src-tauri/opaque.swift` (a build script).
+- The scripts: `e2e/run.sh` and the throwaway site it shares with the scan (`e2e/lib/site.sh`), `security/scan.sh`, `tools/upstream.sh`, `src-tauri/{app-for,devices,links,screens,linux}.sh`, `src-tauri/opaque.swift` (a build script).
 - The native files: `MainActivity.kt` in `src-tauri/gen/android`; the rest of `gen/` is Tauri's.
 - The config: `config/*.yaml`, `src-tauri/tauri.conf.json`, the Android manifest; no `capabilities/`.
+
+## Scans
+
+- `security/scan.sh` (`security/README.md`): ZAP's baseline 2.17.0 and Nuclei v3.11.1 in Docker, the templates at v10.5.2, against a throwaway site (`e2e/lib/site.sh`); ZAP's rules `security/zap-rules.tsv`, Nuclei's `security/nuclei.yaml`. Its own attacks: five forged cross-site posts to `/forgot`, each with the answer it must get, and the server log's count of the refusals. Reports in `target/security/`; first run 2026-12-01, green.
 
 ## None here
 
