@@ -49,4 +49,4 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t7 | Testing | Cross-site posts refused by tower-http's `CsrfLayer` on every route, the `Origin` checked where an old browser sends no `Sec-Fetch-Site`, in place of the extractor; tower-http 0.7.1 (2026-12-01) | |
 | E2t8 | Testing | The advisories checked with every suite run: `cargo audit` over the three locks and `npm audit` (2026-12-01) | |
 | E2t9 | Testing | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | |
-| E2t9s2 | Planning | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | |
+| E2t9s2 | Testing | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | |

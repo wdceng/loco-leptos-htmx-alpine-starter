@@ -18,7 +18,10 @@ logger:
 server:
   # Beside the watch loop's 5150, so both run at once; a lane 5160 and up.
   port: <%= get_env(name="E2E_PORT", default="5160") %>
-  binding: localhost
+  # The scan's 127.0.0.1 (E2E_BINDING, security/scan.sh): `localhost` is
+  # [::1] alone on the Mac, which Docker's host.docker.internal never
+  # reaches.
+  binding: <%= get_env(name="E2E_BINDING", default="localhost") %>
   host: http://localhost:<%= get_env(name="E2E_PORT", default="5160") %>
   ident: ""
   middlewares:
