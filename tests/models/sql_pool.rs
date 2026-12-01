@@ -41,14 +41,12 @@ async fn sqlx_reads_what_sea_orm_wrote() {
 
 /// A full disk's leftover, made by hand: SQLite's transaction ended behind
 /// SQLx's back (a plain `ROLLBACK` run through it, a fixture, the one SQL
-/// here not checked by the macros), then the transaction dropped, SQLx's
-/// own rollback failing. The test pool's one connection then refuses
-/// `BEGIN IMMEDIATE` (sqlx #4434; should that assertion fail, sqlx fixed
-/// it and `close_stuck` can go), and `sql::write` closes it and writes on
-/// a fresh one, twice over. As an islands app on this stack tests it.
+/// here not checked by the macros), then the transaction dropped. The test
+/// pool's one connection writes on, twice over: before sqlx 0.9.1 it
+/// refused every `BEGIN IMMEDIATE` until a restart (sqlx #4434).
 #[tokio::test]
 #[serial]
-async fn a_connection_stuck_in_a_transaction_is_closed_and_the_write_goes_on() {
+async fn a_transaction_sqlite_ended_leaves_the_connection_writing() {
     let boot = boot_test::<App>()
         .await
         .expect("Failed to boot test application");
@@ -59,13 +57,6 @@ async fn a_connection_stuck_in_a_transaction_is_closed_and_the_write_goes_on() {
         .await
         .expect("ended behind SQLx's back");
     drop(stuck);
-    assert!(
-        matches!(
-            pool.begin_with("BEGIN IMMEDIATE").await,
-            Err(sqlx::Error::InvalidSavePointStatement)
-        ),
-        "the connection is not stuck: sqlx #4434 fixed?"
-    );
     for n in 1..=2 {
         sql::write(pool)
             .await

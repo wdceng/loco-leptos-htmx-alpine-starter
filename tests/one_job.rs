@@ -375,8 +375,7 @@ fn every_secret_is_made_and_digested_one_way() {
     );
 }
 
-/// Every SQLx transaction begins in one place, `BEGIN IMMEDIATE`, closing
-/// a connection a full disk left stuck (sqlx #4434). Sea-ORM's own, Loco's
+/// Every SQLx transaction begins in one place, `BEGIN IMMEDIATE`. Sea-ORM's own, Loco's
 /// users model's `db.begin()`, is the other library's and stays.
 #[test]
 fn every_sqlx_transaction_begins_one_way() {
