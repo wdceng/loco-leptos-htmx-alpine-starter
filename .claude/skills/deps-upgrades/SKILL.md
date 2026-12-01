@@ -1,6 +1,6 @@
 ---
 name: deps-upgrades
-description: Use when the maintainer asks to check the dependencies for upgrades (/deps-upgrades), monthly or on the word: every dependency the project builds on, of every kind (the Rust crates, the vendored JS, the npm packages, the Swift packages, the Gradle libraries and plugins, the CocoaPods), its available major, mid and minor releases, and which are safe to take now and which are not, with the reason. Read-only: a table a kind and the edits each safe one needs, nothing updated. Bugs and advisories upstream are /deps-check's, the machines' tools /tools'.
+description: Use when the maintainer asks to check the dependencies for upgrades (/deps-upgrades), monthly or on the word: every dependency the project builds on, of every kind (the Rust crates, the vendored JS, the npm packages, the Swift packages, the Gradle libraries and plugins, the CocoaPods), its available major, mid and minor releases, and which are safe to take now and which are not, with the reason. Read-only: two tables, a dependency a row, what to take now (security first, then the safe ones two weeks old) and what is coming with the day it qualifies, nothing updated. Bugs and advisories upstream are /deps-check's, crates twice in a lock /deps-align's, the machines' tools /tools'.
 ---
 
 # Check every dependency for upgrades
@@ -51,7 +51,7 @@ A kind with nothing in it (a `Podfile` with no pod) is one line, "none".
 cargo outdated --workspace --root-deps-only --format json --manifest-path <workspace>/Cargo.toml
 ```
 
-`cargo outdated` resolves in a copy of its own and leaves the lock alone. `Compat` is the newest release the written requirement allows (a mid or minor), `Latest` the newest of all. Where cargo itself holds the two weeks (`[registry] global-min-publish-age` in `.cargo/config.toml`), `Compat` hides what is younger: read the dates from crates.io. Each candidate from crates.io (`https://crates.io/api/v1/crates/<name>/versions`, a `User-Agent` of the skill's name): its date, whether it is yanked, its `rust_version` against `rustc -V`. What holds one back: `cargo tree -i <crate>@<version> --manifest-path <workspace>/Cargo.toml`. A crate in a lock twice (`grep -c '^name = "<crate>"$' Cargo.lock`) is a finding of its own. Advisories: `cargo audit --file <workspace>/Cargo.lock`.
+`cargo outdated` resolves in a copy of its own and leaves the lock alone. `Compat` is the newest release the written requirement allows (a mid or minor), `Latest` the newest of all. Where cargo itself holds the two weeks (`[registry] global-min-publish-age` in `.cargo/config.toml`), `Compat` hides what is younger: read the dates from crates.io. Each candidate from crates.io (`https://crates.io/api/v1/crates/<name>/versions`, a `User-Agent` of the skill's name): its date, whether it is yanked, its `rust_version` against `rustc -V`. What holds one back: `cargo tree -i <crate>@<version> --manifest-path <workspace>/Cargo.toml`. A crate in a lock twice is `/deps-align`'s. Advisories: `cargo audit --file <workspace>/Cargo.lock`.
 
 ### Vendored JS
 
@@ -127,32 +127,28 @@ Those that move together are judged together:
 
 ## Report
 
-- Row 0 first: the map, each manifest with its kind, and any no kind took.
-- One table a kind (a workspace a table for the crates): `Dependency | Now | Safe to (mid/minor) | Latest (major) | Released | Verdict | Why`. A kind with nothing newer is one line.
-- Then the safe ones as the plan the editing session follows, for each the edit its kind needs:
-  - a crate: the line in `Cargo.toml` (and `migration/Cargo.toml`) with its new three-number version, then `cargo update -p <crate> --precise <version>` in that workspace;
-  - vendored JS: the new file from the package, the old one removed (`git rm`, handed to the maintainer), the constant it names in `paths::assets`, its notice beside it;
-  - npm: `package.json`'s range and `npm install --save-dev <package>@^<version>`, the lock with it;
+Two tables, nothing else (the maintainer's call, 2026-12-01). One dependency a row, never grouped: a family's crates each a row of their own, "moves with X" in Why; a dependency in several locks one row, its locks named in Edit. A manifest no kind took (the map) is one line above the tables, only when there is one.
+
+**1. Take now:** every 🔒 first, whatever its age (an advisory's fix, a yanked release in a lock), then every ✅ safe, two weeks old or more.
+
+| No | Dependency | Kind | Now → To | Released | Why | Edit |
+|---|---|---|---|---|---|---|
+
+- **Why:** 🔒 with the advisory's id and whether it reaches the code, or ✅ with the level (minor, mid).
+- **Edit:** what the editing session does, by kind:
+  - a crate: the line in `Cargo.toml` (and `migration/Cargo.toml`) with its new three-number version, then `cargo update -p <crate> --precise <version>` in each named workspace; a 🔒 younger than the project's publish age (`.cargo/config.toml`, `global-min-publish-age`) with `CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE=0` on that one command;
+  - vendored JS: the new file from the package, the old one's `git rm` handed to the maintainer, its constant in `paths::assets`, its notice beside it;
+  - npm: `package.json`'s range and `npm install --save-dev <package>@^<version>`; a dependency's dependency through `overrides`;
   - Swift: each `Package.swift`'s requirement and its `Package.resolved`;
-  - Gradle: the line's version, the wrapper's `distributionUrl`;
-  - then the checks the project's CLAUDE.md names for what changed (in an islands app on this stack: fmt and clippy on both halves and the suite for a crate; `npm run lint` for npm and vendored JS, and the lane of a page the JS reaches; the app lanes for Swift and Gradle). The minors and mids of one kind in one commit, a major in its own.
-- Then the majors and the held ones, each in one line with what it would take, and the `*-deps-check` skill to run before a framework's.
-- Then the duplicates and the advisories.
+  - Gradle: the line's version, the wrapper's `distributionUrl`.
+- Under the table, one line: the checks the project's CLAUDE.md names for what changed, the minors and mids of one kind in one commit.
 
-## Outstanding and verdict
+**2. Coming:** every ⏳, under two weeks old, and every ⚠️ major, 📌 held and ❌ not now, each with when it can come.
 
-The report ends with what is still open, then one verdict.
+| No | Dependency | Kind | Now → To | Released | Qualifies on | Waits for |
+|---|---|---|---|---|---|---|
 
-| Dependency | State | Waits for | Earliest date |
-|---|---|---|---|
-| a release under two weeks old | ⏳ | its two weeks | the day it turns two weeks old |
-| a held one | 📌 | what frees it (Sea-ORM moving its sqlx, a framework's next release, a new BoM) | that release, or none known |
-| a major | ⚠️ | its own plan and commit | the maintainer's call |
-| a mid or minor that is not safe | ❌ | the fix its notes or minimums need | the release or toolchain that brings it |
-| a duplicate | ⚠️ | the one that keeps the old copy | its next release, or none known |
+- **Qualifies on:** the day it turns two weeks old; a major or a held one the day its blocker could clear, or "none known".
+- **Waits for:** ⏳ its two weeks; ⚠️ a plan of its own (the `*-deps-check` skill before a framework's); 📌 what holds it (Sea-ORM's sqlx, a framework's release, a BoM); ❌ the fix its notes or minimums need.
 
-Then the verdict, one line, with the count of each kind (safe now, waiting, held, majors, not now):
-
-- 🟢 **all in line:** nothing to take until next month.
-- 🟡 **update when convenient:** safe mids and minors waiting, none urgent.
-- 🔴 **act now:** an advisory's fix, or a yanked release in a lock.
+Nothing newer anywhere: one line, "all in line".
