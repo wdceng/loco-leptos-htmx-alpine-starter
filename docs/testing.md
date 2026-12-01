@@ -289,6 +289,18 @@ cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q -
 - `cargo audit` fetches RustSec's database at each run, so a new advisory
   shows on a commit that changed nothing.
 
+### Security scan
+
+ZAP's baseline and Nuclei in Docker against a throwaway site, then our
+own forged cross-site posts, each with the answer it must get; about 10
+min, on the maintainer's word, never with every suite:
+
+```bash
+security/scan.sh
+```
+
+What it needs, reports and fails on: `security/README.md`.
+
 ### CI
 
 **This repo runs its checks locally; GitHub Actions is off.**
