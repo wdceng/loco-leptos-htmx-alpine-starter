@@ -350,7 +350,8 @@ so `cargo test` in the root runs none of it. Twenty lanes, as an islands
 app on this stack runs them: nine on the top bar (the four desktop
 browsers, Safari on three iOS Simulators, Chrome on two Android
 emulators), seven on the low bar ("The Low Bar", below), four on the beta
-bar.
+bar. Each lane's throwaway site is built, started and stopped by
+`e2e/lib/site.sh`, which the security scan shares.
 
 The nine top lanes; at once on a 48 GB M1, else main then tablets:
 

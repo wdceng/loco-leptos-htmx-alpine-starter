@@ -267,7 +267,7 @@ fn every_todo_value_is_on_the_new_projects_checklist() {
 /// process reads the build from (`assets::one_site_folder`, checked at
 /// boot), each read where it is set: a server's unit, in its deploy doc
 /// (`Environment=LEPTOS_SITE_ROOT=`), development's `Cargo.toml`
-/// (`site-root`), the browser tests' `e2e/run.sh`
+/// (`site-root`), the browser tests' and the scan's `e2e/lib/site.sh`
 /// (`export LEPTOS_SITE_ROOT=`). The test environment serves none. As an
 /// islands app on this stack pins them.
 #[test]
@@ -298,7 +298,7 @@ fn every_environment_serves_the_folder_its_build_is_read_from() {
             Environment::Development,
             set_in("Cargo.toml", "site-root ="),
         ),
-        (e2e(), set_in("e2e/run.sh", "export LEPTOS_SITE_ROOT=")),
+        (e2e(), set_in("e2e/lib/site.sh", "export LEPTOS_SITE_ROOT=")),
     ] {
         let config = load(&env);
         let served = config
@@ -869,12 +869,15 @@ fn every_lane_raises_its_open_files_and_adb_starts_under_them() {
         .iter()
         .position(|line| line.starts_with("ulimit -n "))
         .expect("run.sh raises no open-files limit");
-    // A command at a line's start, never a word in a message or comment.
+    // A command at a line's start, never a word in a message or comment;
+    // the site's library sourced counts as its first, its build being one.
     let first_process = lines
         .iter()
         .position(|line| {
             let line = line.trim_start();
-            line.starts_with("\"$adb\"") || line.starts_with("cargo ")
+            line.starts_with("\"$adb\"")
+                || line.starts_with("cargo ")
+                || line.starts_with("source ")
         })
         .expect("run.sh starts no process");
     assert!(
