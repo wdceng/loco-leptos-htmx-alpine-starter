@@ -143,8 +143,9 @@ fn head(body: &str) -> &str {
 /// A GET's page carries its head's address twice more at the body's end,
 /// for a move htmx swaps in (`moved_head`, views/layout.rs): one partial
 /// taking the first page's address out of the `<head>`, one putting this
-/// page's in, the token of a mail's link never in it. A post's answer stays
-/// at its address and carries none.
+/// page's in, its tags alone, no marker a move would add to the head, the
+/// token of a mail's link never in it. A post's answer stays at its
+/// address and carries none.
 #[tokio::test]
 #[serial]
 async fn a_pages_head_address_goes_with_a_move() {
@@ -164,19 +165,25 @@ async fn a_pages_head_address_goes_with_a_move() {
                 .split_once(put_in)
                 .map(|(_, rest)| rest)
                 .unwrap_or_else(|| panic!("htmx {htmx}: no partial putting it in: {tail}"));
-            for wanted in [
+            let wanted = concat!(
                 r#"<link rel="canonical" href="http://localhost:5150/login" data-page-head="">"#,
                 r#"<meta property="og:url" content="http://localhost:5150/login" data-page-head="">"#,
-            ] {
-                assert!(put.contains(wanted), "htmx {htmx}: {wanted}: {put}");
-            }
+                "</template>",
+            );
+            assert!(put.starts_with(wanted), "htmx {htmx}: {wanted}: {put}");
         }
+        // A page with no canonical: its `og:url` alone, nothing beside it.
         let reset = request.get("/reset?token=s3cret").await.text();
         let (_, tail) = reset.split_once("</head>").expect("a head");
-        assert!(
-            tail.contains(r#"<meta property="og:url" content="http://localhost:5150/reset" data-page-head="">"#),
-            "{tail}"
+        let put = tail
+            .split_once(put_in)
+            .map(|(_, rest)| rest)
+            .unwrap_or_else(|| panic!("no partial putting it in: {tail}"));
+        let wanted = concat!(
+            r#"<meta property="og:url" content="http://localhost:5150/reset" data-page-head="">"#,
+            "</template>",
         );
+        assert!(put.starts_with(wanted), "{wanted}: {put}");
         assert!(
             !reset.contains("token=s3cret"),
             "an address with its token: {reset}"

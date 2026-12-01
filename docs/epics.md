@@ -25,7 +25,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07 | |
 | E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
 | E1t3s2 | Merged | After a move in place and after Back, the head's canonical and `og:url` the page shown, not the first one loaded: htmx's partials, from an islands app on this stack (2026-11-30) | 817052d |
-| E1t3s3 | Planning | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | |
+| E1t3s3 | Testing | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | |
 | E1t4 | Merged | The page's region an Alpine root, so the first page's region is let go as it leaves; its memory test | 0b00ec4 |
 | E1t5 | Merged | A lazy island's chunk refused once wakes it after a move home: its test | 09cedc8 |
 | E1t6 | Merged | The home page's `WebSite` JSON-LD; `/sitemap.xml`; production's `robots.txt` naming it; one list of public pages | a1c4756 |
@@ -48,5 +48,5 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t6 | Merged | The start page offline: the manifest's `ACCESS_NETWORK_STATE`, so the webview knows it is offline and says "No internet connection"; its test starts the app offline | 7c7255c |
 | E2t7 | Testing | Cross-site posts refused by tower-http's `CsrfLayer` on every route, the `Origin` checked where an old browser sends no `Sec-Fetch-Site`, in place of the extractor; tower-http 0.7.1 (2026-12-01) | |
 | E2t8 | Testing | The advisories checked with every suite run: `cargo audit` over the three locks and `npm audit` (2026-12-01) | |
-| E2t9 | Planning | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | |
+| E2t9 | Testing | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | |
 | E2t9s2 | Planning | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | |

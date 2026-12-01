@@ -140,6 +140,42 @@ fn every_structured_data_block_is_the_shells() {
     );
 }
 
+/// The page's address in the `<head>`, its canonical and `og:url`, has one
+/// writer, `page_address`, which a move carries too (`moved_head`): an
+/// islands app on this stack wrote them a second time in a script for its
+/// moves before htmx's partials (2026-11-30). Nor does a script of ours
+/// touch them, a comment aside.
+#[test]
+fn every_page_address_in_the_head_is_the_page_address() {
+    for pattern in [r#""og:url""#, r#""canonical""#] {
+        assert_one_home(
+            pattern,
+            &["views/layout.rs"],
+            "`page_address` (views/layout.rs)",
+        );
+    }
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("public/js");
+    let mut found = Vec::new();
+    for entry in fs::read_dir(&scripts).expect("public/js") {
+        let path = entry.expect("an entry").path();
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        for (at, line) in text.lines().enumerate() {
+            let code = line.trim_start();
+            let comment = code.starts_with("//") || code.starts_with('*') || code.starts_with("/*");
+            if !comment && (line.contains("canonical") || line.contains("og:url")) {
+                found.push(format!("{}:{}", path.display(), at + 1));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a script of ours writes the head's address; `page_address` and htmx's partials do (views/layout.rs):\n{}",
+        found.join("\n")
+    );
+}
+
 /// An address on this site is `absolute`'s: the mails and `security.txt`
 /// trimmed `server.host` their own way until 2026-11-30. Loco's
 /// `full_url()` adds the bind port, never the public one.
@@ -636,13 +672,14 @@ fn every_long_file_has_answered_whether_it_holds_two_jobs() {
 
 /// The folders and files the epics' ids are looked for in: the repo's own
 /// text, its build output and the epics' own list left out.
-const ID_ROOTS: [&str; 18] = [
+const ID_ROOTS: [&str; 19] = [
     "src",
     "tests",
     "migration",
     "e2e/src",
     "e2e/tests",
     "e2e/run.sh",
+    "e2e/lib",
     "e2e/.config",
     "src-tauri",
     "docs",
