@@ -96,8 +96,8 @@ src-tauri/linux.sh
 
 ## What the template adds
 
-- **Security:** headers, a CSP with a nonce per page, rate limits,
-  `security.txt` ([docs/security.md](docs/security.md)).
+- **Security:** headers, a CSP with a nonce per page, cross-site posts
+  refused, rate limits, `security.txt` ([docs/security.md](docs/security.md)).
 - **Accounts:** sign-in pages on cookie sessions, sign-up, a forgotten
   password, email verification; Loco's JWT API left unmounted.
 - **Pages:** favicons, web manifest, 404, 429 and error pages,
@@ -180,6 +180,19 @@ All, with each file's coverage:
 
 ```sh
 cargo llvm-cov nextest --summary-only
+```
+
+The known advisories, in the three Rust locks and npm's:
+
+```sh
+cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q --file e2e/Cargo.lock && npm audit
+```
+
+A security scan of a throwaway site: ZAP, Nuclei and our own forged
+cross-site posts, in Docker, about 10 minutes ([security/README.md](security/README.md)):
+
+```sh
+security/scan.sh
 ```
 
 The browser tests: four desktop browsers, three Simulators, two emulators:
