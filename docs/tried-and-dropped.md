@@ -21,6 +21,11 @@ without a new reason.
   `requestIdleCallback` on the page, htmx's and Alpine's too, and leaned
   on script order. The fork pin fixes the loader alone, as the islands
   app on this stack does (`decisions.md`).
+- **The island collector** (2026-10-18, gone 2026-11-10 with Leptos
+  0.9.0-rc1): every island's body through a helper of our own, so an
+  island htmx swapped out was freed before the next full load, and lazy
+  islands plain in a test build for its browser tests. rc1's `$$dispose`,
+  called from `htmx-islands.js`, does the job (`decisions.md`).
 - **`screens.sh --together`** (2026-10-29, dropped the same day): every
   device booted at once, then the pictures. All eight of an islands app
   on this stack took some 35 GB and overloaded a Mac. One device at a

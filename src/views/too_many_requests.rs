@@ -12,7 +12,7 @@
 use leptos::prelude::*;
 
 use super::{
-    layout::{BODY, COLUMN, Notice, full_title},
+    layout::{BODY, COLUMN, LANG, Notice, full_title},
     pages,
 };
 
@@ -27,7 +27,7 @@ const LEAD: &str = "You have sent too many requests in a short time. Please try 
 pub fn document(stylesheet: String) -> String {
     view! {
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang=LANG>
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />

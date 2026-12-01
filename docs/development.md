@@ -790,14 +790,25 @@ names.
 | The app's name in titles, header, footer and on home screens | `APP_NAME` in `src/views/layout.rs` |
 | A short name, where a home screen has room for a word or two | `SHORT_NAME` in `src/views/layout.rs` (the site's, Android's home screen); the iPhone app's `CFBundleDisplayName` in `src-tauri/gen/apple/app-native_iOS/Info.plist`, which `tauri ios build` keeps; the Android app's `app_name` and `main_activity_title` in `src-tauri/gen/android/app/src/main/res/values/strings.xml`, both, the home screen showing the second |
 | The description, for search, link previews and `/llms.txt` | `DESCRIPTION` in `src/controllers/home.rs` |
-| The link preview's picture, 1200×630 (optional) | `OG_IMAGE` in `src/views/layout.rs`; `OG_LOCALE` beside it for another language |
+| The link preview's picture, 1200×630 (optional) | `OG_IMAGE` in `src/views/layout.rs` |
+| The site's language, if not English | `LANG` and `OG_LOCALE` in `src/views/layout.rs`; `<html lang>` in `src-tauri/offline/index.html` |
 | The mail sender | `config/development.yaml`, `config/test.yaml`, `config/e2e.yaml`, `config/dev-server.yaml`, `config/staging.yaml`; production reads `MAILER_FROM` |
 | The security contact | `contact:` under `security:` in `config/production.yaml`; production won't boot on `example.com` |
 | The domain | `host:` under `server:` in `config/production.yaml`; production won't boot on `example.com` |
 | The tagline, under the home page's heading and before the app's name in its title | `TAGLINE` in `src/views/home.rs` |
 | Favicon and the apps' icons | `public/favicon/`, `src-tauri/icons/`, the phones' in `gen/`: four drawings of one logo ("The app", Icons), never the site's icon run through `cargo tauri icon` |
-| Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger` |
+| Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger`; `surface` and `primary` as hex too, in `SURFACE_HEX` and `BRAND_HEX` (`src/views/layout.rs`) and their pairs in `tests/one_job.rs` |
 | The app's name, id and address | `src-tauri/tauri.conf.json` (`productName`, `mainBinaryName`, `title`, `identifier`, `connect-src`; the identifier letters, digits and dots only, not ending in `.app`); `<title>` and `SITE` in `src-tauri/offline/index.html`; then the phones' projects again ("The app") |
+
+The template's own text, which reads no `TODO`:
+
+| What | Where |
+|---|---|
+| What the project is, how to run it | `README.md`, the template's own: rewrite it |
+| Who holds the copyright, and the licence itself | `LICENSE-MIT`, `LICENSE-APACHE`: the template's author |
+| Where a weakness is reported | `SECURITY.md` |
+| The template's own history | `docs/decisions.md`, `docs/tried-and-dropped.md`, `docs/epics.md` (`CLAUDE.md`, "Starting a new project"); the audits' records in `.claude/*.md` (each list's last audit, its decided and dated lines) |
+| The names no tracked file may hold | The word lists of `no_tracked_file_names_the_maintainer` and `no_tracked_file_names_another_project_or_a_machine` in `tests/one_job.rs`: the template's maintainer's; the new project's own, or the two tests removed |
 
 Before an app goes to a store, its privacy policy page and the rest of
 "Before the stores" above: none of them is a `TODO` in the code.

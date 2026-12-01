@@ -10,7 +10,7 @@ use crate::{
     render::render_page,
     views::{
         home::{HomePage, TAGLINE},
-        layout::{APP_NAME, JsonLd, PageMeta, absolute, json_ld},
+        layout::{APP_NAME, JsonLd, LANG, PageMeta, absolute, json_ld},
     },
 };
 
@@ -36,7 +36,7 @@ fn website(host: &str) -> JsonLd {
 #[debug_handler]
 async fn index(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
-        lang: "en",
+        lang: LANG,
         // The tagline, then the app's name (`full_title`): what search
         // results show for the home page (Google's title links guide).
         title: TAGLINE.into(),

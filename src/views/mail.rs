@@ -10,10 +10,12 @@
 
 use leptos::prelude::*;
 
+use super::layout::LANG;
+
 /// A whole mail document around `body`, ready for `Email::html`.
 pub fn document(body: impl IntoView + 'static) -> String {
     let html = view! {
-        <html lang="en">
+        <html lang=LANG>
             <head>
                 <meta charset="utf-8" />
             </head>

@@ -32,7 +32,7 @@ use crate::{
     models::users,
     render::{render_private_page, render_token_page},
     views::{
-        layout::PageMeta,
+        layout::{LANG, PageMeta},
         pages,
         verify::{ResendForm, ResendSent, VerifyDone, VerifyExpired, VerifyForm},
     },
@@ -60,7 +60,7 @@ pub struct Resend {
 
 fn meta() -> PageMeta {
     PageMeta {
-        lang: "en",
+        lang: LANG,
         title: pages::VERIFY_EMAIL.into(),
         description: "Finish signing up by verifying your email address.".into(),
         // A page reached from a mail, never from a search.

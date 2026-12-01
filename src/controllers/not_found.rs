@@ -44,7 +44,11 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 use crate::{
     middleware::rate_limit,
     render::{accepts_html, render_page},
-    views::{layout::PageMeta, not_found::NotFoundPage, pages},
+    views::{
+        layout::{LANG, PageMeta},
+        not_found::NotFoundPage,
+        pages,
+    },
 };
 
 /// A miss: the page for a browser, one line for anything else, never cached.
@@ -58,7 +62,7 @@ async fn miss(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
             .into_response());
     }
     let meta = PageMeta {
-        lang: "en",
+        lang: LANG,
         title: pages::NOT_FOUND.into(),
         description: "The page you asked for does not exist.".into(),
         // The 404 status keeps it out of the index already; the tag says

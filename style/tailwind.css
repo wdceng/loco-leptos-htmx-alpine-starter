@@ -18,7 +18,8 @@
    the views. They point at Tailwind's default palette. `inline` makes the
    utilities use the target directly (text-ink -> var(--color-gray-900)).
    SURFACE_HEX and BRAND_HEX in src/views/layout.rs repeat `surface` and
-   `primary` as hex for the theme-color tag and the web manifest. */
+   `primary` as hex for the theme-color tag and the web manifest; a test
+   (tests/one_job.rs) fails until all three change together. */
 @theme inline {
   --color-primary: var(--color-blue-600); /* links, filled buttons */
   --color-surface: var(--color-white); /* page background */

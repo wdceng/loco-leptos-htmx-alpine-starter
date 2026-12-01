@@ -25,7 +25,7 @@ use crate::{
     render::render_private_page,
     views::{
         forgot::{ForgotForm, ForgotSent},
-        layout::PageMeta,
+        layout::{LANG, PageMeta},
         pages,
     },
 };
@@ -42,7 +42,7 @@ pub struct Submitted {
 
 fn meta() -> PageMeta {
     PageMeta {
-        lang: "en",
+        lang: LANG,
         title: pages::FORGOT_PASSWORD.into(),
         description: "Get a link to choose a new password.".into(),
         robots: None,
