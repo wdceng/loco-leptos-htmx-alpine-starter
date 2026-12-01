@@ -50,4 +50,5 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t8 | Merged | The advisories checked with every suite run: `cargo audit` over the three locks and `npm audit` (2026-12-01) | fe6db48 |
 | E2t9 | Merged | The throwaway site's build, start and stop in one file, `e2e/lib/site.sh`, for the browser lanes and the scan (2026-12-01) | 0fabdf8 |
 | E2t9s2 | Merged | A security scan of the throwaway site: ZAP's baseline, Nuclei, and our own forged cross-site posts, each with the answer it must get (2026-12-01) | d6b214b |
-| E2t9s3 | To merge | The README names the cross-site check, the advisories and the scan (2026-12-01) | |
+| E2t9s3 | Merged | The README names the cross-site check, the advisories and the scan (2026-12-01) | 8f203a8 |
+| E2t10 | Coding | The December upgrades, every release two weeks old: nix, Tauri, thirtyfour, axe-core, lifecycle; the majors nix 0.32, sha2 0.11, rand 0.10, axum-test 21, validator 0.21, AGP 9.5 each a commit of its own (2026-12-01) | |
