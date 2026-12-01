@@ -132,6 +132,14 @@ change of mind gets a new line, and the old one moves to
   normal permission, shown to no one. Tested by starting the app offline;
   a page sent from the site to the start page never arrived there on the
   emulator, a question left open.
+- 2026-11-30: **The head's address follows a move by htmx's own
+  partials:** htmx 4.0.1 keeps only a swapped page's `<title>`, so the
+  first page's canonical and `og:url` stayed after a move and after Back,
+  and a phone's Share sent that page. Every GET's answer carries two
+  `template[hx]` partials, one deleting the old tags, one adding the new,
+  from the one writer (`page_address`). No script of ours. `og:url` is the
+  server's value, never the address bar (a token stays out). As an islands
+  app on this stack does it.
 
 ## Environments and builds
 
@@ -380,6 +388,17 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-01: **A cross-site post is refused by tower-http's `CsrfLayer`
+  on every route** (`CrossSite`), in place of the `SameSite` extractor
+  (2026-11-17), which read `Sec-Fetch-Site` alone: a post without it was
+  let through with no `Origin` looked at, the fallback OWASP's CSRF cheat
+  sheet calls mandatory. An islands app on this stack found it with its
+  scan the same day. The layer is the algorithm of Go 1.25's
+  `CrossOriginProtection`: one layer no handler can forget, maintained
+  upstream. Neither header still passes (2026-11-02): no browser sent it.
+  The `Origin` is matched to `Host` byte for byte (tower-http #701), which
+  Caddy passes unchanged. Our tower-http is 0.7.1 for it, Leptos's: Loco's
+  0.6 has no `csrf`. The maintainer's call.
 - 2026-11-17: **One avatar is saved at a time, in a task of its own,** as
   an islands app on this stack saves its photos. Its file kept, its row
   set and the old file taken away, and an account's deletion with its
@@ -410,7 +429,7 @@ change of mind gets a new line, and the old one moves to
   after the body was read, so a bad body answered 422 before it, and a
   new handler was free to forget it; the extractor answers before the
   body, and the canary holds every POST to its plain 403. As an islands
-  app on this stack.
+  app on this stack. A layer on every route since 2026-12-01 (Security).
 - 2026-11-17: **A name is one line.** Whoever signs up types it, and the
   welcome mail's text part repeats it to any address, so a line break
   there writes the sender's own lines into the app's mail. A control

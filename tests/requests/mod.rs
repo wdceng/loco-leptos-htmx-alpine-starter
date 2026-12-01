@@ -1,5 +1,6 @@
 mod account;
 mod canaries;
+mod cross_site;
 mod error_page;
 mod forgot;
 mod home;

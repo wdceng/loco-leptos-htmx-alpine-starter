@@ -20,7 +20,6 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::cross_site::SameSite,
     mailers::auth::AuthMailer,
     models::{
         sessions::{NewPassword, Session, label_of},
@@ -87,7 +86,6 @@ async fn page(
 /// everywhere: whoever knew the old one keeps no session. The person is
 /// mailed that the password changed.
 async fn submit(
-    _: SameSite,
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Submitted>,

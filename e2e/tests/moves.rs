@@ -199,6 +199,53 @@ async fn back_comes_back_in_place_where_it_was_scrolled() {
     .await;
 }
 
+/// The page's address in the `<head>`: its canonical (none on a page that
+/// names none) and `og:url`, every one of each.
+const PAGE_ADDRESS: &str = "return {
+    canonicals: [...document.querySelectorAll('link[rel=canonical]')].map(l => l.getAttribute('href')),
+    urls: [...document.querySelectorAll('meta[property=\"og:url\"]')].map(m => m.getAttribute('content')),
+}";
+
+/// After a move in place, and after Back, the `<head>` names the page shown,
+/// not the first one loaded: its canonical and `og:url`, once each, what a
+/// phone's Share sends. htmx keeps only a swapped page's title; the
+/// server's partials carry the rest (`moved_head`, src/views/layout.rs).
+#[tokio::test]
+async fn a_move_and_back_carry_the_shown_pages_address_in_the_head() {
+    browse(|page| async move {
+        let address = |path: &str| json!({ "canonicals": [page.url(path)], "urls": [page.url(path)] });
+        page.open("/").await?;
+        page.mark().await?;
+        assert_eq!(page.eval(PAGE_ADDRESS).await?, address("/"), "the first page's own");
+        page.move_to("header a[href='/login']", "/login").await?;
+        assert!(page.in_place().await?, "swapped in, not loaded");
+        page.until(
+            "the sign-in page's address in the head",
+            &format!(
+                "return document.querySelector('link[rel=canonical]')?.getAttribute('href') === {:?}",
+                page.url("/login")
+            ),
+        )
+        .await?;
+        assert_eq!(page.eval(PAGE_ADDRESS).await?, address("/login"), "the sign-in page's");
+        page.eval("history.back()").await?;
+        page.until("home again", "return location.pathname === '/'").await?;
+        page.until(
+            "home's address in the head",
+            &format!(
+                "return document.querySelector('link[rel=canonical]')?.getAttribute('href') === {:?}",
+                page.url("/")
+            ),
+        )
+        .await?;
+        page.settled().await?;
+        assert!(page.in_place().await?, "Back in place");
+        assert_eq!(page.eval(PAGE_ADDRESS).await?, address("/"), "home's, after Back");
+        Ok(())
+    })
+    .await;
+}
+
 /// A link to nothing shows the not-found page in the region; a page
 /// answered with a 500 or a 403 shows in the region too (`PAGE_STATUSES`,
 /// src/views/layout.rs), each made in the page ([`Page::answer_with`]).

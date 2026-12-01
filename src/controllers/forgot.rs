@@ -19,7 +19,6 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::cross_site::SameSite,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::users,
@@ -65,7 +64,6 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
 /// `POST /forgot`: an account with the address gets the reset link; every
 /// post gets the same page.
 async fn submit(
-    _: SameSite,
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Submitted>,
