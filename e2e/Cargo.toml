@@ -26,7 +26,7 @@ path = "tests/main.rs"
 # the page's errors and can change an answer on its way in
 # (src/devtools.rs); `bidi`, WebDriver BiDi, is Firefox's way to hear them.
 # Without the defaults' driver download: run.sh starts each driver itself.
-thirtyfour = { version = "0.38.1", default-features = false, features = [
+thirtyfour = { version = "0.38.3", default-features = false, features = [
   "reqwest",
   "rustls",
   "cdp",

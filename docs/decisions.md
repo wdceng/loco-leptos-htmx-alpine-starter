@@ -123,8 +123,9 @@ change of mind gets a new line, and the old one moves to
 - 2026-11-30: **Java 21 alone on the Macs** for the Android builds: a
   long-term release (Adoptium to 2031), the one tested; 27 is no
   long-term release and nothing used it. A move to 25, the next long-term
-  release, later and on its own, with AGP 9.5, which fixes a warning on
-  25; the sister app first.
+  release, later and on its own, the sister app first; AGP 9.5, which
+  fixes a warning on 25, taken ahead of it on 2026-12-01 (it needs JDK 17
+  and Gradle 9.6).
 - 2026-11-30: **The Android app asks for `ACCESS_NETWORK_STATE`:** the
   system WebView follows the network only for an app that may read it
   (Chromium's `StartupTasks`), so `navigator.onLine` stayed true offline
@@ -362,7 +363,7 @@ change of mind gets a new line, and the old one moves to
 - 2026-10-21: **Health tests on every page kind** (`e2e/tests/health.rs`):
   no sideways scroll at five widths, 44px tap targets, the accessibility
   audit, Reduce Motion, twenty loads in one tab. **axe-core vendored**
-  into `e2e/vendor/` (4.14.0, MPL-2.0, byte for byte from npm): the
+  into `e2e/vendor/` (4.14.1 since 2026-12-01, MPL-2.0, byte for byte from npm): the
   template has no Node, and the site never serves it.
 - 2026-10-18: **The memory tests turn DevTools' log off** while they
   measure: it keeps every element an entry names, and Chrome's notice

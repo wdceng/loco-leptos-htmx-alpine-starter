@@ -21,10 +21,10 @@ name = "app_native_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.7.5", features = [] }
 
 [dependencies]
-tauri = { version = "2.12.5", features = [] }
+tauri = { version = "2.12.6", features = [] }
 # A call, a mail or a text the page links to, handed to the phone's own app
 # (src/lib.rs, `destination`).
 tauri-plugin-opener = "2.7.3"
