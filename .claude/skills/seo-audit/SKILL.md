@@ -15,6 +15,10 @@ With ultracode on, a workflow: one agent a pass, every finding checked by a seco
 
 Read `.claude/seo.md` in the project's root: the production domain and whether it is live, the environments hidden on purpose, the page templates and their routes, the dated decisions (a noindex, a canonical rule) and the business facts the maintainer confirmed, the trade's rules that touch search (a Merchant Center policy for the trade and the country), what the last audit found and what was done. **The list beats the code:** a fact in its Decided list, or one the maintainer gives, beats a code comment, a doc, a sample value or a recall; a comment that disagrees is never a finding, at most one line to the maintainer outside the report. No list: say so, run anyway, and propose one at the end (a new project copies the starter's).
 
+## Scope: what changed, not the whole site again
+
+The whole audit runs once, then only on the maintainer's word, after a big template change or at go-live (2026-11-29: three full audits in two days, each a fresh dig into code nobody had touched, kept finding "new" polish). Every other audit reads only what changed since the last audit's tip (`.claude/seo.md`, Last audit): `git diff <tip>..main`, the templates those files draw and the passes they touch, named at the top of the report with the tip. No tip recorded: say so and ask, never a full audit by default.
+
 ## Sources
 
 Opened before quoted, each time, current: Google Search Central (developers.google.com/search), its blog and its documentation updates page (developers.google.com/search/updates, every entry since the last audit read), Google's "AI features and your website", Apple's About Applebot (support.apple.com/119829), OpenAI's crawlers page (platform.openai.com/docs/bots), Perplexity's crawlers page (docs.perplexity.ai), schema.org, web.dev, Bing Webmaster's guidelines and docs, Google's Merchant Center policies (only for what may appear in Shopping and free listings) and the Business Profile guidelines (only for local results). The Search Quality Rater Guidelines' latest edition only as what Google's systems aim for, never as a ranking factor ("Rater data is not used directly in our ranking algorithms", Google's helpful-content page). Practitioners (Sitebulb, Semrush, Ahrefs, Aleyda Solis, BrightLocal, Whitespark) for practice, said so; never a vendor's score as a rule. **Never a source:** a law, a regulator, a chamber's rulebook or an accessibility standard; a finding only such a source supports is dropped.
@@ -123,7 +127,8 @@ Set from search alone, from four things (Sitebulb, 2026-05): the impact on reven
 
 ## Report
 
-- The top: the site's kind, the audit's goal (found, read and shown by search engines and AI search, nothing else), what is live and what was deferred; counts by severity. No score.
+- The top: the site's kind, the audit's goal (found, read and shown by search engines and AI search, nothing else), its scope (the whole site, or the diff from its tip), what is live and what was deferred; counts by severity. No score.
+- **Lows counted, not listed:** Critical, High and Medium each in full; the Lows one line, their count and their templates, written out only when the maintainer asks for them.
 - **Do now**: at most ten, high impact and low effort first (Aleyda Solis); the rest a later round.
 - One section a template, each fix said once with the URLs it reaches, then one for the site-wide issues.
 - Each finding in three parts: the symptom with a data point, the root cause, the action; its file link with the line, and the search engine's or AI search's doc that ties it to search, linked with its date.
@@ -131,7 +136,8 @@ Set from search alone, from four things (Sitebulb, 2026-05): the impact on reven
 - An appendix for the detail (canonical rules, the sitemap's shape, the JSON-LD) the findings point to.
 - What was done well, in one table; what was not checked, and why.
 - Then one question: "go all", "go 1, 3" or "skip". Nothing is edited before the go; the fixes go to the working session as sub-tasks.
-- After a release that touched what a pass checks, that pass again; after a migration or a big template change, the whole audit. Each finding of the last audit then graded fixed, partly fixed or not fixed, with its evidence (the file and line, or the test that pins it).
+- **What the maintainer drops or decides is written down:** each finding the maintainer skips, drops or settles goes into `.claude/seo.md`'s Decided list with its date, and the audit's tip and date into Last audit, in the same task as the fixes (or a task of its own where there are none), so no later audit raises it again.
+- After a release that touched what a pass checks, that pass again, on the diff alone (Scope, above); after a migration or a big template change, the whole audit. Each finding of the last audit then graded fixed, partly fixed or not fixed, with its evidence (the file and line, or the test that pins it).
 
 ## The list's shape
 
