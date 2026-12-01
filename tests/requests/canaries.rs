@@ -2,11 +2,12 @@
 //! (`Hooks::routes`), so a route added later is checked the day it is,
 //! with nobody having to remember a test for it: every account page asks
 //! for a signed-in person (`Signed`, controllers/signed.rs), and every POST
-//! refuses another site's page (`SameSite`, controllers/cross_site.rs).
+//! refuses another site's page (`CrossSite`, middleware/cross_site.rs).
 //!
-//! The routes are served without the site-wide middleware, each request
-//! from a visitor of its own ([`server`]): the site's bucket would answer
-//! 429 before the walk ends, and what is checked here is the handlers' own.
+//! The routes are served without the site-wide middleware but the
+//! cross-site layer, each request from a visitor of its own ([`server`]):
+//! the site's bucket would answer 429 before the walk ends, and what is
+//! checked here is the handlers' own and the layer every route has.
 //! The forms' own buckets stay, being the routes' (`rate_limit::auth_limited`).
 
 use std::{
@@ -14,7 +15,7 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
-use app::{app::App, controllers::account};
+use app::{app::App, controllers::account, middleware::cross_site::CrossSite};
 use axum::{
     Router,
     extract::{ConnectInfo, Request},
@@ -24,6 +25,7 @@ use axum::{
 use loco_rs::{
     TestServer,
     app::{AppContext, Hooks},
+    controller::middleware::MiddlewareLayer,
     testing::prelude::*,
 };
 use serial_test::serial;
@@ -55,13 +57,15 @@ fn routes(ctx: &AppContext) -> Vec<(String, Vec<Method>)> {
         .collect()
 }
 
-/// The app's routes alone, without the site-wide middleware, each request
-/// from a visitor of its own (the module doc).
+/// The app's routes alone, without the site-wide middleware but the
+/// cross-site layer (its place in the stack: tests/requests/stack.rs),
+/// each request from a visitor of its own (the module doc).
 fn server(ctx: &AppContext) -> TestServer {
     let mut router = Router::new();
     for route in App::routes(ctx).collect() {
         router = router.route(&route.uri, route.method);
     }
+    let router = CrossSite.apply(router).expect("the cross-site layer");
     let router =
         router
             .with_state(ctx.clone())
@@ -145,7 +149,7 @@ async fn no_page_has_an_id_twice() {
 #[serial]
 async fn every_post_refuses_another_sites_page() {
     request::<App, _, _>(|request, ctx| async move {
-        // Signed in, so `Signed` lets a post through to `SameSite`.
+        // Signed in, so the layer, not `Signed`, is what refuses a post.
         let email = user(&ctx, "canary@example.com", true).await.email;
         let cookie = session_cookie(&request, &email, "Firefox on a Mac").await;
         let server = server(&ctx);
@@ -155,7 +159,7 @@ async fn every_post_refuses_another_sites_page() {
                 continue;
             }
             // Both body kinds, a form's and a photo's multipart: each must
-            // get the extractor's 403 before any body extractor runs.
+            // get the layer's 403 before any body extractor runs.
             let mut statuses = Vec::new();
             for kind in [
                 "application/x-www-form-urlencoded",
@@ -178,14 +182,14 @@ async fn every_post_refuses_another_sites_page() {
                 let start: String = res.text().chars().take(40).collect();
                 statuses.push((res.status_code(), start));
             }
-            // The extractor's own answer for both kinds, a plain 403: it
+            // The layer's own answer for both kinds, a 403 with no body: it
             // runs before the body is read, so no body extractor's 4xx and
             // no handler's 403 page passes for it.
             assert!(
                 statuses
                     .iter()
-                    .all(|(status, body)| *status == StatusCode::FORBIDDEN && body == "Forbidden"),
-                "POST {uri} from another site's page: {statuses:?}, not refused by `SameSite`"
+                    .all(|(status, body)| *status == StatusCode::FORBIDDEN && body.is_empty()),
+                "POST {uri} from another site's page: {statuses:?}, not refused by `CrossSite`"
             );
             checked += 1;
         }

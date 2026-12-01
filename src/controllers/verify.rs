@@ -27,7 +27,6 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::cross_site::SameSite,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::users,
@@ -98,7 +97,6 @@ async fn page(
 /// gets the welcome mail again, with a fresh link that replaces the old
 /// one; every post gets the same page.
 async fn resend(
-    _: SameSite,
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Resend>,
@@ -125,7 +123,6 @@ async fn resend(
 /// `POST /verify`: the token verifies the address, or says it no longer
 /// works. An address verified already is said to be verified.
 async fn submit(
-    _: SameSite,
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Link>,

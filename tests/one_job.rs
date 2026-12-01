@@ -140,6 +140,42 @@ fn every_structured_data_block_is_the_shells() {
     );
 }
 
+/// The page's address in the `<head>`, its canonical and `og:url`, has one
+/// writer, `page_address`, which a move carries too (`moved_head`): an
+/// islands app on this stack wrote them a second time in a script for its
+/// moves before htmx's partials (2026-11-30). Nor does a script of ours
+/// touch them, a comment aside.
+#[test]
+fn every_page_address_in_the_head_is_the_page_address() {
+    for pattern in [r#""og:url""#, r#""canonical""#] {
+        assert_one_home(
+            pattern,
+            &["views/layout.rs"],
+            "`page_address` (views/layout.rs)",
+        );
+    }
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("public/js");
+    let mut found = Vec::new();
+    for entry in fs::read_dir(&scripts).expect("public/js") {
+        let path = entry.expect("an entry").path();
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        for (at, line) in text.lines().enumerate() {
+            let code = line.trim_start();
+            let comment = code.starts_with("//") || code.starts_with('*') || code.starts_with("/*");
+            if !comment && (line.contains("canonical") || line.contains("og:url")) {
+                found.push(format!("{}:{}", path.display(), at + 1));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a script of ours writes the head's address; `page_address` and htmx's partials do (views/layout.rs):\n{}",
+        found.join("\n")
+    );
+}
+
 /// An address on this site is `absolute`'s: the mails and `security.txt`
 /// trimmed `server.host` their own way until 2026-11-30. Loco's
 /// `full_url()` adds the bind port, never the public one.
@@ -347,18 +383,26 @@ fn every_sqlx_transaction_begins_one_way() {
     assert_one_home("pool.begin", &["sql.rs"], "`write` (src/sql.rs)");
 }
 
-/// Whether another site's page sent a post is read in one place, the
-/// extractor `SameSite` every form's target takes: a check in a handler's
-/// body ran after its body was read and was free to be forgotten, until
-/// 2026-11-17 (`tests/requests/canaries.rs` posts to every route). In any
-/// case, as a header's name is read: `Sec-Fetch-Site` slipped past a
-/// case-sensitive guard in an islands app on this stack.
+/// Whether another site's page sent a post is decided in one place, the
+/// layer `CrossSite`, tower-http's `CsrfLayer` on every route (the
+/// maintainer's call, 2026-12-01; an extractor each handler took until
+/// then, and a check in a handler's body until 2026-11-17): no code of
+/// ours reads the headers it decides by, so no second check grows beside
+/// it. Its place in the stack: tests/requests/stack.rs; every post
+/// refused: tests/requests/canaries.rs. The header in any case, as its
+/// name is read: `Sec-Fetch-Site` slipped past a case-sensitive guard in
+/// an islands app on this stack.
 #[test]
-fn every_cross_site_check_is_the_extractor() {
+fn every_cross_site_check_is_the_layer() {
+    assert_one_home(
+        "CsrfLayer",
+        &["middleware/cross_site.rs"],
+        "`CrossSite` (src/middleware/cross_site.rs)",
+    );
     assert_one_home_any_case(
         "sec-fetch-site",
-        &["controllers/cross_site.rs"],
-        "`SameSite` (src/controllers/cross_site.rs)",
+        &[],
+        "`CrossSite` (src/middleware/cross_site.rs), which decides it",
     );
 }
 

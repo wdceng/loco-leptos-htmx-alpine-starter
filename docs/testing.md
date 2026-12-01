@@ -271,6 +271,24 @@ so the suite runs in about a second.
 `tests/config.rs` and the auth tests use `rstest`: one body, many `#[case]`
 inputs.
 
+### Advisories
+
+Run with the suite at every hash, its result a line of its own in the
+results log (`advisories`, green or red). Prints the allowed warnings
+alone when clean, exits 1 on an advisory not ignored:
+
+```bash
+cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q --file e2e/Cargo.lock && npm audit
+```
+
+- **A red line is read the same day:** the advisory checked against the
+  code. Where it reaches us, its fix is taken at once, the one release not
+  held to the two weeks. Where it does not, it goes into
+  `.cargo/audit.toml` with its reason (npm has no such file) and into
+  `.claude/deps.md`'s accepted list, with the release that ends it.
+- `cargo audit` fetches RustSec's database at each run, so a new advisory
+  shows on a commit that changed nothing.
+
 ### CI
 
 **This repo runs its checks locally; GitHub Actions is off.**

@@ -141,8 +141,8 @@ ts-rs = { version = "12.0.1", features = [
 # public/js/htmx-islands.js calls it), so no collector of our own; its
 # `leptos` and `leptos_macro` patched from vendor/ ([patch.crates-io]).
 # `leptos/lazy` stays off: `#[island(lazy)]` hydrates without it.
-# `leptos_axum` brings tower-http 0.7 beside Loco's 0.6, one crate built
-# twice until Loco moves.
+# `leptos_axum` brings tower-http 0.7, ours too, beside Loco's 0.6, one
+# crate built twice until Loco moves.
 # ---------------------------------------------------------------------------
 leptos = { version = "=0.9.0-rc1", features = ["islands"] }
 leptos_axum = { version = "=0.9.0-rc1", optional = true }
@@ -210,9 +210,13 @@ governor = { version = "0.10.4", optional = true }
 # The router's fallback (src/controllers/not_found.rs): file serving and the
 # cache header, the same pieces Loco's static middleware uses, plus a real
 # 404. And the request log (src/middleware/request_log.rs), Loco's own
-# `trace` layer. Already in the graph through Loco; named here to use its
-# types. Server only.
-tower-http = { version = "0.6.11", features = [
+# `trace` layer. And `csrf`, the cross-site posts refused
+# (src/middleware/cross_site.rs). Leptos's 0.7, not Loco's 0.6, which has
+# no `csrf` (the maintainer's call, 2026-12-01): in 0.7 `ServeDir` answers
+# a file's path with a trailing slash with the fallback, sends a strong
+# ETag and may answer 304. Server only.
+tower-http = { version = "0.7.1", features = [
+  "csrf",
   "fs",
   "set-header",
   "trace",
