@@ -48,7 +48,7 @@ impl ExtensionCommand for EdgeDevTools {
 
 /// axe-core, byte for byte from its npm package, with its MPL-2.0 licence
 /// beside it (`e2e/vendor/`).
-const AXE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/vendor/axe-core-4.14.0.min.js");
+const AXE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/vendor/axe-core-4.14.1.min.js");
 
 /// What the page holds after a garbage collection ([`Page::held`]).
 #[derive(Debug, Clone, Copy)]
