@@ -261,6 +261,36 @@ sudo "/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver" -
 - Quit Safari Technology Preview before `safari-beta`, as Safari before
   `safari`.
 
+### The security scan
+
+`security/scan.sh` (`security/README.md`): Docker Desktop (section 7,
+the app on Linux), ZAP's image, Nuclei's image and the templates at a
+tag, each pinned by the two-week rule (ZAP 2.17.1 qualifies 2026-12-13,
+the templates' v10.5.3 2026-12-11).
+
+Over ssh, Docker Hub's pull needs the login keychain unlocked first; it
+asks for the Mac's password:
+
+```bash
+security -v unlock-keychain ~/Library/Keychains/login.keychain-db
+```
+
+The two images, then their ids, `9624669db72f` and `582d5546902e`:
+
+```bash
+docker pull ghcr.io/zaproxy/zaproxy:2.17.0 && docker pull projectdiscovery/nuclei:v3.11.1 && docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep -E 'zaproxy|nuclei'
+```
+
+Nuclei's templates at their tag, read by the scan alone
+(`E2E_NUCLEI_TEMPLATES` for another folder); prints `v10.5.2`:
+
+```bash
+git clone --depth 1 --branch v10.5.2 https://github.com/projectdiscovery/nuclei-templates.git ~/nuclei-templates-v10.5.2 && git -C ~/nuclei-templates-v10.5.2 describe --tags
+```
+
+- A new version is a new tag in `security/scan.sh` (`zap_image`,
+  `nuclei_image`, `templates`) and here.
+
 ## 7. The App
 
 Only for `src-tauri/`. macOS and Windows.

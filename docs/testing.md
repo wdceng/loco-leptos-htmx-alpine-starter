@@ -289,6 +289,18 @@ cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q -
 - `cargo audit` fetches RustSec's database at each run, so a new advisory
   shows on a commit that changed nothing.
 
+### Security scan
+
+ZAP's baseline and Nuclei in Docker against a throwaway site, then our
+own forged cross-site posts, each with the answer it must get; about 10
+min, on the maintainer's word, never with every suite:
+
+```bash
+security/scan.sh
+```
+
+What it needs, reports and fails on: `security/README.md`.
+
 ### CI
 
 **This repo runs its checks locally; GitHub Actions is off.**
@@ -350,7 +362,8 @@ so `cargo test` in the root runs none of it. Twenty lanes, as an islands
 app on this stack runs them: nine on the top bar (the four desktop
 browsers, Safari on three iOS Simulators, Chrome on two Android
 emulators), seven on the low bar ("The Low Bar", below), four on the beta
-bar.
+bar. Each lane's throwaway site is built, started and stopped by
+`e2e/lib/site.sh`, which the security scan shares.
 
 The nine top lanes; at once on a 48 GB M1, else main then tablets:
 

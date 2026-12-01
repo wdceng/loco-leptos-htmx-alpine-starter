@@ -1,0 +1,76 @@
+# shellcheck shell=bash
+# The throwaway site a run tests or scans, one way (the maintainer's go,
+# 2026-12-01; as an islands app on this stack): built into target/e2e, its
+# own ports, a fresh database, its own Mailpit and the server, waited for
+# and stopped on every path. Sourced by e2e/run.sh, the browser lanes, and
+# security/scan.sh, the scanners, each from the repo's root (`root`, the
+# shell in it), with the run's ports, `site`, `smtp` and `web`, and its
+# folder, `lane`.
+
+e2e="$root/target/e2e"
+export CARGO_TARGET_DIR="$e2e"
+export LEPTOS_SITE_ROOT=target/e2e/site
+export LOCO_ENV=e2e
+
+# The site and the tests, built once; a lane a family run starts skips it
+# (E2E_BUILT), several builds at once waiting on one another's lock.
+# `--split`: the real lazy path.
+build() {
+  cargo leptos build --split
+  cargo test --manifest-path e2e/Cargo.toml --no-run
+}
+
+# Every port given free, or the run stops.
+ports_free() {
+  local port
+  for port in "$@"; do
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+      echo "port $port is taken: a run still going, or something else on it" >&2
+      exit 1
+    fi
+  done
+}
+
+# What the run started, stopped by `stop_site`; a lane adds its driver.
+pids=()
+
+# The run's database fresh (config/e2e.yaml, E2E_LANE_DIR), then its
+# Mailpit, a database of its own, fresh each run: Mailpits started in the
+# same second without one shared a temporary file, and a lane stopped at
+# "database is locked" (an islands app on this stack). Then the server.
+# Both in the background, their processes in `pids`.
+start_site() {
+  if ! command -v mailpit >/dev/null; then
+    echo "no mailpit on this Mac: the site sends its mails to it (docs/prerequisites.md)" >&2
+    exit 1
+  fi
+  rm -f "$lane/app_e2e.sqlite" "$lane"/app_e2e.sqlite-* "$lane/mailpit.db"*
+  mailpit --database "$lane/mailpit.db" --smtp "127.0.0.1:$smtp" --listen "127.0.0.1:$web" --quiet &
+  pids+=($!)
+  E2E_PORT=$site E2E_LANE_DIR="${lane#"$root"/}" E2E_SMTP_PORT=$smtp "$e2e/debug/app" start >"$lane/server.log" 2>&1 &
+  pids+=($!)
+}
+
+# Everything in `pids` stopped, waited for.
+stop_site() {
+  local pid
+  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+}
+
+# The site, its Mailpit and the driver, where the run has one
+# (`driver_port`), up within a minute, or the run stops with their last
+# words.
+wait_up() {
+  local waited=0
+  until curl -sf "http://localhost:$site/_ping" >/dev/null && curl -sf "http://localhost:$web/livez" >/dev/null &&
+    { [[ -z ${driver_port:-} ]] || curl -sf "http://localhost:$driver_port/status" >/dev/null; }; do
+    if ((waited >= 60)); then
+      echo "the site or the driver did not start; $lane/server.log and driver.log:" >&2
+      tail -20 "$lane/server.log" "$lane/driver.log" 2>/dev/null >&2 || true
+      exit 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+}

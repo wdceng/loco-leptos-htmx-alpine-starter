@@ -1,0 +1,36 @@
+# Nuclei's options for security/scan.sh (nuclei -config), its long flags'
+# names as keys; the templates folder and the target are scan.sh's.
+
+# No update check: the templates are pinned at a tag (docs/prerequisites.md).
+disable-update-check: true
+
+# No interactsh: its out-of-band checks call its servers on the internet,
+# and the site scanned is local.
+no-interactsh: true
+
+# The web's templates alone: the site speaks HTTP and nothing else, and the
+# other protocols' waited on its port for a greeting until they timed out,
+# past Nuclei's 30 errors, which then dropped the site from the scan (an
+# islands app on this stack, 2026-12-01).
+type:
+  - http
+
+# Nothing that loads the site to break it or floods it with payloads, and
+# the rest of the templates' own default list (.nuclei-ignore at their
+# tag), which Nuclei in Docker never reads.
+exclude-tags:
+  - dos
+  - fuzz
+  - local
+  - bruteforce
+  - txt-service
+
+# A debug build answers a slow page (Argon2's hash at the sign-in) past
+# the default 10 s; the site's own limit is 15 s (timeout_request).
+timeout: 20
+
+exclude-id:
+  # It flags 'wasm-unsafe-eval', which the islands' WASM needs; the CSP is
+  # pinned per environment by tests/config.rs, no 'unsafe-inline' or
+  # 'unsafe-eval' in it.
+  - weak-csp-detect
