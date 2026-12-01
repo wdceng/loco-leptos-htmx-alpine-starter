@@ -243,7 +243,7 @@ chrono-tz = { version = "0.10.4", features = ["serde"], optional = true }
 # process, so Loco's graceful shutdown runs and requests in flight finish.
 # Unix only; elsewhere src/maintenance.rs falls back to a plain exit.
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31.4", features = ["signal"], optional = true }
+nix = { version = "0.32.0", features = ["signal"], optional = true }
 
 [features]
 # Plain `cargo build` / `cargo test` / `cargo loco start` build the server.
