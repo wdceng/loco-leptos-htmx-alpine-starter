@@ -57,10 +57,10 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t13 | Merged | The template's leftovers from a check of it as a template: the site's language one constant (`LANG`), guarded; the hex colours guarded against the stylesheet; the app's link schemes a call, a mail and a text, the two messengers gone; the start list given the README, the licences, `SECURITY.md`, the audits' records and the name guards; the island collector's lines moved to tried-and-dropped (2026-12-01) | 493e1af |
 | E2t14 | To merge | `libsqlite3-sys` 0.40.0 (SQLite 3.54.1), so RUSTSEC-2026-0459's exception goes: sqlx 0.9.1 allowed it, the lock had not moved (2026-12-02) | |
 | E2t15 | To merge | The utilities and offsites lists (`.claude/utilities.md`, `.claude/offsites.md`), the utilities log, the two skills' copies (2026-12-02) | |
-| E2t15s2 | Testing | Both skills' copies compare two projects alone, as the maintainer's own do since the same day; the utilities list in their new shape, no log (2026-12-02) | |
-| E2t16 | Testing | The security scan signed in and attacking, ZAP's own plan in place of the baseline, as an islands app on this stack runs it (2026-12-02) | |
-| E2t17 | Testing | The browser tests' bar named `high` (`all` its alias) and a full run's script over both Macs in three rounds (2026-12-02) | |
-| E2t18 | Testing | The hand-written scripts' guards, the JS helpers' unit tests in Node, `npm test` and `format:check`, the testing doc's sections for them (2026-12-02) | |
+| E2t15s2 | To merge | Both skills' copies compare two projects alone, as the maintainer's own do since the same day; the utilities list in their new shape, no log (2026-12-02) | |
+| E2t16 | To merge | The security scan signed in and attacking, ZAP's own plan in place of the baseline, as an islands app on this stack runs it (2026-12-02) | |
+| E2t17 | To merge | The browser tests' bar named `high` (`all` its alias) and a full run's script over both Macs in three rounds (2026-12-02) | |
+| E2t18 | To merge | The hand-written scripts' guards, the JS helpers' unit tests in Node, `npm test` and `format:check`, the testing doc's sections for them (2026-12-02) | |
 | E2t19 | Testing | Every Alpine expression in the views checked by the CSP build's own parser in Node, so one it refuses fails the lint, not a browser (2026-12-02) | |
-| E2t20 | Analysing | ESLint over the hand-written JS and the JSON, beside the stylesheet's (2026-12-02) | |
+| E2t20 | Testing | ESLint over the hand-written JS and the JSON, beside the stylesheet's (2026-12-02) | |
 | E2t21 | Analysing | The iOS app's lanes, the iPhone's and the iPad's, as an islands app on this stack runs its own (2026-12-02) | |

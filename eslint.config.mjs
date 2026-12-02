@@ -1,11 +1,71 @@
-// ESLint for the stylesheet, `npm run lint`: syntax, unknown properties
-// (`colr: red`, which Tailwind's build passes silently) and features too
-// new for Baseline. The editor checks it as you type (.vscode/settings.json).
+// ESLint for the non-Rust files: the JavaScript, the JSON and the
+// stylesheet, `npm run lint`. Prettier (.prettierrc) formats the same files;
+// ESLint's recommended sets carry no formatting rules, so the two never
+// disagree. The editor checks the stylesheet as you type
+// (.vscode/settings.json). As an islands app on this stack lints its own.
 import css from "@eslint/css";
+import js from "@eslint/js";
+import json from "@eslint/json";
 import { defineConfig } from "eslint/config";
+import globals from "globals";
 import { tailwind4 } from "tailwind-csstree";
 
 export default defineConfig([
+  {
+    // Generated or not ours: the build output, the query cache SQLx
+    // writes, Tauri's projects, npm's lock; htmx and Alpine in
+    // public/vendor/ and axe-core in e2e/vendor/, their makers' minified
+    // files; vendor/ the Leptos crates as published.
+    ignores: [
+      "public/vendor/**",
+      "e2e/vendor/**",
+      "vendor/**",
+      "target/**",
+      "src-tauri/target/**",
+      "e2e/target/**",
+      "src-tauri/gen/**",
+      ".sqlx/**",
+      "package-lock.json",
+    ],
+  },
+  {
+    // The hand-written helpers, public/js/ (htmx-islands.js,
+    // safe-area.js): classic scripts in a page, its globals and htmx's.
+    files: ["**/*.{js,cjs}"],
+    plugins: { js },
+    extends: ["js/recommended"],
+    languageOptions: {
+      globals: { ...globals.browser, htmx: "readonly" },
+      sourceType: "script",
+    },
+  },
+  {
+    // The ESLint config and the JS unit tests (tests/js/, `npm test`) are
+    // ES modules run by Node.
+    files: ["**/*.mjs"],
+    plugins: { js },
+    extends: ["js/recommended"],
+    languageOptions: {
+      globals: globals.node,
+      sourceType: "module",
+    },
+  },
+  {
+    // Strict JSON: package.json, Tauri's config.
+    files: ["**/*.json"],
+    ignores: [".vscode/**", ".zed/**", "jsconfig.json"],
+    plugins: { json },
+    language: "json/json",
+    extends: ["json/recommended"],
+  },
+  {
+    // The editors' settings and TypeScript's config allow comments and
+    // trailing commas.
+    files: [".vscode/*.json", ".zed/*.json", "jsconfig.json", "**/*.jsonc"],
+    plugins: { json },
+    language: "json/jsonc",
+    extends: ["json/recommended"],
+  },
   {
     // style/tailwind.css uses Tailwind v4 at-rules (@source, @theme, ...),
     // which plain CSS parsing flags as unknown; tailwind-csstree knows them.
