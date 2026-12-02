@@ -182,10 +182,20 @@ Run a task; `cargo loco task` lists them:
 cargo loco task
 ```
 
-The first admin, from the command line alone (`src/models/roles.rs`):
+The first admin, from the command line alone (`src/models/roles.rs`); no
+password typed, so none lands in the shell's history: it prints a link
+that sets one, valid 30 minutes, once (a lost one: a new one from
+`/forgot`). An admin's alone: a member needs `password:`, its address
+checked by the welcome mail:
 
 ```bash
-cargo loco task user:create email:admin@example.com name:Admin password:a-long-password role:admin
+cargo loco task user:create email:admin@example.com name:Admin role:admin
+```
+
+A member with a password, the welcome mail sent and its address to verify:
+
+```bash
+cargo loco task user:create email:user@example.com name:User password:a-long-password
 ```
 
 Migrations also run on every start, so you rarely need `migrate`. The

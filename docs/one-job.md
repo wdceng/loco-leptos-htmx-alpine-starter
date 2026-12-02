@@ -47,7 +47,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | The 429 page, with the wait filled in | `too_many_requests::document`, `WAIT` | `src/views/too_many_requests.rs` |
 | A page a mail's link opens with a token in its address: `no-referrer`, `no-store` | `render_token_page` | `src/render.rs` |
 | A page no copy is kept of (`no-store`): one that names who is signed in | `render_private_page` | `src/render.rs` |
-| A password reset from the mail's link: the form, done, expired | `ResetForm`, `ResetDone`, `ResetExpired`; the address `reset::PATH` | `src/views/reset.rs`, `src/controllers/reset.rs` |
+| A password set through a one-time link, the forgot mail's or the one `user:create` prints for the first admin: the form, done, expired | `ResetForm`, `ResetDone`, `ResetExpired`; the address `reset::PATH`, the link `AuthMailer::reset_link` | `src/views/reset.rs`, `src/controllers/reset.rs`, `src/mailers/auth.rs` |
 | Email verification from the welcome mail's link: the button, done, no longer works | `VerifyForm`, `VerifyDone`, `VerifyExpired`; the address `verify::PATH` | `src/views/verify.rs`, `src/controllers/verify.rs` |
 | The welcome mail again, with a fresh link: `/verify` without a token | `ResendForm`, `ResendSent`; the post `verify::RESEND` | `src/views/verify.rs`, `src/controllers/verify.rs` |
 | Sign in, and who is signed in with the way out | `LoginForm`, `SignedIn`; the addresses `login::PATH`, `login::LOGOUT` | `src/views/login.rs`, `src/controllers/login.rs` |

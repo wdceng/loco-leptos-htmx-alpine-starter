@@ -408,6 +408,15 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-02: **The first admin's password is never typed on the command
+  line:** `user:create` without `password:` prints a one-time link to the
+  reset page (30 minutes, once, a new one from `/forgot`), the address
+  counted as verified (typed on the server; an admin's mailed code checks
+  the mailbox at every sign-in), the account's password one nobody is
+  shown. The page signs nobody in, so the admin's mailed code stays. As an
+  islands app on this stack makes its first admin, its page excepted. The
+  task's welcome mail, with a password, goes out before its process ends
+  (Loco's background mode queued it on a task the process ended before).
 - 2026-12-02: **Names in one Unicode form (NFC), addresses' domains in
   ASCII** when saved and looked up: a name through `users::composed`
   (icu_normalizer's NFC, already built for idna), an address through

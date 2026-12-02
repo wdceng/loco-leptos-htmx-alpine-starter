@@ -67,5 +67,5 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t22 | Testing | Small leftovers of the template's check: `security.txt`'s language from `LANG`, guarded; a stale line on islands; Tauri's template's unused JUnit and Espresso; Loco's `testing-core` in place of `testing` (2026-12-02) | |
 | E2t23 | Testing | Names and addresses in Unicode's NFC when saved and looked up, so a pasted look-alike is the same name or address, as an islands app on this stack reads them; passwords as typed (2026-12-02) | |
 | E2t24 | Analysing | A loading bar while a page moves in place, and a line when it did not load, as an islands app on this stack shows them (2026-12-02) | |
-| E2t25 | Analysing | The first admin made through a one-time link the command line prints, no password on the command line (2026-12-02) | |
+| E2t25 | Testing | The first admin made through a one-time link the command line prints, no password on the command line; the task's welcome mail sent before its process ends (2026-12-02) | |
 | E2t26 | Analysing | The async patterns and the WASM size budget written down, for the review's async pass and the bundle (2026-12-02) | |

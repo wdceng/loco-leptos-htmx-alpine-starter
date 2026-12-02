@@ -14,6 +14,59 @@ use super::prepare_data::{PASSWORD, signs_in, user};
 
 const EMAIL: &str = "reset@example.com";
 
+/// The first admin's link the command line prints (`user:create` without a
+/// password) opens this page and sets the password once; the page signs
+/// nobody in, and the admin's sign-in still asks for its mailed code.
+#[tokio::test]
+#[serial]
+async fn the_printed_link_sets_the_first_admins_password() {
+    request::<App, _, _>(|request, ctx| async move {
+        let vars = loco_rs::task::Vars::from_cli_args(vec![
+            ("email".to_string(), "first@example.com".to_string()),
+            ("name".to_string(), "First Admin".to_string()),
+            ("role".to_string(), "admin".to_string()),
+        ]);
+        loco_rs::boot::run_task::<App>(&ctx, Some(&"user:create".to_string()), &vars)
+            .await
+            .expect("the first admin made");
+        let token = users::Model::find_by_email(&ctx.db, "first@example.com")
+            .await
+            .expect("made")
+            .reset_token
+            .expect("a link's token");
+        let page = request.get(&format!("/reset?token={token}")).await;
+        assert_eq!(page.status_code(), 200);
+        assert_eq!(page.header("cache-control"), "no-store");
+        let done = request
+            .post("/reset")
+            .form(&serde_json::json!({ "token": token, "password": "a-new-password" }))
+            .await;
+        assert!(done.text().contains("Your password is changed"));
+        assert!(
+            done.maybe_header("set-cookie").is_none(),
+            "the page signs nobody in"
+        );
+        let signed = request
+            .post("/login")
+            .form(
+                &serde_json::json!({ "email": "first@example.com", "password": "a-new-password" }),
+            )
+            .await;
+        assert_eq!(signed.status_code(), 303);
+        assert_eq!(
+            signed.header("location"),
+            "/login/code",
+            "its mailed code asked for"
+        );
+        let again = request
+            .post("/reset")
+            .form(&serde_json::json!({ "token": token, "password": "another-password" }))
+            .await;
+        assert!(again.text().contains("This link has expired"), "works once");
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 async fn the_reset_page_changes_the_password_once() {

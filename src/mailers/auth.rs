@@ -93,22 +93,32 @@ impl AuthMailer {
         .await
     }
 
+    /// The one-time link to `user`'s reset page, with the token
+    /// `set_forgot_password_sent` gave: the forgot mail's, and the first
+    /// admin's the command line prints (tasks/user_create.rs). A query, not
+    /// Loco's `#token`: the reset page is server-rendered and can't read
+    /// what follows `#` (controllers/reset.rs).
+    ///
+    /// # Errors
+    /// The user has no reset token.
+    pub fn reset_link(ctx: &AppContext, user: &users::Model) -> Result<String> {
+        let token = user
+            .reset_token
+            .as_deref()
+            .ok_or_else(|| Error::string("the user has no reset token"))?;
+        Ok(Self::link(
+            ctx,
+            &format!("{}?token={token}", crate::controllers::reset::PATH),
+        ))
+    }
+
     /// Sending forgot password email
     ///
     /// # Errors
     ///
     /// When email sending is failed
     pub async fn forgot_password(ctx: &AppContext, user: &users::Model) -> Result<()> {
-        // A query, not Loco's `#token`: the reset page is server-rendered
-        // and can't read what follows `#` (controllers/reset.rs).
-        let token = user
-            .reset_token
-            .as_deref()
-            .ok_or_else(|| Error::string("the user has no reset token"))?;
-        let link = Self::link(
-            ctx,
-            &format!("{}?token={token}", crate::controllers::reset::PATH),
-        );
+        let link = Self::reset_link(ctx, user)?;
         Self::send(
             ctx,
             user,
