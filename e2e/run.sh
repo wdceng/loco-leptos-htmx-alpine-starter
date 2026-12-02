@@ -115,11 +115,12 @@ browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad|ipad-air|
 shift
 # A full run's half (e2e/full.sh): `test` or `dev`, of `high` (`all`) or
 # `low` alone; anything else stops before the build, never the whole bar
-# run in its place.
+# run in its place. A lane the bar starts (E2E_BUILT) has no half of its
+# own: the half stays this run's, never exported to the lanes it starts.
 case ${E2E_HALF:-} in
   '') ;;
   test | dev)
-    if [[ ! $browser =~ ^(high|all|low)$ ]]; then
+    if [[ -z ${E2E_BUILT:-} && ! $browser =~ ^(high|all|low)$ ]]; then
       echo "E2E_HALF splits high and low alone, not $browser" >&2
       exit 2
     fi
@@ -129,6 +130,7 @@ case ${E2E_HALF:-} in
     exit 2
     ;;
 esac
+export -n E2E_HALF 2>/dev/null || true
 # A low-bar or beta lane does what its top-bar twin does, `kind` its twin's
 # name.
 kind=${browser%-low}
