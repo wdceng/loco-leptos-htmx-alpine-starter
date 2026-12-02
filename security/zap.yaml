@@ -1,0 +1,133 @@
+# ZAP's plan for security/scan.sh (its Automation Framework, `zap.sh -cmd
+# -autorun`; ZAP's maintainers' way for any scan past the packaged
+# baseline; as an islands app on this stack scans its own). The throwaway
+# site, signed in as its seeded admin by a session cookie scan.sh puts on
+# every request (ZAP_AUTH_HEADER, ZAP_AUTH_HEADER_VALUE); the classic
+# spider, then a browser's (htmx's and Alpine's links), the passive rules,
+# then the active scan's attacks, then a summary and two reports in
+# /zap/wrk (target/security/). Every rule below was decided, its reason on
+# the line above it.
+
+env:
+  contexts:
+    - name: site
+      urls:
+        - http://host.docker.internal:5181
+      # What would end the scan's own session or account, so the rest is
+      # scanned signed in to the end (scan.sh checks the session after).
+      excludePaths:
+        - .*/logout.*
+        - .*/account/delete.*
+        - .*/account/password.*
+        - .*/account/browsers.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      enableTags: false
+
+  # False where they were raised: ZAP marks them false positives, the
+  # reports leave them out, and a case elsewhere still shows.
+  - type: alertFilter
+    alertFilters:
+      # The forms carry no token: cross-site posts are refused by
+      # tower-http's CsrfLayer on every route, Sec-Fetch-Site then Origin
+      # (the maintainer's call, 2026-12-01; src/middleware/cross_site.rs,
+      # tested in tests/requests/cross_site.rs and canaries.rs, and by the
+      # scan's own forged posts).
+      - ruleId: 10202
+        newRisk: False Positive
+        url: .*
+        urlRegex: true
+      # `/up` answers any origin, two letters for the app's start page,
+      # another origin (src/controllers/up.rs).
+      - ruleId: 10098
+        newRisk: False Positive
+        url: https?://[^/]+/up$
+        urlRegex: true
+      # Words such as "where", "from", "later" and "bug" in the comments of
+      # the hand-written helpers (public/js/) and of the islands' loader
+      # wasm-bindgen writes (/pkg/): plain English, no secret.
+      - ruleId: 10027
+        newRisk: False Positive
+        url: https?://[^/]+/(js|pkg)/.*
+        urlRegex: true
+
+  - type: spider
+    parameters:
+      maxDuration: 3
+  # Strict: the browser's requests outside the context stopped at ZAP's
+  # proxy, so a click on "Sign out", which its logout avoidance may take
+  # for no logout, never reaches /logout (an islands app on this stack,
+  # 2026-12-01). The site loads nothing from elsewhere (its CSP), so
+  # nothing else is lost.
+  - type: spiderClient
+    parameters:
+      maxDuration: 3
+      scopeCheck: Strict
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 0
+
+  # The attacks, on the throwaway site alone, never a server's: ZAP's
+  # default policy at medium strength, two threads (a debug build), half
+  # an hour at most, five minutes a rule.
+  - type: activeScan
+    parameters:
+      maxScanDurationInMins: 30
+      maxRuleDurationInMins: 5
+      threadPerHost: 2
+    policyDefinition:
+      defaultStrength: Medium
+      defaultThreshold: Medium
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 0
+
+  # A summary for a person (zap-summary.json); scan.sh counts the FAIL
+  # rules below itself, from zap.json.
+  - type: outputSummary
+    parameters:
+      format: Long
+      summaryFile: /zap/wrk/zap-summary.json
+    rules:
+      # What the site must never answer. Not here: the cookies' Secure flag
+      # (10011) and HSTS (10035), which the plain-HTTP local site cannot
+      # send.
+      - {id: 10003, action: FAIL} # Vulnerable JS Library
+      - {id: 10010, action: FAIL} # Cookie No HttpOnly Flag
+      - {id: 10017, action: FAIL} # Cross-Domain JavaScript Source File Inclusion
+      - {id: 10020, action: FAIL} # Anti-clickjacking Header
+      - {id: 10021, action: FAIL} # X-Content-Type-Options Header Missing
+      - {id: 10036, action: FAIL} # HTTP Server Response Header
+      - {id: 10037, action: FAIL} # Server Leaks Information via "X-Powered-By"
+      - {id: 10038, action: FAIL} # Content Security Policy (CSP) Header Not Set
+      - {id: 10054, action: FAIL} # Cookie without SameSite Attribute
+      - {id: 10055, action: FAIL} # CSP
+      - {id: 10063, action: FAIL} # Permissions Policy Header Not Set
+      - {id: 10098, action: FAIL} # Cross-Domain Misconfiguration
+      - {id: 90022, action: FAIL} # Application Error Disclosure
+      # Each answer's cache header is the agreed one, pinned by
+      # tests/config.rs (the files a year, a private page no-store).
+      - {id: 10049, action: IGNORE} # Non-Storable / Storable and Cacheable Content
+      # Links with no address of their own (htmx's and Alpine's): ZAP's
+      # hint to spider with a browser, which the plan does (spiderClient).
+      - {id: 10109, action: IGNORE} # Modern Web Application
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk/
+      reportFile: zap.html
+      reportTitle: ZAP Scanning Report
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk/
+      reportFile: zap.json
+      reportTitle: ZAP Scanning Report

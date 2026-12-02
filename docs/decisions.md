@@ -328,6 +328,14 @@ change of mind gets a new line, and the old one moves to
   run never touches the watch loop. DevTools' own socket (`cdp-events`)
   hears the page's errors and changes an answer in flight; chromedriver
   passes no events on.
+- 2026-12-02: **The top bar is `high`** (`all` kept as its old name) and
+  **a full run is `e2e/full.sh test|dev`**: three rounds over two Macs,
+  each Mac's half (`E2E_HALF`) going on as soon as its own is done, the
+  test machine's Simulators and desktop browsers side by side, the
+  development Mac's emulators one at a time, then the beta bar there and
+  the Android app here; each lane's line to the results log. The halves
+  named by the machines' roles, never their names. As an islands app on
+  this stack runs its own since 2026-12-01.
 - 2026-10-19: **A low-bar lane in Chrome 114** (`e2e/run.sh low`), the
   oldest Chrome the template supports, about 30 months back: the same
   tests, local only. Firefox 128, iOS 17.5 and Android 15 are left to the
@@ -397,6 +405,13 @@ change of mind gets a new line, and the old one moves to
   its digest. Passive only: no active scan, no signed-in pages yet. As an
   islands app on this stack scans its own; its scan found the missing
   `Origin` check the same day.
+- 2026-12-02: **The scan signed in and attacking:** ZAP's own plan
+  (`security/zap.yaml`, its Automation Framework) in place of the
+  baseline, as an admin signed up through the form and signed in through
+  its mails, the paths that would end the session left out, the active
+  scan's attacks half an hour at most; a High, a 5xx or a session lost
+  fails the run. The site's bucket raised for it (`E2E_RATE_BURST`). As
+  an islands app on this stack runs its own since 2026-12-01.
 - 2026-12-01: **The advisories at every suite run:** `cargo audit` over
   the three locks and `npm audit` (testing.md, Advisories), so an
   advisory published between two checks is seen the day the suite runs,
@@ -467,7 +482,8 @@ change of mind gets a new line, and the old one moves to
   only it writes, and whoever could plant such files could read the
   database itself. sqlx-sqlite 0.9.0 caps `libsqlite3-sys` below 0.38, the
   fix is 0.39: the ignore in `.cargo/audit.toml` goes with the first sqlx
-  release that takes it.
+  release that takes it. Gone 2026-12-02: sqlx 0.9.1 allows up to 0.40,
+  and `libsqlite3-sys` 0.40.0 (SQLite 3.54.1) is in the lock.
 - 2026-10-18: **A security review of the starter auth**, its 13 findings
   and their status in `docs/security.md`. That page is updated with every
   change to auth, sessions, headers or the CSP.
@@ -613,12 +629,14 @@ change of mind gets a new line, and the old one moves to
   `.claude/skills/` holds the review, the audits (security, UX, native,
   SEO since 2026-11-29), the dependency and upgrade checks
   (`/deps-upgrades`, every kind, in place of the crates-only `/cargo`
-  since 2026-11-29; `/deps-align` since 2026-12-01), the tools check and
-  the coverage check, each the
+  since 2026-11-29; `/deps-align` since 2026-12-01), the tools check,
+  the coverage check, and since 2026-12-02 `/utilities` and `/offsites`,
+  each comparing this project with another, what every module draws on
+  while built and tested, and the servers' and stores' docs, each the
   method alone; what is the starter's own is in a list beside them
   (`.claude/review.md`, `security.md`, `ux.md`, `native.md`, `seo.md`,
-  `deps.md`, `tools.md`, `coverage.md`), which a new project rewrites for
-  itself. Public and copied, so a guard keeps other projects' names,
+  `deps.md`, `tools.md`, `coverage.md`, `utilities.md`, `offsites.md`),
+  which a new project rewrites for itself. Public and copied, so a guard keeps other projects' names,
   machines and addresses out (`tests/one_job.rs`); those stay in the
   git-ignored `CLAUDE.local.md`.
 - 2026-11-19: **The two helpers in `public/js/` are type-checked.**
@@ -627,6 +645,17 @@ change of mind gets a new line, and the old one moves to
   read from Leptos and htmx are in `jsconfig.types.d.ts`, which no browser
   loads. A wrong event field or a `null` element fails the lint, not a
   browser run. Node still runs checks only.
+- 2026-12-02: **The helpers and the scripts have unit tests of their
+  own:** `tests/js/` on Node's own test runner (`npm test`, in `npm run
+  lint`), each helper run against a page of its own; `tests/scripts.rs`
+  in the suite, the scripts' own lines run in bash on copies. Prettier
+  (3.10.1, `npm run format:check`) keeps the JS, JSON and CSS in one
+  style. As an islands app on this stack checks its own.
+- 2026-12-02: **Every Alpine expression parsed by the CSP build's own
+  parser** in the suite (`tests/requests/alpine.rs`, `tests/js/alpine.mjs`):
+  `@alpinejs/csp` 3.17.5 in npm, its file byte for byte the vendored one,
+  so the suite needs `npm ci`. A refused expression showed only in a
+  browser before. As an islands app on this stack checks its own.
 - 2026-11-17: **A page's name is written once, in `views/pages.rs`,**
   its title and its heading read from it, and a link that names the
   page. Six pages wrote it twice and the forgotten password's page named
@@ -738,7 +767,10 @@ change of mind gets a new line, and the old one moves to
   parser), with its lint on. In the checks, `npm run lint`: ESLint with a
   Tailwind-aware parser, for unknown properties and features too new for
   Baseline, which Tailwind's build passes silently. Node runs this check
-  only; the build still needs none.
+  only; the build still needs none. Since 2026-12-02 ESLint reads the JS
+  (`@eslint/js`'s recommended set, the helpers as classic scripts with a
+  page's globals, the tests as Node's modules) and the JSON (`@eslint/json`)
+  too, as an islands app on this stack lints its own.
 - 2026-10-21: **One job, one implementation is Rule no. 1,** first in
   CLAUDE.md, and a one-job break that could come back gets a guard in
   `tests/one_job.rs`. An islands app on this stack drifted into three

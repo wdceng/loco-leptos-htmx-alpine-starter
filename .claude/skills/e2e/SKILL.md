@@ -14,7 +14,8 @@ What each test covers, the lanes and their ports: [docs/testing.md](../../../doc
 
 ## Where
 
-- A Mac with 48 GB or more: `all` runs the nine top lanes at once; `run.sh` reads the chip and the memory by `sysctl`. Then `low` (two batches on every Mac) and `beta`, one after another, never two families at once.
+- A full run over two Macs: `e2e/full.sh test` on the test machine and `e2e/full.sh dev` on the development Mac, each in a checkout of its own at the commit, three rounds (docs/testing.md, Browser tests).
+- A Mac with 48 GB or more: `high` (`all` its old name) runs the nine top lanes at once; `run.sh` reads the chip and the memory by `sysctl`. Then `low` (two batches on every Mac) and `beta`, one after another, never two families at once.
 - A smaller Mac: `main`, then `tablets`; never the nine at once (a 24 GB Mac ran out of memory, 2026-10-12).
 - Never beside another project's run: the apps on this stack share the Simulators and the emulators. `pgrep -fl e2e/run.sh` first.
 - `run.sh` refuses while Safari or Safari Technology Preview is open.
@@ -25,7 +26,7 @@ What each test covers, the lanes and their ports: [docs/testing.md](../../../doc
 The run started in the background (`run_in_background`), its output to a file, never waited on.
 
 ```bash
-caffeinate -dimsu zsh -lc "e2e/run.sh all > /tmp/starter-e2e-all.log 2>&1; e2e/run.sh low > /tmp/starter-e2e-low.log 2>&1; e2e/run.sh beta > /tmp/starter-e2e-beta.log 2>&1"   # the three bars, one after another
+caffeinate -dimsu zsh -lc "e2e/run.sh high > /tmp/starter-e2e-high.log 2>&1; e2e/run.sh low > /tmp/starter-e2e-low.log 2>&1; e2e/run.sh beta > /tmp/starter-e2e-beta.log 2>&1"   # the three bars, one after another
 caffeinate -dimsu zsh -lc "E2E_DEVICE_GAPS=\"5 5 5 5 5\" E2E_STAGGER=1 e2e/run.sh android moves"   # one lane, one test file, the start gaps shrunk
 ```
 

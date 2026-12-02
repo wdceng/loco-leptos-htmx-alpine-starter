@@ -10,7 +10,7 @@ Read by `/test-coverage`. The whole testing doc: `docs/testing.md`. The test mac
 
 ## Lanes and bars
 
-- The script: `e2e/run.sh`, its header names every lane and bar (`desktop`, `phones`, `tablets`, `main`, `all`, `low`, `beta`, `app`).
+- The script: `e2e/run.sh`, its header names every lane and bar (`desktop`, `phones`, `tablets`, `main`, `high` with `all` its old name, `low`, `beta`, `app`); a full run's halves over two Macs, `e2e/full.sh`.
 - Each lane's files: `target/e2e/<lane>/` (`server.log`, `nextest.txt`, `skipped.txt`, `failures/`).
 - The results log: on the test machine, named in `CLAUDE.local.md`.
 
@@ -23,14 +23,15 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 - The islands: `src/islands.rs`, `src/islands/` (`dialogs.rs`, `shrink.rs`).
 - The views: `src/views/`, the mails in `src/views/mail.rs`.
 - The stylesheet: `style/tailwind.css`.
-- The hand-written JS: `public/js/`, the app's start page `src-tauri/offline/index.html`.
-- The scripts: `e2e/run.sh` and the throwaway site it shares with the scan (`e2e/lib/site.sh`), `security/scan.sh`, `tools/upstream.sh`, `src-tauri/{app-for,devices,links,screens,linux}.sh`, `src-tauri/opaque.swift` (a build script).
+- The hand-written JS: `public/js/`, its unit tests in `tests/js/` (`npm test`); the app's start page `src-tauri/offline/index.html`.
+- The scripts' own tests: `tests/scripts.rs`, in the suite.
+- The scripts: `e2e/run.sh`, `e2e/full.sh` (a full run's half) and the throwaway site it shares with the scan (`e2e/lib/site.sh`), `security/scan.sh`, `tools/upstream.sh`, `src-tauri/{app-for,devices,links,screens,linux}.sh`, `src-tauri/opaque.swift` (a build script).
 - The native files: `MainActivity.kt` in `src-tauri/gen/android`; the rest of `gen/` is Tauri's.
 - The config: `config/*.yaml`, `src-tauri/tauri.conf.json`, the Android manifest; no `capabilities/`.
 
 ## Scans
 
-- `security/scan.sh` (`security/README.md`): ZAP's baseline 2.17.0 and Nuclei v3.11.1 in Docker, the templates at v10.5.2, against a throwaway site (`e2e/lib/site.sh`); ZAP's rules `security/zap-rules.tsv`, Nuclei's `security/nuclei.yaml`. Its own attacks: five forged cross-site posts to `/forgot`, each with the answer it must get, and the server log's count of the refusals. Reports in `target/security/`; first run 2026-12-01, green.
+- `security/scan.sh` (`security/README.md`): ZAP 2.17.0's plan, signed in as an admin and attacking, and Nuclei v3.11.1 in Docker, the templates at v10.5.2, against a throwaway site (`e2e/lib/site.sh`); ZAP's plan `security/zap.yaml`, Nuclei's `security/nuclei.yaml`. Its own attacks: five forged cross-site posts to `/forgot`, each with the answer it must get, and the server log's count of the refusals. Reports in `target/security/`; the passive baseline's last run 2026-12-01, green; the plan's first run under way (2026-12-02).
 
 ## None here
 

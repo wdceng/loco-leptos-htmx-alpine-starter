@@ -1,0 +1,523 @@
+//! The hand-written scripts' own rules, run: `e2e/run.sh`'s refusal of a
+//! lane it doesn't know, a full run's two halves, a lane's summary, an
+//! emulator's crash, and `e2e/full.sh`'s lines to the results log, read by
+//! running the scripts' own lines in bash. Nothing here starts a site, a
+//! browser or a device: a script that is run is a copy in a folder of its
+//! own, its lanes stand-ins. As an islands app on this stack tests its own.
+
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    process::{Command, Output, Stdio},
+    sync::OnceLock,
+    time::{Duration, SystemTime},
+};
+
+/// A bash 4.4 or newer, as the scripts need (Homebrew's on the Macs): the
+/// first of the usual places that is one.
+fn bash() -> &'static str {
+    static FOUND: OnceLock<&'static str> = OnceLock::new();
+    FOUND.get_or_init(|| {
+        [
+            "/opt/homebrew/bin/bash",
+            "/usr/local/bin/bash",
+            "/usr/bin/bash",
+            "bash",
+        ]
+        .into_iter()
+        .find(|candidate| {
+            Command::new(candidate)
+                .args(["-c", "((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404))"])
+                .status()
+                .is_ok_and(|status| status.success())
+        })
+        .expect("a bash 4.4 or newer (Homebrew's, docs/prerequisites.md)")
+    })
+}
+
+fn read(path: &str) -> String {
+    fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// The text of the shell function `name` in `path`: its first line
+/// `name() {` through the first line that is `}` alone.
+fn function(path: &str, name: &str) -> String {
+    let text = read(path);
+    let opening = format!("{name}() {{");
+    let mut body = String::new();
+    for line in text.lines().skip_while(|line| *line != opening) {
+        body.push_str(line);
+        body.push('\n');
+        if line == "}" {
+            break;
+        }
+    }
+    assert!(body.ends_with("}\n"), "{path}: no function {name}");
+    body
+}
+
+/// The words of run.sh's array `name`, written on one line, indented or
+/// not.
+fn array(name: &str) -> Vec<String> {
+    let opening = format!("{name}=(");
+    read("e2e/run.sh")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(&opening)?.strip_suffix(')'))
+        .unwrap_or_else(|| panic!("run.sh: no array {name}"))
+        .split_whitespace()
+        .map(str::to_string)
+        .collect()
+}
+
+/// `script` run by bash under the scripts' own `set -euo pipefail`, its
+/// arguments `$1`, `$2`…, `env` added.
+fn run(script: &str, args: &[&str], env: &[(&str, &str)]) -> Output {
+    let mut command = Command::new(bash());
+    command
+        .arg("-c")
+        .arg(format!("set -euo pipefail\n{script}"))
+        .arg("bash")
+        .args(args)
+        .stdin(Stdio::null());
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    command.output().expect("bash runs")
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// A folder of the test's own under the system's temporary one, removed
+/// when it goes.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("starter-scripts-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        Self(path)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn str(&self) -> &str {
+        self.0.to_str().expect("a temporary folder in UTF-8")
+    }
+
+    /// `relative` written under the folder, its folders made.
+    fn write(&self, relative: &str, contents: &str) -> PathBuf {
+        let path = self.0.join(relative);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap_or_else(|e| panic!("{}: {e}", parent.display()));
+        }
+        fs::write(&path, contents).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        path
+    }
+
+    /// `relative` written under the folder as a program anyone may run.
+    fn executable(&self, relative: &str, contents: &str) -> PathBuf {
+        let path = self.write(relative, contents);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        path
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A lane run.sh doesn't know stops with exit 2 and the lanes it does,
+/// before anything is built or started: a mistyped lane would otherwise
+/// build the site for nothing.
+#[test]
+fn an_unknown_lane_is_refused_before_the_build() {
+    let scratch = Scratch::new("unknown-lane");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    for lane in ["nosuch", "ipad-beta", "app-low"] {
+        let refused = Command::new(bash())
+            .arg(scratch.path().join("e2e/run.sh"))
+            .arg(lane)
+            .env_remove("E2E_LANES")
+            .env_remove("E2E_HALF")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the copy of run.sh runs");
+        assert_eq!(
+            refused.status.code(),
+            Some(2),
+            "{lane}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            stderr(&refused).contains(&format!("unknown browser: {lane}")),
+            "{lane}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            !scratch.path().join("target").exists(),
+            "{lane}: something started before the refusal"
+        );
+    }
+}
+
+/// A full run's two halves (`E2E_HALF`, e2e/full.sh) are each bar whole,
+/// every lane once, and the test machine's hold no Android emulator: a
+/// lane added to a bar and to no half would never run.
+#[test]
+fn a_full_runs_two_halves_are_each_bar_whole() {
+    for (bar, halves) in [
+        (["main", "tablets"], ["test_high", "dev_high"]),
+        (["low_main", "low_tablets"], ["test_low", "dev_low"]),
+    ] {
+        let mut whole: Vec<String> = bar.iter().flat_map(|name| array(name)).collect();
+        let mut split: Vec<String> = halves.iter().flat_map(|name| array(name)).collect();
+        whole.sort();
+        split.sort();
+        assert_eq!(split, whole, "{halves:?} against {bar:?}");
+        let test = array(halves[0]);
+        assert!(
+            test.iter().all(|lane| !lane.starts_with("android")),
+            "{}: an Android emulator on the test machine: {test:?}",
+            halves[0]
+        );
+    }
+    // A big M1's nine at once, a third list of the same lanes.
+    let mut top: Vec<String> = ["main", "tablets"]
+        .iter()
+        .flat_map(|name| array(name))
+        .collect();
+    let mut at_once = array("all_at_once");
+    top.sort();
+    at_once.sort();
+    assert_eq!(at_once, top, "all_at_once against main and tablets");
+}
+
+/// A full run's half run.sh doesn't know, or one given with a bar it does
+/// not split, stops with exit 2 and why, before the build: the whole bar
+/// run in its place would put both emulators beside the Simulators.
+#[test]
+fn an_unknown_half_or_one_with_a_bar_it_does_not_split_is_refused() {
+    let scratch = Scratch::new("half");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    for (half, bar, said) in [
+        ("m1", "high", "E2E_HALF is test or dev, not m1"),
+        (
+            "test",
+            "chrome",
+            "E2E_HALF splits high and low alone, not chrome",
+        ),
+        (
+            "dev",
+            "beta",
+            "E2E_HALF splits high and low alone, not beta",
+        ),
+    ] {
+        let refused = Command::new(bash())
+            .arg(scratch.path().join("e2e/run.sh"))
+            .arg(bar)
+            .env("E2E_HALF", half)
+            .env_remove("E2E_LANES")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the copy of run.sh runs");
+        assert_eq!(refused.status.code(), Some(2), "{half} {bar}");
+        assert!(stderr(&refused).contains(said), "{}", stderr(&refused));
+        assert!(
+            !scratch.path().join("target").exists(),
+            "{half} {bar}: something started before the refusal"
+        );
+    }
+}
+
+/// A lane a half's bar starts (E2E_BUILT) is never refused for the half:
+/// run.sh keeps E2E_HALF from the lanes it starts, and a lane that still
+/// has it in its environment passes the half's check, so every lane of a
+/// full run runs (the review of 2026-12-02: each lane refused itself, and
+/// a stale summary was logged). Shown with a lane run.sh doesn't know,
+/// which gets past the half's check to the lane's own refusal.
+#[test]
+fn a_lane_a_halfs_bar_starts_is_not_refused_for_the_half() {
+    let scratch = Scratch::new("half-lane");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    let lane = Command::new(bash())
+        .arg(scratch.path().join("e2e/run.sh"))
+        .arg("nosuch")
+        .env("E2E_HALF", "test")
+        .env("E2E_BUILT", "1")
+        .env_remove("E2E_LANES")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of run.sh runs");
+    assert!(
+        stderr(&lane).contains("unknown browser: nosuch"),
+        "{}",
+        stderr(&lane)
+    );
+    assert!(
+        read("e2e/run.sh").contains("export -n E2E_HALF"),
+        "run.sh keeps E2E_HALF from the lanes it starts"
+    );
+}
+
+/// A lane's output in nextest's own form: six tests passed in no order of
+/// time, one flaky, one failed and one timed out (its lines' leading
+/// spaces nextest's, kept: no `\` after the opening quote).
+const NEXTEST_OUTPUT: &str = "        PASS [   4.264s] (1/9) app-e2e::e2e moves::a
+        PASS [  31.293s] (2/9) app-e2e::e2e moves::b
+        PASS [   7.566s] (3/9) app-e2e::e2e moves::c
+        PASS [  12.000s] (4/9) app-e2e::e2e moves::d
+        PASS [   1.500s] (5/9) app-e2e::e2e moves::e
+        PASS [  20.250s] (6/9) app-e2e::e2e moves::f
+------------
+     Summary [ 120.000s] 9 tests run: 7 passed (2 slow, 1 flaky), 1 failed, 1 timed out, 400 skipped
+";
+
+/// A lane's summary (`summary` in run.sh) over `output`, the scratch
+/// folder standing for run.sh's `target/e2e` (its global `e2e`).
+fn summary(scratch: &Scratch, lane: &str, output: &str) -> String {
+    let out = scratch.write(&format!("{lane}/nextest.txt"), output);
+    let said = run(
+        &format!(
+            "e2e=$3\n{}\nsummary \"$1\" \"$2\"",
+            function("e2e/run.sh", "summary")
+        ),
+        &[lane, out.to_str().expect("UTF-8"), scratch.str()],
+        &[],
+    );
+    assert!(said.status.success(), "{}", stderr(&said));
+    stdout(&said)
+}
+
+/// The summary counts a skipped test (a pass to nextest) and a flaky one
+/// apart from the passed, a timed out one as failed, and lists the five
+/// slowest, the slowest first.
+#[test]
+fn a_lanes_summary_counts_its_tests_and_lists_the_slowest() {
+    let scratch = Scratch::new("summary");
+    scratch.write(
+        "chrome/skipped.txt",
+        "moves::a: no hover\nmoves::e: no hover\nmoves::a: no hover\n",
+    );
+    let said = summary(&scratch, "chrome", NEXTEST_OUTPUT);
+    let lines: Vec<&str> = said.lines().collect();
+    assert_eq!(
+        lines[0],
+        "== chrome: 4 passed, 1 flaky, 2 failed, 2 skipped"
+    );
+    assert_eq!(
+        lines[1..],
+        [
+            "   31.293 s  moves::b",
+            "   20.250 s  moves::f",
+            "   12.000 s  moves::d",
+            "   7.566 s  moves::c",
+            "   4.264 s  moves::a",
+        ]
+    );
+}
+
+/// A lane whose driver stopped opening sessions is said broken once, with
+/// when and why, its failures left to the list.
+#[test]
+fn a_broken_lanes_summary_says_so_once() {
+    let scratch = Scratch::new("summary-broken");
+    scratch.write("iphone/no-session", "14:32:05: no session hosts\n");
+    let output = format!("{NEXTEST_OUTPUT}        FAIL [   1.000s] (7/9) app-e2e::e2e moves::g\n");
+    let said = summary(&scratch, "iphone", &output);
+    assert_eq!(said.matches("BROKEN").count(), 1, "{said}");
+    assert!(
+        said.contains("   BROKEN: no session on this lane since 14:32:05: no session hosts"),
+        "{said}"
+    );
+    assert!(
+        !said.contains("moves::g"),
+        "a failure said beside BROKEN:\n{said}"
+    );
+}
+
+/// A test that failed both its tries is named in the lane's summary: every
+/// lane retries a failure once (e2e/.config/nextest.toml), so nextest's
+/// last lines say `TRY 2 FAIL`, and a timeout `TRY 2 TIMEOUT`.
+#[test]
+fn a_lanes_summary_names_a_test_that_failed_both_tries() {
+    let scratch = Scratch::new("summary-retried");
+    let output = "  TRY 1 FAIL [  25.056s] (───) app-e2e::e2e app::the_start_page
+  TRY 2 FAIL [  24.055s] (1/2) app-e2e::e2e app::the_start_page
+        PASS [  30.000s] (2/2) app-e2e::e2e app::a_page
+------------
+     Summary [  83.246s] 2 tests run: 1 passed, 1 failed, 1 timed out, 591 skipped
+  TRY 2 FAIL [  24.055s] (1/2) app-e2e::e2e app::the_start_page
+  TRY 2 TIMEOUT [ 300.000s] (2/2) app-e2e::e2e app::a_slow_page
+error: test run failed
+";
+    let said = summary(&scratch, "app", output);
+    assert!(
+        said.starts_with("== app: 1 passed, 0 flaky, 2 failed, 0 skipped"),
+        "{said}"
+    );
+    for failed in ["app::the_start_page", "app::a_slow_page"] {
+        assert!(said.contains(failed), "{failed} not named:\n{said}");
+    }
+}
+
+/// A macOS crash report of an emulator's process `pid`, its parent
+/// `parent`, the crashed thread's top frame `top`.
+fn crash_report(pid: u32, parent: u32, top: &str) -> String {
+    format!(
+        "{{\"app_name\":\"qemu-system-aarch64\"}}\n{{\"pid\":{pid},\"parentPid\":{parent},\"threads\":[{{\"frames\":[{{\"symbol\":\"idle\"}}]}},{{\"triggered\":true,\"frames\":[{{\"symbol\":\"{top}\"}},{{\"symbol\":\"main\"}}]}}]}}\n"
+    )
+}
+
+/// The lane's own emulator's crash is said with its top frame and its
+/// report, by its process or its parent; another emulator's, and a report
+/// older than the lane's start, are not; with no emulator, nothing.
+#[test]
+fn the_lanes_emulators_crash_is_said_with_its_top_frame() {
+    let scratch = Scratch::new("emulator-crash");
+    let reports = "home/Library/Logs/DiagnosticReports";
+    let started = scratch.write("lane/started", "");
+    let now = SystemTime::now();
+    let set_age = |path: &Path, seconds: u64| {
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(now - Duration::from_secs(seconds)))
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    };
+    set_age(&started, 60);
+    let ours = scratch.write(
+        &format!("{reports}/qemu-system-aarch64-2026-11-19-120000.ips"),
+        &crash_report(4242, 1, "vkQueueSubmit"),
+    );
+    let child = scratch.write(
+        &format!("{reports}/qemu-system-aarch64-2026-11-19-120001.ips"),
+        &crash_report(4300, 4242, "gfxstream_decode"),
+    );
+    scratch.write(
+        &format!("{reports}/qemu-system-aarch64-2026-11-19-120002.ips"),
+        &crash_report(999, 1, "the_other_lanes"),
+    );
+    let old = scratch.write(
+        &format!("{reports}/qemu-system-aarch64-2026-11-19-110000.ips"),
+        &crash_report(4242, 1, "an_earlier_run"),
+    );
+    set_age(&old, 120);
+    let emulator_crash = function("e2e/run.sh", "emulator_crash");
+    let crashed = |pid: &str| {
+        let said = run(
+            &format!("emulator_pid=$1 lane=$2\n{emulator_crash}\nemulator_crash"),
+            &[pid, scratch.path().join("lane").to_str().expect("UTF-8")],
+            &[("HOME", scratch.path().join("home").to_str().expect("UTF-8"))],
+        );
+        assert!(said.status.success(), "{}", stderr(&said));
+        let mut lines: Vec<String> = stdout(&said).lines().map(str::to_string).collect();
+        lines.sort();
+        lines
+    };
+    assert_eq!(
+        crashed("4242"),
+        [
+            format!(
+                "the emulator crashed: gfxstream_decode ({})",
+                child.display()
+            ),
+            format!("the emulator crashed: vkQueueSubmit ({})", ours.display()),
+        ]
+    );
+    assert!(crashed("").is_empty());
+}
+
+/// A full run's half writes a line a lane to the results log, here the
+/// scratch folder's home: green where it ran tests and none failed, red
+/// where one failed or none ran; then a line a round with run.sh's exit,
+/// red where no lane said a word (a build that failed), and its last
+/// line; the rounds go on past a red one. Its run.sh a stand-in that
+/// prints each bar's lanes and exits as run.sh does, its checkout a git
+/// repo of its own, so its hash is read.
+#[test]
+fn a_full_runs_half_logs_each_lane_and_round() {
+    let scratch = Scratch::new("full");
+    let checkout = scratch.path().join("checkout");
+    scratch.write("checkout/e2e/full.sh", &read("e2e/full.sh"));
+    scratch.executable(
+        "checkout/e2e/run.sh",
+        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: -2 passed, 0 flaky, 0 failed, 2 skipped' ;;\n  app:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+    );
+    for args in [
+        &["init", "-q"][..],
+        &["add", "."],
+        &[
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "a commit",
+        ],
+    ] {
+        let done = Command::new("git")
+            .args(args)
+            .current_dir(&checkout)
+            .output()
+            .expect("git runs");
+        assert!(done.status.success(), "git {args:?}: {}", stderr(&done));
+    }
+    let hash = String::from_utf8_lossy(
+        &Command::new("git")
+            .args(["rev-parse", "--short=8", "HEAD"])
+            .current_dir(&checkout)
+            .output()
+            .expect("git runs")
+            .stdout,
+    )
+    .trim()
+    .to_string();
+    let ran = Command::new(bash())
+        .arg(checkout.join("e2e/full.sh"))
+        .arg("dev")
+        .env("HOME", scratch.path())
+        .env("E2E_RESULTS_LOG", "results.log")
+        .env_remove("E2E_RESULTS_HOST")
+        .env_remove("E2E_HALF")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of full.sh runs");
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    let logged: Vec<String> = read(scratch.path().join("results.log").to_str().expect("UTF-8"))
+        .lines()
+        // The date and the time, its first two words, left out.
+        .map(|line| line.splitn(3, ' ').nth(2).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(
+        logged,
+        [
+            format!("{hash} android dev green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
+            format!("{hash} android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"),
+            format!("{hash} round 1 high dev done, exit 1"),
+            format!("{hash} android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
+            format!("{hash} android-tablet-low dev red: -2 passed, 0 flaky, 0 failed, 2 skipped"),
+            format!("{hash} round 2 low dev done, exit 0"),
+            format!("{hash} round 3 app dev red: no lane ran, exit 101"),
+            format!("{hash} full dev done"),
+        ]
+    );
+}

@@ -1,13 +1,21 @@
 {
   "name": "app",
   "private": true,
-  "description": "ESLint for style/tailwind.css, TypeScript's check of public/js/. Node is only for these checks; the build never needs it.",
+  "description": "ESLint for the JS, the JSON and style/tailwind.css, TypeScript's check of public/js/, the helpers' unit tests, every Alpine expression through the CSP build's own parser (@alpinejs/csp at the vendored version, by the request tests), Prettier's format check. Node is only for these checks; the build never needs it.",
   "scripts": {
-    "lint": "eslint style && tsc --noEmit -p jsconfig.json"
+    "lint": "eslint . && tsc --noEmit -p jsconfig.json && npm test && npm run format:check",
+    "test": "node --test \"tests/js/*.test.mjs\"",
+    "format": "prettier --write \"**/*.{js,mjs,cjs,json,jsonc,css}\"",
+    "format:check": "prettier --check \"**/*.{js,mjs,cjs,json,jsonc,css}\""
   },
   "devDependencies": {
+    "@alpinejs/csp": "3.17.5",
     "@eslint/css": "^2.0.1",
+    "@eslint/js": "^10.0.1",
+    "@eslint/json": "^2.1.1",
     "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
     "tailwind-csstree": "^0.4.2",
     "typescript": "^7.0.2"
   },

@@ -188,8 +188,8 @@ The known advisories, in the three Rust locks and npm's:
 cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q --file e2e/Cargo.lock && npm audit
 ```
 
-A security scan of a throwaway site: ZAP, Nuclei and our own forged
-cross-site posts, in Docker, about 10 minutes ([security/README.md](security/README.md)):
+A security scan of a throwaway site: ZAP signed in and attacking, Nuclei
+and our own forged cross-site posts, in Docker, about 45 minutes ([security/README.md](security/README.md)):
 
 ```sh
 security/scan.sh
@@ -198,7 +198,7 @@ security/scan.sh
 The browser tests: four desktop browsers, three Simulators, two emulators:
 
 ```sh
-e2e/run.sh all
+e2e/run.sh high
 ```
 
 The same on the oldest versions supported, the low bar:

@@ -291,9 +291,10 @@ cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q -
 
 ### Security scan
 
-ZAP's baseline and Nuclei in Docker against a throwaway site, then our
-own forged cross-site posts, each with the answer it must get; about 10
-min, on the maintainer's word, never with every suite:
+ZAP's plan, signed in as an admin and attacking, and Nuclei in Docker
+against a throwaway site, then our own forged cross-site posts, each
+with the answer it must get; about 45 min, on the maintainer's word,
+never with every suite:
 
 ```bash
 security/scan.sh
@@ -340,6 +341,57 @@ cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --featu
 It fails if a server-only dependency leaks out of the `ssr` gate, and it's
 the only pass that sees the islands.
 
+### The hand-written JS's unit tests
+
+`public/js/`'s two helpers run on Node's own test runner, each against a
+page of its own (`tests/js/script.mjs`): the safe-area mark at each angle
+and size, the islands woken once, freed once, a moved one kept. `npm run
+lint` runs them too:
+
+```bash
+npm test
+```
+
+### Alpine's expressions
+
+Every Alpine attribute on the site's pages, as the server renders them,
+parsed by the CSP build's own parser in Node (`tests/js/alpine.mjs`,
+`@alpinejs/csp` at the vendored version): an expression the CSP build
+refuses fails `every_alpine_expression_is_one_the_csp_build_reads`
+(`tests/requests/alpine.rs`), in the suite, not first in a browser. A
+view whose Alpine no page there renders fails it too. It needs `npm ci`.
+
+### The scripts' own tests
+
+`tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
+doesn't know, a full run's two halves each bar whole, a lane's summary,
+an emulator's crash, and `e2e/full.sh`'s lines to the results log, each
+script's own lines run in bash on copies; no site, browser or device.
+
+### Format
+
+Prettier over the JS, JSON and CSS (`.prettierrc`; `.prettierignore`
+leaves out the vendored, generated and tool-written files). The check,
+which `npm run lint` runs too:
+
+```bash
+npm run format:check
+```
+
+The fix, a diff to read before its commit:
+
+```bash
+npm run format
+```
+
+### The results log
+
+Each run's verdict, a line on the test machine (named in
+`CLAUDE.local.md`): the hash, the suite or the lane, green or red, the
+count; a full run's lines written by `e2e/full.sh`. A script's exit code
+is no verdict where it exits 0 with failures (`run.sh`): its summary
+lines are.
+
 ### An island freed as it leaves
 
 Leptos 0.9 keeps an island's state behind `$$dispose` on its element, and
@@ -365,10 +417,27 @@ emulators), seven on the low bar ("The Low Bar", below), four on the beta
 bar. Each lane's throwaway site is built, started and stopped by
 `e2e/lib/site.sh`, which the security scan shares.
 
-The nine top lanes; at once on a 48 GB M1, else main then tablets:
+The nine top lanes, the high bar (`all` its old name, kept); at once on a
+48 GB M1, else main then tablets:
 
 ```bash
-e2e/run.sh all
+e2e/run.sh high
+```
+
+A full run over two Macs, three rounds (high, low, then beta or the
+app), each Mac's half in a checkout of its own at the commit, each
+lane's line to the results log (`e2e/full.sh`'s header). The test
+machine's half, its Simulators and desktop browsers:
+
+```bash
+e2e/full.sh test
+```
+
+The development Mac's half, its emulators one at a time, its lines sent
+to the test machine's log:
+
+```bash
+E2E_RESULTS_HOST=<the test machine's ssh alias> E2E_RESULTS_LOG=Developer/<project>-ci-results.log e2e/full.sh dev
 ```
 
 Chrome, Edge, Firefox and Safari side by side:

@@ -23,7 +23,6 @@ Read by `/deps-check`. Three workspaces, each with its own lock: the root (`Carg
 In `.cargo/audit.toml`, each with its reason:
 
 - RUSTSEC-2024-0436, `paste` (via Leptos): unmaintained, compile-time only. Ends with a Leptos release that drops it.
-- RUSTSEC-2026-0459, `libsqlite3-sys` 0.37.0 (via sqlx-sqlite 0.9.0). Ends with sqlx 0.9.1, which allows 0.39 (released 2026-11-17, qualifies 2026-12-02).
 
 In npm, which has no ignore file, so `npm audit`'s line stays red until it ends:
 
@@ -32,6 +31,7 @@ In npm, which has no ignore file, so `npm audit`'s line stays red until it ends:
 ## Workarounds
 
 - **sqlx #4434** (a connection a full disk left inside a transaction): fixed in sqlx 0.9.1 (#4473), taken 2026-12-01, `close_stuck` gone. Its test stays: `a_transaction_sqlite_ended_leaves_the_connection_writing` (`tests/models/sql_pool.rs`).
+- **tower-http's `ServeDir` answers 500 for a name too long for the system** (ENAMETOOLONG; 0.7.1 knows NotFound, PermissionDenied and NotADirectory alone): `files` in `src/controllers/not_found.rs` answers it with the miss. Canary: `serve_dir_alone_still_answers_a_name_too_long_with_a_500` (same file). Ends with a tower-http release that treats it as a miss.
 - **htmx #4147 and #4182** (`parseHTMLUnsafe` dropping Leptos's comments, then refused by older Chrome): `delete Document.parseHTMLUnsafe` in `public/js/htmx-islands.js`. #4182 fixed in htmx 4.0.2, taken 2026-12-01; ends once Chrome 156 is below the low bar.
 - **leptos-rs/leptos#5024** (a lazy island whose chunk fails to load hung the islands script, every island after it asleep): `leptos` and `leptos_macro` 0.9.0-rc1 vendored with the fix (`vendor/`, `Cargo.toml`'s `[patch.crates-io]`). Canaries: `without_a_lazy_islands_chunk_the_islands_after_it_wake` (`e2e/tests/blocked.rs`) and `the_islands_loader_goes_on_past_an_island_that_fails` (`tests/requests/home.rs`). Ends with a Leptos release that has it.
 - **htmx #4193** (the history state wiped): `keep_scroll` merges `htmx: true` (`HTMX_KEY`, `src/islands.rs`); `e2e/tests/moves.rs` checks it. Ends with a release that has #4198.

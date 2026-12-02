@@ -1,0 +1,15 @@
+# Build output: generated, not source.
+target/
+# htmx and Alpine, and the browser tests' axe-core, their makers' minified files.
+public/vendor/
+e2e/vendor/
+# The Leptos crates as published, with the islands' fix (Cargo.toml, [patch.crates-io]).
+vendor/
+# Written by npm.
+package-lock.json
+# Written by Claude Code (permission grants), in its own JSON style.
+.claude/
+# Written by `cargo sqlx prepare`, the query cache, in SQLx's own JSON style.
+.sqlx/
+# Written by Tauri at every build of the app, in its own JSON style.
+src-tauri/gen/

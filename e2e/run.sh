@@ -4,7 +4,7 @@
 #
 #   e2e/run.sh chrome|edge|firefox|safari [cargo nextest's filter and flags]
 #   e2e/run.sh iphone|ipad|ipad-air|android|android-tablet [cargo nextest's filter and flags]
-#   e2e/run.sh desktop|phones|tablets|main|all [cargo nextest's filter and flags]
+#   e2e/run.sh desktop|phones|tablets|main|high|all [cargo nextest's filter and flags]
 #   e2e/run.sh chrome-low|firefox-low|iphone-low|ipad-low|ipad-air-low|android-low|android-tablet-low|low [...]
 #   e2e/run.sh chrome-beta|edge-beta|firefox-beta|safari-beta|beta [...]
 #   e2e/run.sh app [cargo nextest's filter and flags]
@@ -82,15 +82,20 @@
 #
 # `desktop` builds once, then runs the four desktop browsers side by side,
 # `phones` the two phones, `tablets` the three tablets, `main` the phones
-# and the desktop browsers, `all` every top lane, all nine at once on an M1
-# with 48 GB or more, else `main` and then `tablets`; each lane's output in
-# target/e2e/<browser>/run.txt, and one summary at the end of what each
-# passed, failed and skipped. `low` runs the low bar's seven in two
-# batches, its phones and desktop browsers and then its tablets. `beta`
-# runs the beta bar's four side by side. Never two families at once, nor
-# beside another project's lanes: they share the devices. E2E_LANES runs
-# the lanes it names instead, in order:
+# and the desktop browsers, `high` every top lane (`all` its old name, kept),
+# all nine at once on an M1 with 48 GB or more, else `main` and then
+# `tablets`; each lane's output in target/e2e/<browser>/run.txt, and one
+# summary at the end of what each passed, failed and skipped. `low` runs
+# the low bar's seven in two batches, its phones and desktop browsers and
+# then its tablets. `beta` runs the beta bar's four side by side. Never two
+# families at once, nor beside another project's lanes: they share the
+# devices. E2E_LANES runs the lanes it names instead, in order:
 # E2E_LANES="android chrome" e2e/run.sh main.
+#
+# A full run over two Macs (e2e/full.sh) splits `high` and `low` in two
+# halves, E2E_HALF: `test`, the test machine's, its Simulators and desktop
+# browsers side by side; `dev`, the development Mac's, its emulators one
+# at a time.
 #
 # CHROMEDRIVER names Chrome's driver, else the one in
 # ~/Library/Caches/chromedriver (docs/prerequisites.md), else `chromedriver`
@@ -106,8 +111,26 @@ set -euo pipefail
 # stack, 2026-11-24). The Mac's cap for a process is kern.maxfilesperproc.
 ulimit -n 65536 2>/dev/null || ulimit -n "$(sysctl -n kern.maxfilesperproc)" 2>/dev/null || true
 
-browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad|ipad-air|android|android-tablet|desktop|phones|tablets|main|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta [cargo nextest arguments]"}
+browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad|ipad-air|android|android-tablet|desktop|phones|tablets|main|high|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta [cargo nextest arguments]"}
 shift
+# A full run's half (e2e/full.sh): `test` or `dev`, of `high` (`all`) or
+# `low` alone; anything else stops before the build, never the whole bar
+# run in its place. A lane the bar starts (E2E_BUILT) has no half of its
+# own: the half stays this run's, never exported to the lanes it starts.
+case ${E2E_HALF:-} in
+  '') ;;
+  test | dev)
+    if [[ -z ${E2E_BUILT:-} && ! $browser =~ ^(high|all|low)$ ]]; then
+      echo "E2E_HALF splits high and low alone, not $browser" >&2
+      exit 2
+    fi
+    ;;
+  *)
+    echo "E2E_HALF is test or dev, not $E2E_HALF" >&2
+    exit 2
+    ;;
+esac
+export -n E2E_HALF 2>/dev/null || true
 # A low-bar or beta lane does what its top-bar twin does, `kind` its twin's
 # name.
 kind=${browser%-low}
@@ -129,6 +152,12 @@ tablets=(android-tablet ipad ipad-air)
 low_main=(android-low iphone-low firefox-low chrome-low)
 low_tablets=(android-tablet-low ipad-low ipad-air-low)
 beta=(firefox-beta safari-beta chrome-beta edge-beta)
+# A full run's halves (E2E_HALF): the test machine's side by side, no
+# emulator among them; the development Mac's emulators one at a time.
+test_high=(iphone ipad ipad-air firefox safari chrome edge)
+dev_high=(android android-tablet)
+test_low=(iphone-low ipad-low ipad-air-low firefox-low chrome-low)
+dev_low=(android-low android-tablet-low)
 # The Mac it runs on: an M1 with 48 GB or more takes all nine top lanes at
 # once, the devices first, every gap doubled, since an M1 boots a device
 # slower than an M5 under the same load; any other Mac `main` and then
@@ -254,12 +283,18 @@ family() {
   trap - INT TERM
 }
 
-if [[ $browser =~ ^(desktop|phones|tablets|main|all|low|beta)$ ]]; then
+if [[ $browser =~ ^(desktop|phones|tablets|main|high|all|low|beta)$ ]]; then
   cargo_args=("$@")
   build
   failed=0
   if [[ -n ${lanes_named[*]:-} ]]; then
     browsers=("${lanes_named[@]}") && family "${lanes_named[@]}"
+  elif [[ ${E2E_HALF:-} == test && $browser =~ ^(high|all|low)$ ]]; then
+    if [[ $browser == low ]]; then browsers=("${test_low[@]}"); else browsers=("${test_high[@]}"); fi
+    family "${browsers[@]}"
+  elif [[ ${E2E_HALF:-} == dev && $browser =~ ^(high|all|low)$ ]]; then
+    if [[ $browser == low ]]; then browsers=("${dev_low[@]}"); else browsers=("${dev_high[@]}"); fi
+    for each in "${browsers[@]}"; do family "$each"; done
   else
     case $browser in
       desktop) browsers=("${desktop[@]}") && family "${desktop[@]}" ;;
@@ -268,7 +303,7 @@ if [[ $browser =~ ^(desktop|phones|tablets|main|all|low|beta)$ ]]; then
       main) browsers=("${main[@]}") && family "${main[@]}" ;;
       # Every top lane: all nine at once on a big M1, else `main` and then
       # `tablets`, never more than three devices at once.
-      all)
+      high | all)
         if [[ -n ${all_at_once[*]:-} ]]; then
           browsers=("${all_at_once[@]}") && family "${all_at_once[@]}"
         else
@@ -320,7 +355,7 @@ case $browser in
   safari-beta) n=19 ;;
   app) n=20 ;;
   *)
-    echo "unknown browser: $browser (chrome, edge, firefox, safari, iphone, ipad, ipad-air, android, android-tablet, desktop, phones, tablets, main or all; chrome, firefox and the devices also with -low, or low; the four desktop browsers also with -beta, or beta; app, the Android app)" >&2
+    echo "unknown browser: $browser (chrome, edge, firefox, safari, iphone, ipad, ipad-air, android, android-tablet, desktop, phones, tablets, main or high (all); chrome, firefox and the devices also with -low, or low; the four desktop browsers also with -beta, or beta; app, the Android app)" >&2
     exit 2
     ;;
 esac
