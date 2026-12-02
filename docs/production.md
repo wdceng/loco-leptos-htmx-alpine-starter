@@ -81,6 +81,7 @@ cp -r target/site-release dist/site &&
 ssh <server> "mkdir -p /srv/app/prod/config" &&
 ssh <server> "systemctl stop app-prod" &&
 ssh <server> "cd /srv/app/prod && { [ -f app ] && cp app app.prev; [ -f hash.txt ] && cp hash.txt hash.txt.prev; [ -d site ] && rm -rf site.prev && mv site site.prev; true; }" &&
+ssh <server> "[ -d /var/lib/app-prod ] || exit 0; cd /var/lib/app-prod && rm -rf db.prev && mkdir -m 700 db.prev && { cp -p app_production.sqlite* db.prev/ 2>/dev/null; true; }" &&
 scp dist/app <server>:/srv/app/prod/app &&
 scp dist/hash.txt <server>:/srv/app/prod/hash.txt &&
 scp -r dist/site <server>:/srv/app/prod/ &&
@@ -100,17 +101,35 @@ ssh <server> "journalctl -u app-prod -f"
 - `--release` is a full, slow build every time. `.2.31` is the oldest glibc
   the binary needs (Step 0); `target/zig` keeps this build apart from the
   Mac's own.
-- The previous deploy is kept as `*.prev` for the rollback below.
+- The previous deploy is kept as `*.prev` for the rollback below, the
+  database as `/var/lib/app-prod/db.prev/`, copied while the app is
+  stopped (its `-wal` and `-shm` with it).
+- **`db.prev/` is no backup:** one generation on the same disk (Backups,
+  below). The uploads' folder is neither copied nor rolled back.
 - `hash.txt` must travel with the binary and match `site/`, or the app
   won't start.
 
 ### Rollback
 
+Only past a deploy that ran a new migration, first the database back; it
+lists the files put back and leaves the app stopped for the next line:
+
 ```bash
-ssh <server> "systemctl stop app-prod && cd /srv/app/prod && mv app app.bad && mv app.prev app && mv hash.txt hash.txt.bad && mv hash.txt.prev hash.txt && rm -rf site.bad && mv site site.bad && mv site.prev site && systemctl start app-prod && systemctl status app-prod --no-pager"
+ssh <server> 'cd /var/lib/app-prod && if [ -s db.prev/app_production.sqlite ]; then systemctl stop app-prod && rm -rf db.bad && mkdir -m 700 db.bad && mv app_production.sqlite* db.bad/ && cp -p db.prev/* . && ls -l app_production.sqlite*; else echo "database rollback: nothing changed"; fi'
 ```
 
-The binary, `hash.txt` and `site/` always move together.
+The binary, `hash.txt` and `site/` back; it prints the unit's status:
+
+```bash
+ssh <server> 'cd /srv/app/prod && if [ -f app.prev ] && [ -f hash.txt.prev ] && [ -d site.prev ]; then systemctl stop app-prod && mv app app.bad && mv app.prev app && mv hash.txt hash.txt.bad && mv hash.txt.prev hash.txt && rm -rf site.bad && mv site site.bad && mv site.prev site && systemctl start app-prod && systemctl status app-prod --no-pager; else echo "rollback: nothing changed"; fi'
+```
+
+- The binary, `hash.txt` and `site/` always move together.
+- **An older binary refuses a database with a migration it doesn't
+  know,** hence the database first. Accounts made since the deploy are not
+  in the old copy; `db.bad/` keeps them.
+- The second line says `nothing changed` and the first ran: start the app
+  again, `systemctl start app-prod`.
 
 ### Smoke test
 
@@ -179,6 +198,23 @@ Back:
 ssh <server> "systemctl enable --now app-prod"
 ```
 
+Last night's restart: `nightly restart: stopping` at the hour, then the
+unit's `Started` and the fresh boot's `nightly restart scheduled`:
+
+```bash
+ssh <server> "journalctl -u app-prod --since '-1 day' --no-pager -o short-iso | grep -E 'nightly restart|Started'"
+```
+
+The database, read as its own user, so SQLite never leaves a root-owned
+`-shm` behind; it prints `ok`, then the file's size and its `-wal`'s:
+
+```bash
+ssh <server> "runuser -u app-prod -- sqlite3 /var/lib/app-prod/app_production.sqlite 'PRAGMA integrity_check;' && du -h /var/lib/app-prod/app_production.sqlite*"
+```
+
+- **The `-wal` stays at a few MB.** SQLite folds it back every 1000 pages;
+  one that keeps growing means a reader never lets go.
+
 ## Server
 
 - Debian 11 or Ubuntu 20.04 or newer (see the glibc check in Step 0).
@@ -190,6 +226,10 @@ ssh <server> "systemctl enable --now app-prod"
   (`remote_ip.source: CfConnectingIp` in the config).
 - **`/up` answers the app's start page.** Production has no gate,
   so nothing to let past. Check: `curl -s https://<domain>/up` prints `ok`.
+- **An uptime monitor watches `https://<domain>/up`** every few minutes
+  and alerts `<alert address>` when it isn't `ok`: `<monitor>`, a service
+  the maintainer picks. A Cloudflare or Caddy error page in front of a
+  stopped app is not `ok`, so it catches the app down, not only the box.
 - Cloudflare adds HSTS and `X-Content-Type-Options` itself. To see what the
   app sends: `curl -sI http://127.0.0.1:5150/` on the server.
 - Shared with other projects? Touch only this app's directory, unit, port
@@ -255,9 +295,10 @@ umask 077 && cp secrets.production.env.example secrets.production.env
 ```
 
 Everything is root's and read-only for the app. The only writable place is
-`/var/lib/app-prod`, where the SQLite file lives. Back it up with
-`sqlite3 /var/lib/app-prod/app_production.sqlite ".backup <copy>"`, never by
-copying the file.
+`/var/lib/app-prod`, where the SQLite file lives. Back it up as its own
+user with
+`runuser -u app-prod -- sqlite3 /var/lib/app-prod/app_production.sqlite ".backup <copy>"`,
+never by copying the file; the nightly one is in Backups, below.
 
 ### Step 0: Port free, glibc new enough?
 
@@ -524,6 +565,13 @@ ssh <server> 'K=$(grep -o "[0-9a-f]\{64\}" /etc/caddy/origin-check.caddy); for h
 
 **The key never goes on a command line.** A command's arguments are visible to every process on the box, so the checks hand it to curl on its standard input (`-H @-`).
 
+Each host's certificate end date, read on the box; it prints the host and
+`notAfter=`:
+
+```bash
+ssh <server> 'for h in $(grep -E "^[a-z].*\{$" /etc/caddy/Caddyfile | grep -oE "[a-z0-9.-]+:443" | cut -d: -f1); do printf "%s " $h; echo | openssl s_client -connect 127.0.0.1:443 -servername $h 2>/dev/null | openssl x509 -noout -enddate; done'
+```
+
 On a box without it, the file and one restart, every site cut for a second
 or two:
 
@@ -540,6 +588,8 @@ ssh <server> "printf '%s\n' '[Service]' 'NoNewPrivileges=yes' 'ProtectSystem=str
   after the change, and after the next renewal,
   `journalctl -u caddy --since yesterday | grep -iE 'renew|obtain' | grep -i error`
   prints nothing.
+- **Each end date more than 10 days away.** Caddy renews with a third of a
+  certificate's life left, so a closer date means the renewals fail.
 - If the check fails: delete
   `/etc/systemd/system/caddy.service.d/hardening.conf`, then
   `systemctl daemon-reload && systemctl restart caddy`.
@@ -693,12 +743,139 @@ most 1 GB, then let them go.
 ssh <server> 'mkdir -p /etc/systemd/journald.conf.d && printf "[Journal]\nMaxRetentionSec=30day\nMaxFileSec=1week\n" > /etc/systemd/journald.conf.d/retention.conf && printf "[Journal]\nSystemMaxUse=1G\n" > /etc/systemd/journald.conf.d/size.conf && systemctl restart systemd-journald && journalctl --disk-usage'
 ```
 
+Check the oldest line, under 37 days old, and the size, under 1 GB:
+
+```bash
+ssh <server> "journalctl -u app-prod -o short-iso | head -1 && journalctl --disk-usage"
+```
+
 - It covers every unit on the box, the app's three included.
 - **Whole files go, a week at a time,** so the oldest line can be up to a
   week past 30 days.
 - A different period? Change `30day` and run it again. Privacy law usually
   asks for "no longer than needed": write down why yours is the length it
   is.
+
+## Backups (once per server)
+
+Every night at 02:30 UTC, before the restart, a timer backs up every app
+database on the box, each environment's, with its uploads' folder:
+`.backup` as the database's own user, then `age`-encrypted to a public key
+whose private half never touches the box, seven nights kept. Then a
+machine off the box pulls them.
+
+The key pair, made once on your own machine, never on the box; it prints
+the public key, `age1…`:
+
+```bash
+umask 077 && age-keygen -o <backup-key-file>
+```
+
+The tools on the box:
+
+```bash
+ssh <server> "apt install -y sqlite3 age"
+```
+
+The public key on the box, one `age1…` line:
+
+```bash
+ssh <server> -t "nano /etc/app-backup.pub"
+```
+
+The script:
+
+```bash
+ssh <server> -t "nano /usr/local/sbin/app-backup"
+```
+
+```bash
+#!/bin/bash
+set -euo pipefail
+out=/var/backups/app
+day=$(date -u +%F)
+mkdir -p -m 700 "$out"
+for db in /var/lib/app-*/app_*.sqlite; do
+  dir=$(dirname "$db")
+  env=$(basename "$dir")
+  rm -f "$dir/backup.sqlite"
+  runuser -u "$(stat -c %U "$db")" -- sqlite3 "$db" ".backup $dir/backup.sqlite"
+  extra=
+  [ -d "$dir/uploads" ] && extra=uploads
+  tar -C "$dir" -cf - backup.sqlite $extra | age -R /etc/app-backup.pub > "$out/$env-$day.tar.age.part"
+  mv "$out/$env-$day.tar.age.part" "$out/$env-$day.tar.age"
+  rm -f "$dir/backup.sqlite"
+done
+find "$out" -name '*.tar.age' -mtime +6 -delete
+```
+
+Its unit:
+
+```bash
+ssh <server> -t "nano /etc/systemd/system/app-backup.service"
+```
+
+```ini
+[Unit]
+Description=app: every database on the box backed up, encrypted
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/app-backup
+```
+
+Its timer:
+
+```bash
+ssh <server> -t "nano /etc/systemd/system/app-backup.timer"
+```
+
+```ini
+[Unit]
+Description=app: the nightly backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Turn it on and run it once now; it prints the timer's next run and the
+night's files:
+
+```bash
+ssh <server> "chmod 700 /usr/local/sbin/app-backup && systemctl daemon-reload && systemctl enable --now app-backup.timer && systemctl start app-backup && systemctl list-timers app-backup --no-pager && ls -l /var/backups/app"
+```
+
+Off the box, every night after 02:30, on a machine of the maintainer's
+choice (`<backup-folder>` there, a placeholder until it is picked): the
+copies pulled, `0600`, the newest seven of each environment kept:
+
+```bash
+rsync -a <server>:/var/backups/app/ <backup-folder>/ && chmod 600 <backup-folder>/*.tar.age && for e in app-prod app-stg app-dev; do ls -1t <backup-folder>/$e-*.tar.age 2>/dev/null | tail -n +8 | xargs rm -f --; done
+```
+
+A restore tried, on the machine with the private key; it prints `ok` and
+the number of accounts:
+
+```bash
+d=$(mktemp -d) && age -d -i <backup-key-file> <backup-folder>/app-prod-<date>.tar.age | tar -C "$d" -xf - && sqlite3 "$d/backup.sqlite" "PRAGMA integrity_check; SELECT count(*) FROM users;" && rm -rf "$d"
+```
+
+Last restore tried: not yet. Write its date here each time, at least once
+a quarter.
+
+- **As the database's own user,** so SQLite never leaves a root-owned
+  `-shm` the app can't open.
+- **The box holds no key to the copies off it:** they are pulled, so a
+  taken box can't delete them.
+- A failed night shows in `systemctl status app-backup --no-pager`; the
+  timer runs a missed night at the next boot (`Persistent=true`).
+- A real restore is Rollback's database line, with the decrypted
+  `backup.sqlite` as `app_production.sqlite` in place of `db.prev/`'s, and
+  the `uploads/` folder beside it.
 
 ## The box (once per server)
 
@@ -725,12 +902,35 @@ One-time jobs off, since nothing uses them; it prints `disabled`:
 ssh <server> "systemctl disable --now atd && systemctl is-enabled atd"
 ```
 
+The disk, then the journal's share and each environment's database and
+uploads; under 80% used:
+
+```bash
+ssh <server> "df -h / && journalctl --disk-usage && du -sh /var/lib/app-* /var/backups/app"
+```
+
+Security updates installed by themselves, once; it prints both settings
+`"1"`:
+
+```bash
+ssh <server> "apt install -y unattended-upgrades && echo 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean true' | debconf-set-selections && dpkg-reconfigure -f noninteractive unattended-upgrades && apt-config dump | grep -E 'Periodic::(Update-Package-Lists|Unattended-Upgrade) '"
+```
+
+Their last run, and a reboot a new kernel waits for (`no reboot waiting`,
+or the packages that want it):
+
+```bash
+ssh <server> "systemctl is-enabled unattended-upgrades && tail -3 /var/log/unattended-upgrades/unattended-upgrades.log; if [ -f /var/run/reboot-required ]; then cat /var/run/reboot-required.pkgs; else echo 'no reboot waiting'; fi"
+```
+
 - **Keys only first:** password logins off in the box's own setup
   (`PasswordAuthentication no`); `01-hardening.conf` sits beside it.
 - **VS Code's Remote-SSH needs `AllowTcpForwarding`.** Drop that line
   before using it on the box.
 - The RSA and ECDSA host key files stay on disk unused: Debian makes them
   again at every boot.
+- **A reboot takes every site on the box down for a minute:** pick a quiet
+  hour, then each site's code through Caddy ("Caddy's hardening").
 
 ## The origin key (once per server)
 
@@ -739,10 +939,11 @@ Cloudflare adds a secret header, `X-Origin-Key`, to every request. Caddy's
 Cloudflare account from reaching your server through Cloudflare's own
 addresses.
 
-Create the key and the snippet on the box:
+Create the key and the snippet on the box; it prints the file's mode and
+owner, `640 root:caddy`, never the key:
 
 ```bash
-ssh <server> 'K=$(openssl rand -hex 32) && printf "(origin_check) {\n\t@no_key not header X-Origin-Key %s\n\tabort @no_key\n}\n" "$K" > /etc/caddy/origin-check.caddy && chown root:caddy /etc/caddy/origin-check.caddy && chmod 640 /etc/caddy/origin-check.caddy'
+ssh <server> 'K=$(openssl rand -hex 32) && printf "(origin_check) {\n\t@no_key not header X-Origin-Key %s\n\tabort @no_key\n}\n" "$K" > /etc/caddy/origin-check.caddy && chown root:caddy /etc/caddy/origin-check.caddy && chmod 640 /etc/caddy/origin-check.caddy && stat -c "%a %U:%G" /etc/caddy/origin-check.caddy'
 ```
 
 Then add `import /etc/caddy/origin-check.caddy` near the top of
@@ -760,11 +961,23 @@ set static header `X-Origin-Key`, value from the clipboard:
 ssh <server> 'grep -o "[0-9a-f]\{64\}" /etc/caddy/origin-check.caddy' | tr -d '\n' | pbcopy && echo "key copied to the clipboard"
 ```
 
-Check it, with the key masked in the output: `000` without the key, `200`
-with it.
+Check it, with the key masked in the output: the snippet with `<key>` in
+its place, then `000` without the key, `200` with it.
 
 ```bash
-ssh <server> 'K=$(grep -o "[0-9a-f]\{64\}" /etc/caddy/origin-check.caddy); h=<domain>; curl -sk -m 5 --resolve $h:443:127.0.0.1 -o /dev/null -w "without key: %{http_code}\n" https://$h/; printf "X-Origin-Key: %s\n" "$K" | curl -sk -m 5 --resolve $h:443:127.0.0.1 -H @- -o /dev/null -w "with key: %{http_code}\n" https://$h/'
+ssh <server> 'sed "s/[0-9a-f]\{64\}/<key>/" /etc/caddy/origin-check.caddy; K=$(grep -o "[0-9a-f]\{64\}" /etc/caddy/origin-check.caddy); h=<domain>; curl -sk -m 5 --resolve $h:443:127.0.0.1 -o /dev/null -w "without key: %{http_code}\n" https://$h/; printf "X-Origin-Key: %s\n" "$K" | curl -sk -m 5 --resolve $h:443:127.0.0.1 -H @- -o /dev/null -w "with key: %{http_code}\n" https://$h/'
+```
+
+The key file readable by root and Caddy alone; it prints `640 root:caddy`:
+
+```bash
+ssh <server> "stat -c '%a %U:%G' /etc/caddy/origin-check.caddy"
+```
+
+Where it says anything else:
+
+```bash
+ssh <server> "chown root:caddy /etc/caddy/origin-check.caddy && chmod 640 /etc/caddy/origin-check.caddy && stat -c '%a %U:%G' /etc/caddy/origin-check.caddy"
 ```
 
 ## Manual run (without systemd)
@@ -781,10 +994,14 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
 ## Go-live (once)
 
 1. The origin-key rule in the domain's Cloudflare zone.
-2. DNS for `<domain>` (and `www`) to the server, proxied. Leave any MX,
+2. A rollback rehearsed while nothing points at the site: a second deploy
+   (Build and deploy), so the `*.prev` files and `db.prev/` exist, then
+   both lines of Rollback, the database's first, then the Smoke test's
+   server line, all 200; then deploy again.
+3. DNS for `<domain>` (and `www`) to the server, proxied. Leave any MX,
    SPF and verification records alone.
-3. The Caddy block (Step 4), validated and reloaded.
-4. Once https works: Cloudflare, SSL/TLS, Edge Certificates, HSTS 12
+4. The Caddy block (Step 4), validated and reloaded.
+5. Once https works: Cloudflare, SSL/TLS, Edge Certificates, HSTS 12
    months, subdomains and preload on. That matches the header in
    `config/production.yaml`. There too, Always Use HTTPS on: an
    `http://` address answers a 301 to its https one, the address search
@@ -793,13 +1010,11 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
    ```bash
    curl -sI http://<domain>/login | grep -iE '^(HTTP|location)'
    ```
-5. A backup, which the template doesn't set up: the database every night
-   with `sqlite3 … ".backup"` (never a copy of the live file), and the
-   uploads' folder (`/var/lib/app-prod/uploads`) with it, encrypted on the
-   box with `age` to a public key whose private half never touches the
-   box, then off the box, `0600`, seven kept, and a restore tried once,
-   decrypting it.
-6. Search engines, once `https://<domain>` answers:
+6. The backups (Backups, above): the timer on, the first night's files
+   pulled off the box, a restore tried and its date written there.
+7. The uptime monitor on `https://<domain>/up` and its alert (Server,
+   above).
+8. Search engines, once `https://<domain>` answers:
    - Google Search Console, Add property, Domain: `<domain>`, without
      `https://` or `www`. Add the TXT record it gives to the zone (name
      `@`), then Verify. **Keep the record:** Search Console checks it
@@ -814,7 +1029,7 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
      or less, CLS 0.1 or less. A new site has no field data yet: check
      Search Console's Core Web Vitals report 28 days later; a small site
      may still have none.
-7. Submit `<domain>` at https://hstspreload.org. **Last on purpose:** from
+9. Submit `<domain>` at https://hstspreload.org. **Last on purpose:** from
    then on every subdomain must be https, and removal takes months.
 
 ## Without Cloudflare
@@ -829,7 +1044,7 @@ proxy.
   line.
 - Leave out the two `:80` addresses: Caddy then answers `http://` itself
   with a redirect to https, the address search engines keep. Go-live step
-  4's `curl` check shows it.
+  5's `curl` check shows it.
 - Switch to `X-Forwarded-For`, which Loco calls `RightmostXForwardedFor`:
   extend `KeySource` and its config-to-key mapping in
   `src/middleware/rate_limit.rs`, and update the limiter's request tests and

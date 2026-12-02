@@ -31,9 +31,9 @@ Staging is production's twin. The differences:
 | Logs | compact, debug, backtraces on | JSON, info |
 | Before a deploy | checks | checks, `cargo audit`, no placeholders |
 
-The firewall, the log retention, the box's hardening, the origin key and
-the mail account are set up once per server and described in
-`docs/production.md`.
+The firewall, the log retention, the backups, the box's hardening, disk
+and updates, the origin key and the mail account are set up once per
+server and described in `docs/production.md`.
 
 ## Deploy
 
@@ -66,9 +66,10 @@ cp target/release/hash.txt dist/hash.txt &&
 cp -r target/site-release dist/site &&
 ssh <server> "mkdir -p /srv/app/stg/config" &&
 ssh <server> "systemctl stop app-stg" &&
+ssh <server> "cd /srv/app/stg && { [ -f app ] && cp app app.prev; [ -f hash.txt ] && cp hash.txt hash.txt.prev; [ -d site ] && rm -rf site.prev && mv site site.prev; true; }" &&
+ssh <server> "[ -d /var/lib/app-stg ] || exit 0; cd /var/lib/app-stg && rm -rf db.prev && mkdir -m 700 db.prev && { cp -p app_staging.sqlite* db.prev/ 2>/dev/null; true; }" &&
 scp dist/app <server>:/srv/app/stg/app &&
 scp dist/hash.txt <server>:/srv/app/stg/hash.txt &&
-ssh <server> "rm -rf /srv/app/stg/site" &&
 scp -r dist/site <server>:/srv/app/stg/ &&
 ssh <server> "find /srv/app/stg/site -name '.DS_Store' -delete" &&
 scp config/staging.yaml <server>:/srv/app/stg/config/ &&
@@ -88,8 +89,35 @@ ssh <server> "journalctl -u app-stg -f"
   Mac's own.
 - `hash.txt` must travel with the binary and match `site/`, or the app
   won't start.
-- The old `site/` is deleted first, so files you removed locally don't
-  linger.
+- The previous deploy is kept as `*.prev` for the rollback below, the
+  database as `/var/lib/app-stg/db.prev/`, copied while the app is
+  stopped (its `-wal` and `-shm` with it). The old `site/` moves to
+  `site.prev`, so files you removed locally don't linger.
+- **`db.prev/` is no backup:** one generation on the same disk (Backups,
+  `docs/production.md`). The uploads' folder is neither copied nor rolled
+  back.
+
+### Rollback
+
+Only past a deploy that ran a new migration, first the database back; it
+lists the files put back and leaves the app stopped for the next line:
+
+```bash
+ssh <server> 'cd /var/lib/app-stg && if [ -s db.prev/app_staging.sqlite ]; then systemctl stop app-stg && rm -rf db.bad && mkdir -m 700 db.bad && mv app_staging.sqlite* db.bad/ && cp -p db.prev/* . && ls -l app_staging.sqlite*; else echo "database rollback: nothing changed"; fi'
+```
+
+The binary, `hash.txt` and `site/` back; it prints the unit's status:
+
+```bash
+ssh <server> 'cd /srv/app/stg && if [ -f app.prev ] && [ -f hash.txt.prev ] && [ -d site.prev ]; then systemctl stop app-stg && mv app app.bad && mv app.prev app && mv hash.txt hash.txt.bad && mv hash.txt.prev hash.txt && rm -rf site.bad && mv site site.bad && mv site.prev site && systemctl start app-stg && systemctl status app-stg --no-pager; else echo "rollback: nothing changed"; fi'
+```
+
+- The binary, `hash.txt` and `site/` always move together.
+- **An older binary refuses a database with a migration it doesn't
+  know,** hence the database first. Accounts made since the deploy are not
+  in the old copy; `db.bad/` keeps them.
+- The second line says `nothing changed` and the first ran: start the app
+  again, `systemctl start app-stg`.
 
 ### Smoke test
 
@@ -151,6 +179,23 @@ Back:
 ssh <server> "systemctl enable --now app-stg"
 ```
 
+Last night's restart: `nightly restart: stopping` at the hour, then the
+unit's `Started` and the fresh boot's `nightly restart scheduled`:
+
+```bash
+ssh <server> "journalctl -u app-stg --since '-1 day' --no-pager -o short-iso | grep -E 'nightly restart|Started'"
+```
+
+The database, read as its own user, so SQLite never leaves a root-owned
+`-shm` behind; it prints `ok`, then the file's size and its `-wal`'s:
+
+```bash
+ssh <server> "runuser -u app-stg -- sqlite3 /var/lib/app-stg/app_staging.sqlite 'PRAGMA integrity_check;' && du -h /var/lib/app-stg/app_staging.sqlite*"
+```
+
+- **The `-wal` stays at a few MB.** SQLite folds it back every 1000 pages;
+  one that keeps growing means a reader never lets go.
+
 ## Server
 
 Same box, Caddy and Cloudflare setup as production (`docs/production.md`),
@@ -184,6 +229,8 @@ plus:
   worker's fetch (`push.md`), a `/.well-known/` file another company reads
   (Android's app links). An islands app on this stack met four, one at a
   time.
+- The uptime monitor (`docs/production.md`, Server) may watch
+  `https://<domain>/up` too: the skip rule lets it past the gate.
 - To see what the app sends without Cloudflare's headers:
   `curl -sI http://127.0.0.1:5151/` on the server.
 
@@ -329,7 +376,8 @@ WantedBy=multi-user.target
   `Restart=always` loops.
 - **Keep `Restart=always`.** The app stops itself every night at
   `nightly_restart.hour` (03:00 UTC as shipped) and the unit brings it
-  back.
+  back. The journal shows `nightly restart scheduled for 03:00 UTC` at
+  boot.
 - **The lines from `StateDirectoryMode` on keep the service to what it
   needs.** Its database readable by its own user alone (three units share
   the box), no capabilities, an ordinary service's system calls and
@@ -477,6 +525,13 @@ ssh <server> 'K=$(grep -o "[0-9a-f]\{64\}" /etc/caddy/origin-check.caddy); for h
 
 **The key never goes on a command line.** A command's arguments are visible to every process on the box, so the checks hand it to curl on its standard input (`-H @-`).
 
+Each host's certificate end date, read on the box; it prints the host and
+`notAfter=`:
+
+```bash
+ssh <server> 'for h in $(grep -E "^[a-z].*\{$" /etc/caddy/Caddyfile | grep -oE "[a-z0-9.-]+:443" | cut -d: -f1); do printf "%s " $h; echo | openssl s_client -connect 127.0.0.1:443 -servername $h 2>/dev/null | openssl x509 -noout -enddate; done'
+```
+
 On a box without it, the file and one restart, every site cut for a second
 or two:
 
@@ -493,6 +548,8 @@ ssh <server> "printf '%s\n' '[Service]' 'NoNewPrivileges=yes' 'ProtectSystem=str
   after the change, and after the next renewal,
   `journalctl -u caddy --since yesterday | grep -iE 'renew|obtain' | grep -i error`
   prints nothing.
+- **Each end date more than 10 days away.** Caddy renews with a third of a
+  certificate's life left, so a closer date means the renewals fail.
 - If the check fails: delete
   `/etc/systemd/system/caddy.service.d/hardening.conf`, then
   `systemctl daemon-reload && systemctl restart caddy`.

@@ -138,6 +138,16 @@ change of mind gets a new line, and the old one moves to
   normal permission, shown to no one. Tested by starting the app offline;
   a page sent from the site to the start page never arrived there on the
   emulator, a question left open.
+- 2026-12-02: **The stores' steps written out** (`development.md`, "The
+  app"): a Play upload to internal testing, its pre-launch report read
+  before the testers get it, a lost upload key reset through Play; the
+  reviewer kit as steps with a review-notes template; the end dates to
+  watch (a TestFlight build's 90 days, the Distribution certificate's and
+  its profile's year, the APNs key with push). Production's
+  `assetlinks.json` names Play's key alone, the debug keys only on the
+  dev-server and staging: a debug keystore's password is public, so its
+  key in production's file would let any build from that Mac use the
+  site's passkeys. As an islands app on this stack has it.
 - 2026-11-30: **The head's address follows a move by htmx's own
   partials:** htmx 4.0.1 keeps only a swapped page's `<title>`, so the
   first page's canonical and `og:url` stayed after a move and after Back,
@@ -186,6 +196,16 @@ change of mind gets a new line, and the old one moves to
   name them all ("The app's ports on loopback" in the deploy docs). A
   project made from this template takes a block of its own. As an islands
   app on this stack.
+- 2026-12-02: **The deploy docs carry the box's checks, not only its
+  setup:** a `db.prev/` copy at each deploy with the database's rollback
+  first and a rollback rehearsed before go-live; the database's
+  `integrity_check` as its own user, with its size and its WAL's; nightly
+  backups by a systemd timer, `age`-encrypted, pulled off the box, seven
+  kept, a dated restore; each certificate's end date; the journal's oldest
+  line; last night's restart in the journal; an uptime monitor on `/up`;
+  the box's disk, security updates and a reboot waiting. An islands app on
+  this stack's deploy docs were compared, and neither side had most of
+  them; the backup's target and the monitor stay the maintainer's choice.
 
 ## Islands
 
