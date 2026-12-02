@@ -58,5 +58,5 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t14 | Testing | `libsqlite3-sys` 0.40.0 (SQLite 3.54.1), so RUSTSEC-2026-0459's exception goes: sqlx 0.9.1 allowed it, the lock had not moved (2026-12-02) | |
 | E2t15 | Testing | The utilities and offsites lists (`.claude/utilities.md`, `.claude/offsites.md`), the utilities log, the two skills' copies (2026-12-02) | |
 | E2t16 | Testing | The security scan signed in and attacking, ZAP's own plan in place of the baseline, as an islands app on this stack runs it (2026-12-02) | |
-| E2t17 | Planning | The browser tests' bar named `high` (`all` its alias) and a full run's script over both Macs in three rounds (2026-12-02) | |
+| E2t17 | Testing | The browser tests' bar named `high` (`all` its alias) and a full run's script over both Macs in three rounds (2026-12-02) | |
 | E2t18 | Planning | The hand-written scripts' guards, the JS helpers' unit tests in Node, `npm test` and `format:check`, the testing doc's sections for them (2026-12-02) | |

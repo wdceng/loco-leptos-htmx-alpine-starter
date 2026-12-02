@@ -198,7 +198,7 @@ security/scan.sh
 The browser tests: four desktop browsers, three Simulators, two emulators:
 
 ```sh
-e2e/run.sh all
+e2e/run.sh high
 ```
 
 The same on the oldest versions supported, the low bar:
