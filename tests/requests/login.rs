@@ -27,6 +27,22 @@ fn secret_from(set_cookie: &str) -> String {
         .to_string()
 }
 
+/// An address pasted decomposed signs in to the account a keyboard's
+/// address made: the lookup composes it as the save did.
+#[tokio::test]
+#[serial]
+async fn a_decomposed_address_signs_in_to_the_composed_account() {
+    request::<App, _, _>(|request, ctx| async move {
+        user(&ctx, "ana@čaj.example", true).await;
+        let signed = request
+            .post("/login")
+            .form(&sign_in("ana@c\u{30C}aj.example", PASSWORD))
+            .await;
+        assert_eq!(signed.status_code(), 303, "{}", signed.text());
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 async fn the_form_signs_in_and_the_page_then_says_who() {

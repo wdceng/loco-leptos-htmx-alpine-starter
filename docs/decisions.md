@@ -408,6 +408,17 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-02: **Names in one Unicode form (NFC), addresses' domains in
+  ASCII** when saved and looked up: a name through `users::composed`
+  (icu_normalizer's NFC, already built for idna), an address through
+  `users::normalized_email`, lowercase with its domain in UTS-46's ASCII
+  form (idna's, as validator and lettre read a domain), so a letter pasted
+  decomposed, a full-width letter or a punycode spelling is the one typed:
+  one mailbox, one account, and a domain every mail server takes (a
+  Unicode one needs SMTPUTF8). Passwords stay as typed, as an islands app
+  on this stack keeps them (the maintainer's call). No data migration: the
+  template has no deployed rows; a project made from it before this, with
+  a non-ASCII address stored, recomposes its `users.email` once.
 - 2026-12-01: **A security scan from outside** (`security/scan.sh`):
   ZAP's baseline and Nuclei's HTTP templates against a throwaway site
   started as a browser lane's (`e2e/lib/site.sh`), then our own forged

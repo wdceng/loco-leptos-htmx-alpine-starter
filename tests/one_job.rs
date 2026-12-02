@@ -142,6 +142,21 @@ fn the_sites_language_is_written_once() {
     }
 }
 
+/// A name is composed (NFC) and an address's domain made ASCII in one
+/// place each, `users::composed` and `users::normalized_email`
+/// (2026-12-02): a second normalizing somewhere would let one field drift
+/// from the other. The crates' names are the pattern, whatever call.
+#[test]
+fn text_is_normalized_in_one_place() {
+    for pattern in ["icu_normalizer", "unicode_normalization", "idna::"] {
+        assert_one_home(
+            pattern,
+            &["models/users.rs"],
+            "`composed` (models/users.rs)",
+        );
+    }
+}
+
 /// `SURFACE_HEX` and `BRAND_HEX` repeat two of the stylesheet's role
 /// colours where CSS can't reach (2026-12-01). Each pair below is the
 /// stylesheet's line and the hex of its Tailwind colour: a new colour
