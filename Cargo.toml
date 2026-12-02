@@ -221,6 +221,12 @@ tower-http = { version = "0.7.1", features = [
   "set-header",
   "trace",
 ], optional = true }
+# `ServiceExt::oneshot`, a request handed to the miss's router where
+# `ServeDir` gives up on a name (src/controllers/not_found.rs). Already in
+# the graph through axum, so no extra compile. Server only.
+tower = { version = "0.5.3", default-features = false, features = [
+  "util",
+], optional = true }
 # Two boot checks on mail. `settings.mail.from` is parsed at boot
 # (src/settings.rs) the way Loco's mailer parses it when it sends, so a
 # sender it would refuse fails the start, not every mail. And a deployed
@@ -276,6 +282,7 @@ ssr = [
   "dep:tower_governor",
   "dep:governor",
   "dep:tower-http",
+  "dep:tower",
   "dep:lettre",
   "dep:chrono-tz",
   "dep:nix",

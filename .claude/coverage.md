@@ -30,7 +30,7 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 
 ## Scans
 
-- `security/scan.sh` (`security/README.md`): ZAP 2.17.0's plan, signed in as an admin and attacking, and Nuclei v3.11.1 in Docker, the templates at v10.5.2, against a throwaway site (`e2e/lib/site.sh`); ZAP's plan `security/zap.yaml`, Nuclei's `security/nuclei.yaml`. Its own attacks: five forged cross-site posts to `/forgot`, each with the answer it must get, and the server log's count of the refusals. Reports in `target/security/`; first run 2026-12-01, green.
+- `security/scan.sh` (`security/README.md`): ZAP 2.17.0's plan, signed in as an admin and attacking, and Nuclei v3.11.1 in Docker, the templates at v10.5.2, against a throwaway site (`e2e/lib/site.sh`); ZAP's plan `security/zap.yaml`, Nuclei's `security/nuclei.yaml`. Its own attacks: five forged cross-site posts to `/forgot`, each with the answer it must get, and the server log's count of the refusals. Reports in `target/security/`; the passive baseline's last run 2026-12-01, green; the plan's first run under way (2026-12-02).
 
 ## None here
 
