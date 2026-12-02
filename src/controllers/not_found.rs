@@ -29,8 +29,11 @@
 //! The folder is always served at the root, which is what every config
 //! has (`static.folder.uri: "/"`, pinned by `tests/config.rs`).
 
+use std::io;
+
 use axum::{
     Router,
+    body::Body,
     extract::Request,
     http::{HeaderValue, StatusCode, header::CACHE_CONTROL},
     response::IntoResponse,
@@ -39,6 +42,7 @@ use axum::{
 // type that would shadow Loco's.
 use leptos::view;
 use loco_rs::{controller::middleware::MiddlewareLayer, prelude::*};
+use tower::ServiceExt;
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 use crate::{
@@ -92,6 +96,38 @@ fn limited_miss(ctx: &AppContext) -> Result<Router> {
     Ok(miss.with_state(ctx.clone()))
 }
 
+/// `dir`'s files, a name with no file `miss`'s. `ServeDir` hands its
+/// fallback a name with no file, but answers 500 for one the system
+/// refuses as too long (ENAMETOOLONG, `io::ErrorKind::InvalidFilename`):
+/// tower-http 0.7.1 knows NotFound, PermissionDenied and NotADirectory
+/// alone. A scanner's long probe meets it, so it is the same miss, through
+/// `try_call`, tower-http's way to choose; any other error is still a 500,
+/// logged. As an islands app on this stack answers it (2026-12-01).
+fn files(dir: ServeDir, miss: Router) -> Router {
+    let dir = dir.fallback(miss.clone());
+    Router::new().fallback(move |req: Request| {
+        let mut dir = dir.clone();
+        let miss = miss.clone();
+        async move {
+            let (parts, body) = req.into_parts();
+            let again = Request::from_parts(parts.clone(), Body::empty());
+            match dir.try_call(Request::from_parts(parts, body)).await {
+                Ok(res) => res.map(Body::new),
+                Err(err) if err.kind() == io::ErrorKind::InvalidFilename => {
+                    match miss.oneshot(again).await {
+                        Ok(res) => res,
+                        Err(never) => match never {},
+                    }
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, "a file could not be read");
+                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                }
+            }
+        }
+    })
+}
+
 /// The fallback itself: the files, and the miss handler behind its bucket.
 /// Without a `static` block in the config (the test environment) only the
 /// miss handler.
@@ -122,13 +158,13 @@ fn site(ctx: &AppContext) -> Result<Router> {
             assets.folder.path.display(),
         )));
     }
-    let files = ServeDir::new(&assets.folder.path).fallback(miss);
-    let files = if assets.precompressed {
-        files.precompressed_gzip()
+    let dir = ServeDir::new(&assets.folder.path);
+    let dir = if assets.precompressed {
+        dir.precompressed_gzip()
     } else {
-        files
+        dir
     };
-    let mut site = Router::new().fallback_service(files);
+    let mut site = Router::new().fallback_service(files(dir, miss));
     if let Some(cache_control) = &assets.cache_control {
         // Loco falls back to a year on a value that is not a header; this
         // refuses the boot instead.
@@ -180,5 +216,74 @@ impl MiddlewareLayer for Site {
 
     fn apply(&self, app: Router<AppContext>) -> Result<Router<AppContext>> {
         Ok(app.fallback_service(site(&self.ctx)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use axum::{body::to_bytes, http::Request as HttpRequest};
+
+    use super::*;
+
+    /// `files` over a folder of its own, its miss a plain 404 "miss".
+    async fn answer(folder: &std::path::Path, path: &str) -> (StatusCode, String) {
+        let miss = Router::new().fallback(|| async { (StatusCode::NOT_FOUND, "miss") });
+        let res = files(ServeDir::new(folder), miss)
+            .oneshot(
+                HttpRequest::get(path)
+                    .body(Body::empty())
+                    .expect("a request"),
+            )
+            .await
+            .unwrap_or_else(|never| match never {});
+        let status = res.status();
+        let body = to_bytes(res.into_body(), 1024).await.expect("the body");
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// A name longer than the system takes (ENAMETOOLONG, a scanner's
+    /// probe; `ServeDir` alone answers it 500) is the miss, as a name with
+    /// no file is; a file that is there is served.
+    #[tokio::test]
+    async fn a_name_too_long_for_the_system_is_the_miss() {
+        let folder = std::env::temp_dir().join(format!("starter-files-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("the folder");
+        fs::write(folder.join("hello.txt"), "hello").expect("hello.txt");
+        assert_eq!(
+            answer(&folder, "/hello.txt").await,
+            (StatusCode::OK, "hello".to_string())
+        );
+        assert_eq!(
+            answer(&folder, "/nothing.txt").await,
+            (StatusCode::NOT_FOUND, "miss".to_string())
+        );
+        assert_eq!(
+            answer(&folder, &format!("/{}", "A".repeat(300))).await,
+            (StatusCode::NOT_FOUND, "miss".to_string())
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// The canary: `ServeDir` alone, its fallback a 404, still answers a
+    /// name too long with a 500 (tower-http 0.7.1). Once it answers the
+    /// fallback, `files` can go.
+    #[tokio::test]
+    async fn serve_dir_alone_still_answers_a_name_too_long_with_a_500() {
+        let folder = std::env::temp_dir().join(format!("starter-canary-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("the folder");
+        let miss = Router::new().fallback(|| async { StatusCode::NOT_FOUND });
+        let res = ServeDir::new(&folder)
+            .fallback(miss)
+            .oneshot(
+                HttpRequest::get(format!("/{}", "A".repeat(300)))
+                    .body(Body::empty())
+                    .expect("a request"),
+            )
+            .await
+            .unwrap_or_else(|never| match never {});
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let _ = fs::remove_dir_all(&folder);
     }
 }

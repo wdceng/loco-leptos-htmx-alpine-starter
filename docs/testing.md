@@ -291,9 +291,10 @@ cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q -
 
 ### Security scan
 
-ZAP's baseline and Nuclei in Docker against a throwaway site, then our
-own forged cross-site posts, each with the answer it must get; about 10
-min, on the maintainer's word, never with every suite:
+ZAP's plan, signed in as an admin and attacking, and Nuclei in Docker
+against a throwaway site, then our own forged cross-site posts, each
+with the answer it must get; about 45 min, on the maintainer's word,
+never with every suite:
 
 ```bash
 security/scan.sh
