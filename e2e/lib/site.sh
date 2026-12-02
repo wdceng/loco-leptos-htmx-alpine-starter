@@ -34,9 +34,12 @@ lanes_running() {
       [[ $(ps -o command= -p "$other" 2>/dev/null) == "$(ps -o command= -p "$parent" 2>/dev/null)" ]]; then
       continue
     fi
-    folder=$(lsof -a -p "$other" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    # A lane may end between these reads: gone, it is no lane, and the
+    # caller goes on (an islands app on this stack, 2026-12-02: run.sh
+    # stopped without a word when one did).
+    folder=$(lsof -a -p "$other" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p') || continue
     [[ $folder == "$here" ]] || continue
-    ps -o command= -p "$other" | sed -nE 's/.*e2e\/run\.sh ([a-z0-9-]+).*/\1/p'
+    ps -o command= -p "$other" 2>/dev/null | sed -nE 's/.*e2e\/run\.sh ([a-z0-9-]+).*/\1/p' || true
   done
 }
 
