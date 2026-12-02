@@ -9,8 +9,9 @@
 # (e2e/lib/site.sh), on 5181 with its Mailpit on 1121 and 8121, past the
 # lanes' ports, its files in target/security/, bound on 127.0.0.1, where
 # Docker reaches it at host.docker.internal (`localhost` is [::1] alone on
-# the Mac, which Docker never reaches). An admin made by the command line
-# and signed in as a person is, its mails read from the Mailpit; then ZAP's
+# the Mac, which Docker never reaches). An admin signed up through the
+# form, made an admin in the database, and signed in as a person is, its
+# mails read from the Mailpit; then ZAP's
 # plan, security/zap.yaml, signed in as the admin (its spiders, the passive
 # rules and the active scan's attacks), and Nuclei's templates under
 # security/nuclei.yaml, signed out, one after the other; their reports in
@@ -225,14 +226,15 @@ if grep -qF "Skipped host.docker.internal:$site from target list as found unresp
   failed=1
 fi
 
-# What the scanners reached, from the site's own line a request: the
-# routes that answered (a route's pattern, never a miss's 404 or a 405),
-# and any 5xx, which fails the run: a scanner's probe must never break a
-# page.
+# What the scanners reached, from the site's own line a request (its
+# `http.path`, the route's pattern, never the query:
+# src/middleware/request_log.rs): the routes that answered (never a miss's
+# 404 or a 405), and any 5xx, which fails the run: a scanner's probe must
+# never break a page.
 broke=0
 if ! broke=$(python3 -I -c '
 import re, sys
-line = re.compile(r"finished processing request .*status=(\d+) http\.method=(\S+) http\.uri=(\S+)")
+line = re.compile(r"finished processing request .*status=(\d+) http\.method=(\S+) http\.path=(\S+)")
 routes, broke, refused = set(), [], 0
 for raw in open(sys.argv[1], errors="replace"):
     found = line.search(re.sub(r"\x1b\[[0-9;]*m", "", raw))

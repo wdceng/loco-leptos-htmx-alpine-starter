@@ -89,7 +89,8 @@ jobs:
     parameters:
       maxDuration: 0
 
-  # The summary scan.sh reads: its FAIL count fails the run.
+  # A summary for a person (zap-summary.json); scan.sh counts the FAIL
+  # rules below itself, from zap.json.
   - type: outputSummary
     parameters:
       format: Long
