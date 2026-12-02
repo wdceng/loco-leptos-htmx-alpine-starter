@@ -73,3 +73,12 @@ pub const NEWER_BUILD: &str = "const real = await original(...args);
 
 /// The header's link home, on every page.
 pub const HOME_LINK: &str = "header a[href='/']";
+
+/// What htmx logs for a request with no answer, which a test fakes on
+/// purpose ([`Page::allow_logged`]).
+pub const NO_ANSWER_LOGGED: &str = "htmx:error: Failed to fetch";
+
+/// A script's expression: whether the line a move that never loaded shows
+/// is on the screen (`PAGE_NOT_LOADED`, src/islands.rs).
+pub const NOT_LOADED_SHOWN: &str =
+    "document.getElementById('page-not-loaded')?.checkVisibility() === true";

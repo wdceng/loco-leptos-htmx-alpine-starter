@@ -189,6 +189,55 @@
   }
 }
 
+/* The loading bar (`#page-loading`, src/views/layout.rs): a move in place
+   shows nothing of the browser's own progress, so on a slow phone a tap
+   looked ignored. A 3px line in the primary colour across the top of the
+   screen, under a status bar over the page, while a move waits: htmx puts
+   its request class on the link or form that sent a request for as long
+   as it runs, and an element with its own request (htmx's request
+   attributes, `OWN_REQUEST` in src/islands.rs, a guard keeping the two
+   lists alike) is no move. Back and Forward send from `<body>`, which
+   names the bar its indicator (`hx-indicator`), so the bar takes the
+   class itself. Shown 200ms in, so a fast move never does, growing towards
+   four fifths of the width as the wait goes on and fading as the new page
+   comes in, its width put back after the fade. Plain CSS by its id: the
+   two states need two transitions. Its selectors weigh (1,3,1) and
+   (1,1,0), over the bar's own (1,0,0) and Reduce Motion's `*` (below),
+   which names them again. As an islands app on this stack draws it. */
+#page-loading {
+  position: fixed;
+  top: var(--safe-area-top);
+  left: 0;
+  z-index: 10;
+  height: 3px;
+  width: 0;
+  background-color: var(--color-primary);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease-out,
+    width 0s 150ms;
+}
+:root:has(
+    :is(a, form).htmx-request:not(
+        [hx-action],
+        [hx-get],
+        [hx-post],
+        [hx-put],
+        [hx-patch],
+        [hx-delete],
+        [hx-query]
+      )
+  )
+  #page-loading,
+#page-loading.htmx-request {
+  width: 80%;
+  opacity: 1;
+  transition:
+    opacity 150ms ease-out 200ms,
+    width 4s cubic-bezier(0.1, 0.6, 0.3, 1) 200ms;
+}
+
 /* Reduce Motion (macOS and iOS: Accessibility, Motion; Android: Remove
    animations): every transition and animation off, scrolls jumping. One
    rule outside Tailwind's layers, so it wins over every utility, in place
@@ -203,5 +252,25 @@
     transition: none;
     animation: none;
     scroll-behavior: auto;
+  }
+  /* The loading bar still says a move waits, still not a fast one: whole,
+     at once, 200ms in, and gone at once. */
+  #page-loading {
+    transition: none;
+  }
+  :root:has(
+      :is(a, form).htmx-request:not(
+          [hx-action],
+          [hx-get],
+          [hx-post],
+          [hx-put],
+          [hx-patch],
+          [hx-delete],
+          [hx-query]
+        )
+    )
+    #page-loading,
+  #page-loading.htmx-request {
+    transition: opacity 0s 200ms;
   }
 }

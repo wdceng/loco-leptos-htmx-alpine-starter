@@ -6,11 +6,12 @@
 //! Comments are not read: a comment may name what the code may not do.
 //!
 //! A new guard is one `assert_one_home` call, its doc saying which break it
-//! keeps out and when it was found. Four read wider and by their own rule:
+//! keeps out and when it was found. Five read wider and by their own rule:
 //! the long files' guard, the Rust under `migration/src` and
 //! `src-tauri/src` too; the epics' ids, the repo's text; the hex colours,
-//! the stylesheet; the browser lanes, e2e/run.sh against nextest's
-//! profiles.
+//! the stylesheet; htmx's request attributes, the island's list against
+//! the stylesheet's and htmx's own; the browser lanes, e2e/run.sh against
+//! nextest's profiles.
 
 use std::{
     fs,
@@ -184,6 +185,86 @@ fn the_hex_colours_are_the_stylesheets() {
         );
         assert_eq!(constant, hex, "`{line}` is {hex}");
     }
+}
+
+/// The names in `list`'s brackets (`[hx-get], [hx-post]`), sorted.
+fn bracketed(list: &str) -> Vec<String> {
+    let mut names: Vec<String> = list
+        .split('[')
+        .skip(1)
+        .filter_map(|rest| rest.split(']').next())
+        .map(|name| name.trim().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// "A move" is a request from an element with none of htmx's request
+/// attributes, named once in `OWN_REQUEST` (src/islands.rs) and again in
+/// the loading bar's selectors (style/tailwind.css), where CSS can't read
+/// Rust; both are htmx's own list (its vendored file). The bar's list had
+/// two of htmx's seven while the island's check had one (2026-12-02).
+#[test]
+fn a_move_is_one_list_of_htmxs_request_attributes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |path: &Path| {
+        fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    let islands = read(&root.join("src/islands.rs"));
+    let rust = islands
+        .split_once("const OWN_REQUEST")
+        .and_then(|(_, rest)| rest.split_once("];"))
+        .map(|(list, _)| list.split_once('=').map_or(list, |(_, items)| items))
+        .unwrap_or_else(|| panic!("src/islands.rs: no `OWN_REQUEST` list"));
+    let mut ours: Vec<String> = rust
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect();
+    ours.sort();
+    assert!(!ours.is_empty(), "`OWN_REQUEST` names no attribute");
+    let css = read(&root.join("style/tailwind.css"));
+    let bars: Vec<Vec<String>> = css
+        .split(":not(")
+        .skip(1)
+        .filter_map(|rest| rest.split_once(')').map(|(list, _)| list))
+        .filter(|list| list.contains("[hx-"))
+        .map(bracketed)
+        .collect();
+    assert_eq!(
+        bars.len(),
+        2,
+        "style/tailwind.css: the loading bar's two selectors, its own and Reduce Motion's"
+    );
+    for bar in bars {
+        assert_eq!(
+            bar, ours,
+            "style/tailwind.css's loading bar and `OWN_REQUEST` (src/islands.rs) name other attributes"
+        );
+    }
+    let vendor = root.join("public/vendor");
+    let htmx = fs::read_dir(&vendor)
+        .unwrap_or_else(|e| panic!("{}: {e}", vendor.display()))
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("htmx-") && name.ends_with(".min.js"))
+        })
+        .unwrap_or_else(|| panic!("no htmx under {}", vendor.display()));
+    let source = read(&htmx);
+    let theirs = source
+        .split_once("\"[hx-action]")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(rest, _)| bracketed(&format!("[hx-action]{rest}")))
+        .unwrap_or_else(|| panic!("{}: no request attributes' selector", htmx.display()));
+    assert_eq!(
+        theirs,
+        ours,
+        "{}'s request attributes and `OWN_REQUEST` (src/islands.rs)",
+        htmx.display()
+    );
 }
 
 /// Structured data is the shell's one block (`PageMeta::structured`), its

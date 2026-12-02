@@ -113,7 +113,10 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Move between pages without a reload | a plain link or form inside the shell's `#page`, which boosts it; never a hand-written `hx-get` for a page | `src/views/layout.rs` |
 | htmx's settings | `HTMX_CONFIG` | `src/views/layout.rs` |
 | A status shown as a page in the region | `PAGE_STATUSES` | `src/islands.rs` |
-| What a move needs beyond htmx: focus, announcement, Back's scroll, a newer build, a gateway's error, no answer | `Navigation` | `src/islands.rs` |
+| What a move needs beyond htmx: focus, announcement, Back's scroll, a newer build, a gateway's error, a move that never loaded said | `Navigation` | `src/islands.rs` |
+| A move waiting, shown | the loading bar `#page-loading` (`PAGE_LOADING`), drawn by the stylesheet on htmx's request class, Back's through `<body>`'s `hx-indicator`; no island, no htmx indicator styles | `style/tailwind.css`, `src/views/layout.rs` |
+| Which request is a move: none of htmx's request attributes on its sender. Guarded | `OWN_REQUEST`, named again in the loading bar's selectors | `src/islands.rs`, `style/tailwind.css` |
+| A move that never loaded (no answer), said | the line `PAGE_NOT_LOADED` in `PROBLEM`'s look, under the header, drawn hidden by the shell, shown and read out by `Navigation`'s `waiting`, hidden at the next move or a move's page | `src/views/layout.rs`, `src/islands/waiting.rs` |
 | Wake islands htmx swaps in, free the ones it takes out (Leptos's `$$dispose`), hand htmx the links, forms and `hx-*` put in later, and htmx's Chrome workaround | `public/js/htmx-islands.js`, the glue | `public/js/` |
 | Something an island schedules again and again (a timeout, a frame) | `Job`, its callback made once; never Leptos's timer helpers (a test refuses them) | `src/islands.rs` |
 | The app: a window on the live site, on desktops and phones | `src-tauri/`, `run` in `src/lib.rs`, its start page `offline/index.html`, the app's one script; the phones' projects in `gen/` | `src-tauri/` |
@@ -133,7 +136,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | One of the site's scripts refused in a browser test, its dependants' errors expected | `Page::block`, `Page::allow_errors` | `e2e/src/devtools.rs` |
 | The visitor's settings in a browser test (Reduce Motion) | `Page::emulate` | `e2e/src/devtools.rs` |
 | The accessibility audit | `Page::axe` (axe-core in `e2e/vendor/`) | `e2e/src/devtools.rs` |
-| The pages and links browser tests share | `RESET`, `HOME_LINK` | `e2e/src/lib.rs` |
+| The pages and links browser tests share, the failed move's line and htmx's line for no answer | `RESET`, `HOME_LINK`, `NOT_LOADED_SHOWN`, `NO_ANSWER_LOGGED` | `e2e/src/lib.rs` |
 | A failed load a browser test causes on purpose | `Page::allow_failed_load` | `e2e/src/devtools.rs` |
 | An answer of htmx's changed in a browser test (a deploy, a gateway's error, a 500, a slow answer), in every browser | `Page::answer_with` (`window.fetch` wrapped) | `e2e/src/page.rs` |
 

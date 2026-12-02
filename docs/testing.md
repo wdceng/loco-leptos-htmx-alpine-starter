@@ -678,14 +678,21 @@ and an emulator's is the one of its Chrome's version
   its slow answer; a newer build and a gateway's 502 load a link plainly,
   while a post answered in place swaps in and goes once; a post failed by
   the server's error, a gateway's or no answer keeps the form, what was
-  typed and the address, and says so until the next try; a link or Back
-  with no answer at all loads plainly, but not a link a later move took off
-  the page, nor one of another method (`hx-delete`), nor while the page is
-  left with a link's request on its way; a reload comes back
+  typed and the address, and says so until the next try; Back with no
+  answer at all loads plainly; a link a later move took off the page, one
+  of another method (`hx-delete`) and a page left with a link's request on
+  its way show no line that a page didn't load; a reload comes back
   where it was scrolled;
   a move fetches no WASM again and starts the page at its top, never
   passing below, unless its address has a `#`; a desktop's move is asked for at the mouse's press, a hover
   asking nothing.
+- **Waiting** (`e2e/tests/waiting.rs`): the loading bar shows for a move
+  alone and for Back, never a link with its own `hx-get` or `hx-delete`
+  nor a form with its own `hx-post`; it waits 200 ms and grows towards
+  four fifths; under Reduce Motion it shows whole at once (Chrome and
+  Edge); a link's or a GET form's move the network loses stays on the
+  page, says so in a line read out, and the next move hides it, as does
+  another move's page arriving while the lost one's line is up.
 - **Accounts** (`e2e/tests/accounts.rs`): a visitor signs up, verifies
   through the welcome mail's link and signs in in place, the session's
   cookie from htmx's answer signing the next page in; a wrong password
@@ -792,10 +799,15 @@ Start on `/reset?token=x`, console and network tab open, then:
    was scrolled.
 3. Send the reset form with a short password: the form comes back with
    the reason, and the address stays `/reset?token=x`.
+4. Set the network tab to Slow 4G and click a link: a thin bar crosses
+   the top of the screen until the page is in.
+5. Set it to Offline and click a link: the page stays, and a line over it
+   says the page didn't load. Back online, the next click hides it.
 
 Expected: no console errors, no CSP violations. The request tests check
 the shell's markup (`the_shell_moves_between_pages_in_place`); the browser tests
-above check the swap, the focus, the scroll, a deploy and a gateway's 502.
+above check the swap, the focus, the scroll, a deploy, a gateway's 502,
+the loading bar and a failed move's line.
 
 ### Rate limiting
 

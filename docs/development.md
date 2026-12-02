@@ -568,7 +568,8 @@ The desktops and the phones run the same app: `run` in `src-tauri/src/lib.rs`.
 - **A gated host lets `/up` past its challenge** (`dev-server.md`,
   `staging.md`), or the start page waits for good.
 - **A connection lost later is the webview's:** on a Mac the page stays
-  until it's back, on Windows F5 reloads. A server down later shows the
+  until it's back, on Windows F5 reloads. A move in the page says it
+  didn't load and stays where it was. A server down later shows the
   proxy's error page, not the start page.
 - A crate and lock of its own: the site's builds never compile Tauri. No
   capabilities file, so the site gets no access to the computer.

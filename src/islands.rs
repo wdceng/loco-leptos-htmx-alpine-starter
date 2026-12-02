@@ -64,6 +64,7 @@ use web_sys::{
 
 mod dialogs;
 mod shrink;
+mod waiting;
 
 /// The page's region, the part a move between pages replaces (the shell's
 /// `#page`, views/layout.rs), by its id.
@@ -72,6 +73,25 @@ pub const PAGE_REGION: &str = "page";
 /// The polite live region outside the page's region that reads the new
 /// page's title after a move (views/layout.rs).
 pub const PAGE_ANNOUNCE: &str = "page-announce";
+
+/// The line a move that never loaded shows, by its id: drawn hidden by the
+/// shell outside the page's region (views/layout.rs), shown and read out by
+/// [`Navigation`] (waiting.rs).
+pub const PAGE_NOT_LOADED: &str = "page-not-loaded";
+
+/// The attributes that give an element a request of its own in htmx 4.0.2
+/// (its `[hx-action],[hx-get],…` selector): such an element's request is no
+/// move. The loading bar's selector names the same list
+/// (style/tailwind.css), a guard keeping the two alike (tests/one_job.rs).
+const OWN_REQUEST: [&str; 7] = [
+    "hx-action",
+    "hx-get",
+    "hx-post",
+    "hx-put",
+    "hx-patch",
+    "hx-delete",
+    "hx-query",
+];
 
 /// The statuses the app answers with a page of its own, which a move in
 /// place shows in the region: a request refused (400, 405, 413, 415), a
@@ -231,11 +251,13 @@ fn with_jobs(schedule: impl FnOnce(&Jobs)) {
 ///   against a new page's islands.
 /// - **An answer the app never sends as a page** (a gateway's 502, the 429)
 ///   loads plainly, so the browser shows what came instead of a click doing
-///   nothing; so does a link with no answer at all (the network gone), and
-///   any error answering Back or Forward, whose request htmx sends from
-///   `<body>`, out of the region's `hx-status`. Not while the page is being
-///   left: Firefox and Safari call off its requests then, as if the network
-///   were gone ([`watch_leaving`]).
+///   nothing; so does any error answering Back or Forward, whose request
+///   htmx sends from `<body>`, out of the region's `hx-status`.
+/// - **A move with no answer at all** (the network gone, htmx's time run
+///   out) stays on the page and says so in a line, read out, hidden again
+///   as the next move starts or a move's page arrives ([`waiting`]). Not while the page is being left:
+///   Firefox and Safari call off its requests then, as if the network were
+///   gone ([`watch_leaving`]).
 /// - **A dialog's button** shows its dialog modal, the focus on Cancel, or
 ///   closes it, and a press outside closes it ([`dialogs`]).
 ///
@@ -282,7 +304,9 @@ pub fn Navigation() -> impl IntoView {
     });
     // The entry a move leaves keeps where its page stood, before the
     // move pushes the next one; not while a page is being brought back.
-    let leaving = window_event_listener_untyped("htmx:before:request", |_| {
+    // A failed move's line goes as the next one starts.
+    let leaving = window_event_listener_untyped("htmx:before:request", |ev| {
+        waiting::asked(&htmx_ctx(&ev));
         if RESTORING.with_borrow(Option::is_none) {
             keep_scroll();
         }
@@ -296,7 +320,7 @@ pub fn Navigation() -> impl IntoView {
     // over the new page. Nothing is focused before a move's swap; a
     // field the new page marks `autofocus` still gets the focus.
     let unfocused = window_event_listener_untyped("htmx:before:swap", |ev| {
-        if into_region(&ev) {
+        if into_region(&htmx_ctx(&ev)) {
             blur_focused();
         }
     });
@@ -309,8 +333,7 @@ pub fn Navigation() -> impl IntoView {
         watch_leaving();
     });
     let refused = window_event_listener_untyped("htmx:response:error", load_plainly);
-    // No answer at all to a link's or Back's request: the page, loaded
-    // plainly, says why.
+    // No answer at all: a move says so, Back's page is loaded plainly.
     let failed = window_event_listener_untyped("htmx:error", no_answer);
     // A picture chosen in a field marked `data-shrink` shrunk before
     // its form goes (shrink.rs): on every page, as this island is.
@@ -464,8 +487,10 @@ fn scroll_to(top: f64) {
 /// without scrolling; then the new title into the live region, a tick
 /// later: htmx 4 fires `htmx:after:swap` before it sets the new page's
 /// title, so read at once it would announce the page just left (found by
-/// the browser check, 2026-10-18).
+/// the browser check, 2026-10-18). A failed move's line goes with it
+/// ([`waiting::arrived`]).
 fn arrive() {
+    waiting::arrived();
     let on_autofocus = document()
         .active_element()
         .is_some_and(|active| active.has_attribute("autofocus"));
@@ -505,13 +530,13 @@ fn load_plainly(ev: web_sys::Event) {
     link_plainly(&ctx, response_status(&ctx));
 }
 
-/// A link's request whose page never arrived, the network gone before or
-/// during it, or htmx's time run out (a touch's or a key's press; a mouse
-/// press preloaded at mousedown has no such end), loaded plainly
-/// ([`link_plainly`]), so the browser says what it can instead of a click
-/// doing nothing; Back's too ([`restore_failed`]). htmx fires `htmx:error`
-/// for none of its own call-offs (`hx-sync`, Back), and a swap that threw
-/// had its page (`ctx.text`), which this leaves alone.
+/// A request whose page never arrived, the network gone before or during
+/// it, or htmx's time run out (a touch's or a key's press; a mouse press
+/// preloaded at mousedown has no such end): a move stays on the page and
+/// says so ([`waiting::move_failed`]), Back's page is loaded plainly
+/// ([`restore_failed`]). htmx fires `htmx:error` for none of its own
+/// call-offs (`hx-sync`, Back), and a swap that threw had its page
+/// (`ctx.text`), which this leaves alone.
 fn no_answer(ev: web_sys::Event) {
     if LEFT.get() || restore_failed() {
         return;
@@ -520,14 +545,14 @@ fn no_answer(ev: web_sys::Event) {
     let arrived =
         Reflect::get(&ctx, &JsValue::from_str("text")).is_ok_and(|text| text.as_string().is_some());
     if !arrived {
-        link_plainly(&ctx, None);
+        waiting::move_failed(&ctx);
     }
 }
 
 /// The page watched for being left ([`LEFT`]) while htmx has requests on
 /// their way, and not otherwise: Firefox and Safari call a page's pending
 /// requests off as it is left, with the same error as no network, and
-/// [`no_answer`] would then load a link's page over where the visitor went (a
+/// [`no_answer`] would then act on a page the visitor already left (a
 /// probe, 2026-11-12). `beforeunload` is listened to only then, as the
 /// back-forward cache advice goes; the mark is let go with the last request.
 fn watch_leaving() {
@@ -563,22 +588,37 @@ fn response_status(ctx: &JsValue) -> Option<f64> {
         .and_then(|status| status.as_f64())
 }
 
-/// The link that sent htmx's request `ctx`, loaded at its own address
-/// unless its answer's `status` is one the region shows as a page. A
-/// boosted link's GET alone: a form's post is never sent twice, an element
-/// with its own request (`hx-get`, `hx-delete`, …) keeps its own handling,
-/// and a link a later move took off the page leaves the visitor where they
-/// went, as htmx drops its late answer.
-fn link_plainly(ctx: &JsValue, status: Option<f64>) {
-    let get = Reflect::get(ctx, &JsValue::from_str("request"))
+/// Whether htmx's request `ctx` is a GET.
+fn is_get(ctx: &JsValue) -> bool {
+    Reflect::get(ctx, &JsValue::from_str("request"))
         .and_then(|request| Reflect::get(&request, &JsValue::from_str("method")))
         .ok()
         .and_then(|method| method.as_string())
-        .is_some_and(|method| method.eq_ignore_ascii_case("get"));
-    let link = Reflect::get(ctx, &JsValue::from_str("sourceElement"))
+        .is_some_and(|method| method.eq_ignore_ascii_case("get"))
+}
+
+/// The element whose move htmx's request `ctx` is: a boosted link's or
+/// form's GET, still on the page. Not a post, never sent twice; not an
+/// element with its own request ([`OWN_REQUEST`]), which keeps its own
+/// handling; not one a later move took off the page, which leaves the
+/// visitor where they went, as htmx drops its late answer.
+fn move_sender(ctx: &JsValue) -> Option<web_sys::Element> {
+    Reflect::get(ctx, &JsValue::from_str("sourceElement"))
         .ok()
-        .and_then(|source| source.dyn_into::<web_sys::HtmlAnchorElement>().ok())
-        .filter(|link| get && link.is_connected() && !link.has_attribute("hx-get"));
+        .and_then(|source| source.dyn_into::<web_sys::Element>().ok())
+        .filter(|sender| {
+            is_get(ctx)
+                && sender.is_connected()
+                && !OWN_REQUEST.iter().any(|name| sender.has_attribute(name))
+        })
+}
+
+/// The link whose move htmx's request `ctx` is ([`move_sender`]), loaded
+/// at its own address unless its answer's `status` is one the region shows
+/// as a page.
+fn link_plainly(ctx: &JsValue, status: Option<f64>) {
+    let link =
+        move_sender(ctx).and_then(|sender| sender.dyn_into::<web_sys::HtmlAnchorElement>().ok());
     let shown =
         status.is_some_and(|status| PAGE_STATUSES.iter().any(|&page| f64::from(page) == status));
     if let Some(link) = link
@@ -611,20 +651,13 @@ fn newer_build(ev: &web_sys::Event) -> Option<String> {
         return None;
     }
     let raw: web_sys::Response = field(&response, "raw")?.dyn_into().ok()?;
-    let method = field(&field(&ctx, "request")?, "method")?
-        .as_string()
-        .unwrap_or_default();
-    (into_region(ev) && (method.eq_ignore_ascii_case("get") || raw.redirected())).then(|| raw.url())
+    (into_region(&ctx) && (is_get(&ctx) || raw.redirected())).then(|| raw.url())
 }
 
-/// Whether htmx's event `ev` is about a swap into the page's region: its
-/// `detail.ctx.target`, the element or its `#id` selector.
-fn into_region(ev: &web_sys::Event) -> bool {
-    let field = |of: &JsValue, name: &str| Reflect::get(of, &JsValue::from_str(name)).ok();
-    let Some(target) = field(ev.as_ref(), "detail")
-        .and_then(|detail| field(&detail, "ctx"))
-        .and_then(|ctx| field(&ctx, "target"))
-    else {
+/// Whether htmx's request `ctx` swaps into the page's region: its
+/// `target`, the element or its `#id` selector.
+fn into_region(ctx: &JsValue) -> bool {
+    let Ok(target) = Reflect::get(ctx, &JsValue::from_str("target")) else {
         return false;
     };
     target
