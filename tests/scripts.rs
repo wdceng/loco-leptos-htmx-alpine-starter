@@ -388,6 +388,38 @@ fn the_ipads_app_lane_is_refused_while_the_iphones_holds_the_lock() {
     );
 }
 
+/// A lane that ends while `lanes_running` reads it is no lane, and the
+/// script goes on: gone before `lsof` reads its folder, or after it and
+/// before `ps` reads its command line (an islands app on this stack,
+/// 2026-12-02: run.sh stopped without a word). `pgrep`, `lsof` and `ps`
+/// stand-ins, the function's own text.
+#[test]
+fn a_lane_ending_while_it_is_read_stops_nothing() {
+    let scratch = Scratch::new("lane-gone");
+    let root = fs::canonicalize(scratch.path()).expect("the scratch folder");
+    let root = root.to_str().expect("UTF-8");
+    let lanes_running = function("e2e/lib/site.sh", "lanes_running");
+    for gone in ["at lsof", "at ps"] {
+        let script = format!(
+            r#"root=$1
+pgrep() {{ echo 99999; }}
+lsof() {{ [[ $GONE == "at lsof" ]] && return 1; echo "n$root"; }}
+ps() {{ if [[ $* == *command=* ]]; then echo "ps: no such process" >&2; return 1; fi; command ps "$@"; }}
+{lanes_running}
+running=$(lanes_running)
+echo "went on: [$running]""#
+        );
+        let output = run(&script, &[root], &[("GONE", gone)]);
+        assert!(
+            output.status.success() && stdout(&output).trim() == "went on: []",
+            "gone {gone}: {:?}, {}{}",
+            output.status,
+            stdout(&output),
+            stderr(&output)
+        );
+    }
+}
+
 /// A lane's app build that fails is a failure to its caller, the build's
 /// own status, inside the `$(…) ||` run.sh calls it in (the review of
 /// 2026-12-02: errexit is off there, and a failed build read as built).

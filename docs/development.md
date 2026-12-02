@@ -500,7 +500,8 @@ src-tauri/links.sh
 ```
 
 The build for TestFlight and the App Store, `version` raised first
-(below), signed for App Store Connect; it ends with the `.ipa`'s path,
+(below), signed for App Store Connect, the first one making the Apple
+Distribution certificate and its profile; it ends with the `.ipa`'s path,
 which Apple's Transporter app uploads, dragged in. Needs your Apple team
 (below):
 
@@ -544,6 +545,21 @@ nothing itself, tauri#15884 and #16173):
 
 ```bash
 unzip -p src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab base/lib/arm64-v8a/libapp_native_lib.so | file -
+```
+
+The bundle uploaded in Play Console (Test and release, Testing, Internal
+testing, Create new release). Before it goes to the testers, read Play's
+pre-launch report (Test and release, Testing, Pre-launch report,
+Overview, Stability): Play runs it by itself on every upload, installing
+the bundle on its lab's devices and crawling the app. A crash there is
+fixed before the release is rolled out. It sees the site as a visitor:
+an islands app on this stack found it can't sign in through the webview.
+
+This Mac's debug key's SHA-256, one line, for the dev-server's and
+staging's asset links only (below):
+
+```bash
+keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | awk '/SHA256:/ {print $2}'
 ```
 
 The desktop icons again, after the site's icon changes, into a folder of
@@ -672,8 +688,21 @@ The phones:
   `JAVA_HOME=$(/usr/libexec/java_home -v 21)` on `cargo tauri android`.
 - **Play signs what it hands out with its own key** (Play App Signing):
   the upload key only proves the upload is yours. An app installed from
-  Play carries Play's key, so its SHA-256 (Play Console, App signing) goes
-  into `assetlinks.json` beside the debug keys, for the passkeys.
+  Play carries Play's key, its SHA-256 on Play Console's Play app signing
+  page (Protected with Play, Play Store protection, Manage Play app
+  signing; Google's help, opened 2026-12-02), for the passkeys.
+- **Production's `/.well-known/assetlinks.json` names Play's key
+  alone.** The Macs' debug keys go only into the dev-server's and
+  staging's. A debug keystore's password is the public `android`, so with
+  its key in production's file any build signed on that Mac could use the
+  site's passkeys. The template serves no `assetlinks.json` yet: it comes
+  with the Android app's passkeys (`security.md`, "A second factor").
+- **A lost upload key is reset through Play,** never the end of the app:
+  a new key made with the `keytool` line above, its certificate exported
+  (`keytool -export -rfc -keystore ~/upload-keystore.jks -alias upload
+  -file upload_certificate.pem`), then Play app signing's page (above),
+  Upload key certificate, _Request upload key reset_, the `.pem`
+  attached.
 - **A new build for Play or TestFlight raises `version`** in
   `src-tauri/tauri.conf.json`: Tauri makes Android's `versionCode` from it
   (major × 1 000 000 + minor × 1 000 + patch) and the iPhone's
@@ -790,9 +819,7 @@ on this stack found its way to the stores:
 - **The privacy answers:** Apple's App Privacy label and Google's Data
   safety form, filled in the stores' consoles, what the site collects
   through the webview included.
-- **The review kit:** a demo account with a way past any second step (an
-  admin's mailed code reaches no reviewer), review notes walking through
-  the native parts, the screenshots.
+- **The reviewer kit** (below), and the screenshots.
 - **The account that submits:** a health app comes from the provider's
   organization, not a developer (Apple's guideline 5.1.1(ix)).
 
@@ -801,6 +828,70 @@ personal Play account runs a closed test, about 12 testers for 14 days,
 before production; Sign in with Apple is due wherever Google or Facebook
 sign-in is offered (guideline 4.8), which the template's email and
 password are not.
+
+### The reviewer kit
+
+What Apple's reviewers need for TestFlight's external testers and for the
+App Store alike (guideline 2.1(a): a demo account where the app has a
+sign-in). Internal testers need none of it. Ported from an islands app on
+this stack.
+
+1. **A reviewer's account** on the site the build opens (the dev-server's
+   for a test build, production's at go-live): signed up on the site with
+   an address you read, a plain person's account, no second step (an
+   admin's mailed code reaches no reviewer).
+2. **A fresh password before every review,** through _Forgot your
+   password?_, straight from the password manager into App Store Connect: TestFlight,
+   Test Information, "Sign-in required", or the version's App Review
+   Information. Never into a file or a chat. An app with roles or a
+   second step writes a task that resets the account instead: its
+   password the only way in, its passkeys and sessions gone, and an
+   account it didn't make refused, so a typo never resets a real one.
+3. **TestFlight's fields:** Beta App Description (what the app does, its
+   language), Feedback Email, the sign-in from step 2, a contact.
+4. **Review notes,** in English, pasted into Review Notes (below).
+5. **Before the build goes:** the hand checks of "The app on the phones"
+   (`testing.md`) on a real iPhone, and on an iPad in iPhone compatibility
+   mode where the app is iPhone-only.
+6. **No deploy to that site while a review runs:** a restart shows the
+   proxy's error page in the app.
+
+The review notes, filled in:
+
+```text
+<What the app is and who makes it, one sentence.>
+
+<The app's language; for another than English, its key words: <word> = Home, <word> = Sign in, ...>
+
+Sign in first: <where the sign-in is>, with the demo account below. No second step is asked.
+
+Native parts to try:
+1. <a native part, and where to find it>
+2. <the next one>
+
+<What the demo account doesn't see, such as a staff side, and why.>
+```
+
+### End dates to watch
+
+| What | Lasts | When it ends |
+|---|---|---|
+| A TestFlight build | 90 days from its upload | Testers can't open it: upload a new build |
+| The Apple Distribution certificate | A year | Apps already on the App Store keep working, no new upload is taken (Apple's certificates help, opened 2026-12-02). The next App Store build makes a new one |
+| The App Store profile | A year, and no longer than its certificate | The next App Store build makes a new one |
+| The APNs key (`.p8`) | No end date on Apple's page | Comes with push (`push.md`). Apple lets you download it once: keep it in the password manager, backed up |
+| The Play upload key | 10 000 days (`-validity` above) | Lost: reset through Play (above) |
+
+- **A year for the certificate and the profile** is from Apple's retired
+  guide and its forums: Apple's current help gives no length. Read each
+  date in Certificates, Identifiers & Profiles.
+
+The Apple Distribution certificate's end date on this Mac, `notAfter=…`;
+where there are two, Keychain Access shows each one's:
+
+```bash
+security find-certificate -c "Apple Distribution" -p | openssl x509 -noout -enddate
+```
 
 ## Start a new project
 

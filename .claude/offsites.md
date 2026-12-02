@@ -21,3 +21,4 @@ The template's environments, as its deploy docs set them up; the box's address, 
 ## Set aside
 
 - Every check while nothing is live: the template is copied, not deployed. A project made from it fills this list at its first deploy.
+- The backups' off-box machine (`<backup-folder>`) and the uptime monitor (`<monitor>`, `<alert address>`): placeholders in `docs/production.md` until a project picks them (2026-12-02).
