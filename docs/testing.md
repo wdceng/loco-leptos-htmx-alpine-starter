@@ -366,10 +366,27 @@ emulators), seven on the low bar ("The Low Bar", below), four on the beta
 bar. Each lane's throwaway site is built, started and stopped by
 `e2e/lib/site.sh`, which the security scan shares.
 
-The nine top lanes; at once on a 48 GB M1, else main then tablets:
+The nine top lanes, the high bar (`all` its old name, kept); at once on a
+48 GB M1, else main then tablets:
 
 ```bash
-e2e/run.sh all
+e2e/run.sh high
+```
+
+A full run over two Macs, three rounds (high, low, then beta or the
+app), each Mac's half in a checkout of its own at the commit, each
+lane's line to the results log (`e2e/full.sh`'s header). The test
+machine's half, its Simulators and desktop browsers:
+
+```bash
+e2e/full.sh test
+```
+
+The development Mac's half, its emulators one at a time, its lines sent
+to the test machine's log:
+
+```bash
+E2E_RESULTS_HOST=<the test machine's ssh alias> E2E_RESULTS_LOG=Developer/<project>-ci-results.log e2e/full.sh dev
 ```
 
 Chrome, Edge, Firefox and Safari side by side:

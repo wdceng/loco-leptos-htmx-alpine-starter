@@ -328,6 +328,14 @@ change of mind gets a new line, and the old one moves to
   run never touches the watch loop. DevTools' own socket (`cdp-events`)
   hears the page's errors and changes an answer in flight; chromedriver
   passes no events on.
+- 2026-12-02: **The top bar is `high`** (`all` kept as its old name) and
+  **a full run is `e2e/full.sh test|dev`**: three rounds over two Macs,
+  each Mac's half (`E2E_HALF`) going on as soon as its own is done, the
+  test machine's Simulators and desktop browsers side by side, the
+  development Mac's emulators one at a time, then the beta bar there and
+  the Android app here; each lane's line to the results log. The halves
+  named by the machines' roles, never their names. As an islands app on
+  this stack runs its own since 2026-12-01.
 - 2026-10-19: **A low-bar lane in Chrome 114** (`e2e/run.sh low`), the
   oldest Chrome the template supports, about 30 months back: the same
   tests, local only. Firefox 128, iOS 17.5 and Android 15 are left to the

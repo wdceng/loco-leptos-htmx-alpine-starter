@@ -10,7 +10,7 @@ Read by `/test-coverage`. The whole testing doc: `docs/testing.md`. The test mac
 
 ## Lanes and bars
 
-- The script: `e2e/run.sh`, its header names every lane and bar (`desktop`, `phones`, `tablets`, `main`, `all`, `low`, `beta`, `app`).
+- The script: `e2e/run.sh`, its header names every lane and bar (`desktop`, `phones`, `tablets`, `main`, `high` with `all` its old name, `low`, `beta`, `app`); a full run's halves over two Macs, `e2e/full.sh`.
 - Each lane's files: `target/e2e/<lane>/` (`server.log`, `nextest.txt`, `skipped.txt`, `failures/`).
 - The results log: on the test machine, named in `CLAUDE.local.md`.
 
@@ -24,7 +24,7 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 - The views: `src/views/`, the mails in `src/views/mail.rs`.
 - The stylesheet: `style/tailwind.css`.
 - The hand-written JS: `public/js/`, the app's start page `src-tauri/offline/index.html`.
-- The scripts: `e2e/run.sh` and the throwaway site it shares with the scan (`e2e/lib/site.sh`), `security/scan.sh`, `tools/upstream.sh`, `src-tauri/{app-for,devices,links,screens,linux}.sh`, `src-tauri/opaque.swift` (a build script).
+- The scripts: `e2e/run.sh`, `e2e/full.sh` (a full run's half) and the throwaway site it shares with the scan (`e2e/lib/site.sh`), `security/scan.sh`, `tools/upstream.sh`, `src-tauri/{app-for,devices,links,screens,linux}.sh`, `src-tauri/opaque.swift` (a build script).
 - The native files: `MainActivity.kt` in `src-tauri/gen/android`; the rest of `gen/` is Tauri's.
 - The config: `config/*.yaml`, `src-tauri/tauri.conf.json`, the Android manifest; no `capabilities/`.
 
