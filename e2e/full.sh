@@ -12,7 +12,8 @@
 #          four desktop browsers at once         android-tablet
 #   2      low: iphone-low, ipad-low,            low: android-low, then
 #          ipad-air-low, firefox-low, chrome-low android-tablet-low
-#   3      beta: the four at once                app: the Android app
+#   3      beta: the four at once                apps: app, then app-ios,
+#                                                then app-ipad
 #
 # The halves are run.sh's (E2E_HALF). Run in a checkout of its own at the
 # commit to test (the test machine's `<project>-ci`, the development Mac's
@@ -125,6 +126,6 @@ if [[ $half == test ]]; then
 else
   round "1 high" high env E2E_HALF=dev
   round "2 low" low env E2E_HALF=dev
-  round "3 app" app env
+  round "3 apps" apps env
 fi
 echo "$(date '+%Y-%m-%d %H:%M') $hash full $half done" | to_log

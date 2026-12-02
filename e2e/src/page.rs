@@ -157,14 +157,33 @@ impl Page {
         script: &str,
         within: Duration,
     ) -> WebDriverResult<()> {
+        self.until_saying(what, script, None, within).await
+    }
+
+    /// [`Page::until_within`], a failure carrying what the script `seen`
+    /// returns then: the state a missed wait ends on.
+    pub async fn until_saying(
+        &self,
+        what: &str,
+        script: &str,
+        seen: Option<&str>,
+        within: Duration,
+    ) -> WebDriverResult<()> {
         let started = tokio::time::Instant::now();
         loop {
             if self.eval(script).await?.as_bool() == Some(true) {
                 return Ok(());
             }
             if started.elapsed() > within {
+                let saw = match seen {
+                    Some(seen) => match self.eval(seen).await {
+                        Ok(saw) => format!(", the page: {saw}"),
+                        Err(e) => format!(", the page unread: {e}"),
+                    },
+                    None => String::new(),
+                };
                 return Err(WebDriverError::Timeout(format!(
-                    "{what}: not within {within:?}"
+                    "{what}: not within {within:?}{saw}"
                 )));
             }
             tokio::time::sleep(POLL).await;
@@ -260,10 +279,11 @@ impl Page {
     /// Chrome and Edge through DevTools' mouse; Firefox through WebDriver's
     /// own pointer at the same point; an Android emulator's Chrome a
     /// finger's tap there, WebDriver's touch pointer. safaridriver sends no
-    /// `mousedown`, so in Safari, on the Mac or in a Simulator, the page's
-    /// own events: the pointer down (a finger's in a Simulator) and, unless
-    /// the page cancels it, the focus off the field it was in, then the
-    /// pointer up and the click; nothing held, so nothing preloaded.
+    /// `mousedown`, so in Safari, on the Mac or in a Simulator, and in the
+    /// iOS app's webview under Appium, the page's own events: the pointer
+    /// down (a finger's in a Simulator) and, unless the page cancels it, the
+    /// focus off the field it was in, then the pointer up and the click;
+    /// nothing held, so nothing preloaded.
     pub async fn press(&self, css: &str) -> WebDriverResult<()> {
         match self.browser {
             Browser::Chrome | Browser::Edge | Browser::Firefox => {
@@ -286,7 +306,12 @@ impl Page {
                 )
                 .await
             }
-            Browser::Safari | Browser::Iphone | Browser::Ipad | Browser::IpadAir => {
+            Browser::Safari
+            | Browser::Iphone
+            | Browser::Ipad
+            | Browser::IpadAir
+            | Browser::IphoneApp
+            | Browser::IpadApp => {
                 self.still().await?;
                 let pointer = if self.browser.is_simulator() {
                     "touch"

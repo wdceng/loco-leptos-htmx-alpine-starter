@@ -10,7 +10,7 @@ Read by `/test-coverage`. The whole testing doc: `docs/testing.md`. The test mac
 
 ## Lanes and bars
 
-- The script: `e2e/run.sh`, its header names every lane and bar (`desktop`, `phones`, `tablets`, `main`, `high` with `all` its old name, `low`, `beta`, `app`); a full run's halves over two Macs, `e2e/full.sh`.
+- The script: `e2e/run.sh`, its header names every lane and bar (`desktop`, `phones`, `tablets`, `main`, `high` with `all` its old name, `low`, `beta`, `app`, `app-ios`, `app-ipad`, `apps`); a full run's halves over two Macs, `e2e/full.sh`.
 - Each lane's files: `target/e2e/<lane>/` (`server.log`, `nextest.txt`, `skipped.txt`, `failures/`).
 - The results log: on the test machine, named in `CLAUDE.local.md`.
 
@@ -37,7 +37,7 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 
 - Shaders: none.
 - Native unit tests: none.
-- An iOS app lane: none yet; the Android app lane (`e2e/run.sh app`) only on the maintainer's word.
+- The app lanes (`e2e/run.sh apps`: `app`, `app-ios`, `app-ipad`) only on the maintainer's word; the iOS app's lanes not run yet (2026-12-02).
 - Push, widgets, extensions: none.
 
 ## Hand checks

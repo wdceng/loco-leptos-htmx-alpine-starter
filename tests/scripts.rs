@@ -1,9 +1,10 @@
 //! The hand-written scripts' own rules, run: `e2e/run.sh`'s refusal of a
-//! lane it doesn't know, a full run's two halves, a lane's summary, an
-//! emulator's crash, and `e2e/full.sh`'s lines to the results log, read by
-//! running the scripts' own lines in bash. Nothing here starts a site, a
-//! browser or a device: a script that is run is a copy in a folder of its
-//! own, its lanes stand-ins. As an islands app on this stack tests its own.
+//! lane it doesn't know, a full run's two halves, an app lane's lock, a
+//! lane's summary, an emulator's crash, and `e2e/full.sh`'s lines to the
+//! results log, read by running the scripts' own lines in bash. Nothing
+//! here starts a site, a browser or a device: a script that is run is a
+//! copy in a folder of its own, its lanes stand-ins. As an islands app on
+//! this stack tests its own.
 
 use std::{
     fs,
@@ -148,7 +149,14 @@ fn an_unknown_lane_is_refused_before_the_build() {
     let scratch = Scratch::new("unknown-lane");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
-    for lane in ["nosuch", "ipad-beta", "app-low"] {
+    for lane in [
+        "nosuch",
+        "ipad-beta",
+        "app-low",
+        "app-ios-low",
+        "app-ipad-beta",
+        "app-iphone",
+    ] {
         let refused = Command::new(bash())
             .arg(scratch.path().join("e2e/run.sh"))
             .arg(lane)
@@ -274,6 +282,227 @@ fn a_lane_a_halfs_bar_starts_is_not_refused_for_the_half() {
         read("e2e/run.sh").contains("export -n E2E_HALF"),
         "run.sh keeps E2E_HALF from the lanes it starts"
     );
+}
+
+/// A second app lane of a platform is refused at the platform's lock, the
+/// lock left to the run that holds it, nothing started: a platform's lanes
+/// build into the same folders. Shown on Android's app lane, the lock made
+/// here as a run holding it would; where something on the Mac holds the
+/// lane's ports, run.sh stops at them first, and the test has nothing to
+/// show.
+#[test]
+fn a_second_app_lane_of_a_platform_is_refused_at_its_lock() {
+    let ports = [5180, 9535, 1120, 8120];
+    if !ports
+        .into_iter()
+        .all(|port| std::net::TcpListener::bind(("127.0.0.1", port)).is_ok())
+    {
+        eprintln!("the app lane's ports are held on this Mac: the lock is not reached");
+        return;
+    }
+    let scratch = Scratch::new("app-lock");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write(
+        "src-tauri/tauri.conf.json",
+        &read("src-tauri/tauri.conf.json"),
+    );
+    let lock = scratch.path().join("target/e2e/app-android.lock");
+    fs::create_dir_all(&lock).unwrap_or_else(|e| panic!("{}: {e}", lock.display()));
+    let refused = Command::new(bash())
+        .arg(scratch.path().join("e2e/run.sh"))
+        .arg("app")
+        .env("E2E_BUILT", "1")
+        .env_remove("E2E_LANES")
+        .env_remove("E2E_HALF")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of run.sh runs");
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("no second android app lane beside another"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(
+        lock.is_dir(),
+        "the refused run took another run's lock away"
+    );
+    let lane = scratch.path().join("target/e2e/app");
+    for started in ["server.log", "server.pid", "mailpit.db", "driver.log"] {
+        assert!(
+            !lane.join(started).exists(),
+            "{started}: the refused lane started something"
+        );
+    }
+}
+
+/// The iPad's lane is refused while the iPhone's holds the iOS lock: the
+/// two build the same app into the same folders. Where Appium is not on
+/// this Mac, or a run holds the lane's ports, run.sh stops before the
+/// lock, and the test has nothing to show.
+#[test]
+fn the_ipads_app_lane_is_refused_while_the_iphones_holds_the_lock() {
+    let ports = [5183, 9538, 1123, 8123, 8223];
+    let appium = Command::new("sh")
+        .args(["-c", "command -v appium"])
+        .output()
+        .is_ok_and(|out| out.status.success());
+    if !appium
+        || !ports
+            .into_iter()
+            .all(|port| std::net::TcpListener::bind(("127.0.0.1", port)).is_ok())
+    {
+        eprintln!("no Appium here, or the lane's ports held: the lock is not reached");
+        return;
+    }
+    let scratch = Scratch::new("ios-lock");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write(
+        "src-tauri/tauri.conf.json",
+        &read("src-tauri/tauri.conf.json"),
+    );
+    let lock = scratch.path().join("target/e2e/app-ios.lock");
+    fs::create_dir_all(&lock).unwrap_or_else(|e| panic!("{}: {e}", lock.display()));
+    let refused = Command::new(bash())
+        .arg(scratch.path().join("e2e/run.sh"))
+        .arg("app-ipad")
+        // Past a lock check that failed, no real Simulator to boot.
+        .env("E2E_IPAD_APP", "no such Simulator")
+        .env("E2E_BUILT", "1")
+        .env_remove("E2E_LANES")
+        .env_remove("E2E_HALF")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of run.sh runs");
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("no second ios app lane beside another"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(
+        lock.is_dir(),
+        "the refused run took another run's lock away"
+    );
+}
+
+/// A lane's app build that fails is a failure to its caller, the build's
+/// own status, inside the `$(…) ||` run.sh calls it in (the review of
+/// 2026-12-02: errexit is off there, and a failed build read as built).
+#[test]
+fn a_failed_app_build_is_said_failed() {
+    let scratch = Scratch::new("built");
+    scratch.executable("src-tauri/app-for.sh", "#!/bin/sh\necho partial\nexit 3\n");
+    let built = function("e2e/run.sh", "built");
+    let said = run(
+        &format!(
+            "root=$1 lane=$1 site=5180\n{built}\nif path=$(built ios); then echo \"built $path\"; else echo \"failed $?\"; fi"
+        ),
+        &[scratch.str()],
+        &[],
+    );
+    assert!(said.status.success(), "{}", stderr(&said));
+    assert_eq!(stdout(&said).trim(), "failed 3");
+    assert!(
+        !scratch.path().join("app-build.pid").exists(),
+        "the build's pid left behind"
+    );
+}
+
+/// A family's own boot watcher, a subshell of the family's run.sh with its
+/// words, is no lane beside the family's lanes: else every lane of `apps`
+/// refused itself (the review of 2026-12-02). Shown with `lanes_running`
+/// in a stand-in run.sh that starts a watcher and a lane as `family` does.
+#[test]
+fn a_familys_own_watcher_is_no_lane_beside_its_lane() {
+    let scratch = Scratch::new("watcher");
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    let stand_in = scratch.write(
+        "e2e/run.sh",
+        "root=$(cd \"$(dirname \"$0\")/..\" && pwd)\n\
+         source \"$root/e2e/lib/site.sh\"\n\
+         if [[ $1 == apps ]]; then\n\
+         \x20 ( for _ in $(seq 50); do sleep 0.1; done ) &\n\
+         \x20 watcher=$!\n\
+         \x20 bash \"$0\" app\n\
+         \x20 kill \"$watcher\" 2>/dev/null\n\
+         \x20 exit 0\n\
+         fi\n\
+         echo \"running: [$(lanes_running)]\"\n",
+    );
+    let said = Command::new(bash())
+        .arg(&stand_in)
+        .arg("apps")
+        .current_dir(scratch.path())
+        .stdin(Stdio::null())
+        .output()
+        .expect("the stand-in runs");
+    assert_eq!(stdout(&said).trim(), "running: []", "{}", stderr(&said));
+}
+
+/// An app's lane runs alone: refused while another lane of the repo runs,
+/// and a lane refused beside an app's lane. The other lane a stand-in, a
+/// bash running a `run.sh` that only sleeps, in the copy's folder, as a
+/// real lane's process looks to `lanes_running`.
+#[test]
+fn an_app_lane_runs_alone() {
+    for (running, started, said) in [
+        (
+            "chrome",
+            "app-ios",
+            "no app lane beside other lanes: chrome",
+        ),
+        ("app", "chrome", "no lane beside an app lane: app"),
+    ] {
+        let scratch = Scratch::new(&format!("alone-{started}"));
+        scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+        scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+        scratch.write(
+            "src-tauri/tauri.conf.json",
+            &read("src-tauri/tauri.conf.json"),
+        );
+        // A bash that stays one (no `exec`) and ends within a tenth of a
+        // second of its kill.
+        let sleeper = scratch.write(
+            "other/e2e/run.sh",
+            "for _ in $(seq 200); do sleep 0.1; done\n",
+        );
+        let mut other = Command::new(bash())
+            .arg(&sleeper)
+            .arg(running)
+            .current_dir(scratch.path())
+            .stdin(Stdio::null())
+            .spawn()
+            .expect("the stand-in lane starts");
+        let refused = Command::new(bash())
+            .arg(scratch.path().join("e2e/run.sh"))
+            .arg(started)
+            .current_dir(scratch.path())
+            // Past a refusal that failed, no real device or driver to start.
+            .env("E2E_IPHONE_APP", "no such Simulator")
+            .env("CHROMEDRIVER", "/no/such/chromedriver")
+            .env("E2E_BUILT", "1")
+            .env_remove("E2E_LANES")
+            .env_remove("E2E_HALF")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the copy of run.sh runs");
+        let _ = other.kill();
+        let _ = other.wait();
+        assert_eq!(
+            refused.status.code(),
+            Some(1),
+            "{started} beside {running}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            stderr(&refused).contains(said),
+            "{started} beside {running}: {}",
+            stderr(&refused)
+        );
+    }
 }
 
 /// A lane's output in nextest's own form: six tests passed in no order of
@@ -458,7 +687,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/e2e/full.sh", &read("e2e/full.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: -2 passed, 0 flaky, 0 failed, 2 skipped' ;;\n  app:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: -2 passed, 0 flaky, 0 failed, 2 skipped' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     for args in [
         &["init", "-q"][..],
@@ -516,7 +745,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
             format!("{hash} android-tablet-low dev red: -2 passed, 0 flaky, 0 failed, 2 skipped"),
             format!("{hash} round 2 low dev done, exit 0"),
-            format!("{hash} round 3 app dev red: no lane ran, exit 101"),
+            format!("{hash} round 3 apps dev red: no lane ran, exit 101"),
             format!("{hash} full dev done"),
         ]
     );

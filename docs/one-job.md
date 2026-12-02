@@ -126,6 +126,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A library in the page | a vendored file in `public/vendor/`, its version in its name, loaded by `Scripts` | `src/views/layout.rs` |
 | A browser test: a session in the lane's browser, its page, waits, memory | `browse`, `Page` (`open`, `until`, `still`, `move_to`, `held`) | `e2e/src/` |
 | Which browser a lane drives, and what it can do (DevTools or not) | `Browser` (`has_devtools`) | `e2e/src/browser.rs` |
+| An app test: the app started afresh, its page, the system's side (what is in front, back to the app from another, a link followed out of it, the way to the site cut and put back), one call for both apps | `browse_app`, `browse_app_offline`, `Page::app_arrives`, `Page::app_online`, `Page::app_back`, `Page::app_follows_out`, `Page::on_top`; Android's through adb, the iOS app's through Appium (`appium.rs`, `device_ios.rs`) | `e2e/src/device.rs` |
 | A browser test that doesn't apply to this browser, said and counted | `Page::skip` | `e2e/src/page.rs` |
 | A press in a browser test: a mouse's, held for the preload, never the driver's element; its hover and its held button alone | `Page::press`, `Page::hover`, `Page::hold`, `Page::let_go` | `e2e/src/page.rs` |
 | One of the site's scripts refused in a browser test, its dependants' errors expected | `Page::block`, `Page::allow_errors` | `e2e/src/devtools.rs` |

@@ -78,55 +78,73 @@ pub(crate) fn skipped(dir: &str, test: &str, browser: Browser, reason: &str) {
     }
 }
 
-/// An app test (e2e/tests/app.rs): in the app's lane the app started
-/// afresh, as a person opens it, then [`browse`] attached to its webview;
-/// skipped in every other lane.
+/// An app test (e2e/tests/app.rs, app_ios.rs): in an app's lane the app
+/// started afresh, as a person opens it, then [`browse`] on its webview:
+/// Android's app started before the session attaches to it, the iOS app by
+/// its session (e2e/src/device.rs). Skipped in every browser's lane, and in
+/// the other app's.
 pub async fn browse_app<F, Fut>(test: F)
 where
     F: FnOnce(Page) -> Fut,
     Fut: Future<Output = WebDriverResult<()>> + Send + 'static,
 {
-    let run = Run::from_env();
-    if run.browser != Browser::App {
-        skipped(
-            &run.dir,
-            &test_name(),
-            run.browser,
-            "the app's test, this lane a browser's",
-        );
+    let Some(run) = app_run() else {
         return;
-    }
-    if let Err(why) = crate::device::launch(&run).await {
+    };
+    if let Err(why) = crate::device::before_session(&run).await {
         panic!("the app did not start: {why}");
     }
-    browse(test).await;
+    in_session(test, true).await;
 }
 
 /// [`browse_app`] with the app started offline, as a person opens it with
-/// no signal: the device cut off from the site first
-/// ([`crate::device::Offline`]), and put back after the test whatever
-/// happened. The test may put it back itself sooner.
+/// no signal: its way to the site cut first ([`crate::device::CutOff`]:
+/// Android's airplane mode, the iOS app's site paused), and put back after
+/// the test whatever happened. The session starts on the app's start page;
+/// the test may put the way back itself sooner ([`Page::app_online`]).
 pub async fn browse_app_offline<F, Fut>(test: F)
 where
     F: FnOnce(Page) -> Fut,
     Fut: Future<Output = WebDriverResult<()>> + Send + 'static,
 {
-    let run = Run::from_env();
-    if run.browser != Browser::App {
-        skipped(
-            &run.dir,
-            &test_name(),
-            run.browser,
-            "the app's test, this lane a browser's",
-        );
+    let Some(run) = app_run() else {
         return;
+    };
+    let _cut = crate::device::before_offline_session(&run)
+        .await
+        .unwrap_or_else(|why| panic!("the app did not start offline: {why}"));
+    in_session(test, false).await;
+}
+
+/// The run, in an app's lane running its own app's test; none, the test
+/// skipped with its reason, anywhere else.
+fn app_run() -> Option<Run> {
+    let run = Run::from_env();
+    let test = test_name();
+    let reason = if run.browser.is_app() {
+        the_other_apps(&test, run.browser)
+    } else {
+        Some("the app's test, this lane a browser's")
+    };
+    match reason {
+        Some(reason) => {
+            skipped(&run.dir, &test, run.browser, reason);
+            None
+        }
+        None => Some(run),
     }
-    let _offline = crate::device::Offline::start(&run)
-        .unwrap_or_else(|why| panic!("the device not cut off: {why}"));
-    if let Err(why) = crate::device::launch(&run).await {
-        panic!("the app did not start: {why}");
+}
+
+/// Why `test` is not this app lane's: an `app_ios::` test in Android's
+/// lane, an `app::` test in the iOS app's, whatever filter named it.
+fn the_other_apps(test: &str, browser: Browser) -> Option<&'static str> {
+    if browser.is_ios_app() && test.starts_with("app::") {
+        Some("Android's app test, this lane the iOS app's")
+    } else if browser == Browser::App && test.starts_with("app_ios::") {
+        Some("the iOS app's test, this lane Android's")
+    } else {
+        None
     }
-    browse(test).await;
 }
 
 /// Open a session in the run's browser, run `test` with its page, and close
@@ -136,6 +154,18 @@ where
 /// harness hear them ([`Page::allow_failed_load`] names the expected), and
 /// a failure of either kind keeps what the page showed.
 pub async fn browse<F, Fut>(test: F)
+where
+    F: FnOnce(Page) -> Fut,
+    Fut: Future<Output = WebDriverResult<()>> + Send + 'static,
+{
+    in_session(test, true).await;
+}
+
+/// [`browse`], the iOS app's session on its webview before `test` runs,
+/// every test's and the boot's: on the site once the start page has handed
+/// over (`on_the_site`), or on the start page for a test that starts the
+/// app offline ([`crate::device::attached`]).
+async fn in_session<F, Fut>(test: F, on_the_site: bool)
 where
     F: FnOnce(Page) -> Fut,
     Fut: Future<Output = WebDriverResult<()>> + Send + 'static,
@@ -253,7 +283,12 @@ where
             panic!("{:?}: the page's watchers: {e}", run.browser);
         }
     };
-    let running = tokio::spawn(test(page.clone()));
+    let attaching = page.clone();
+    let tested = test(page.clone());
+    let running = tokio::spawn(async move {
+        crate::device::attached(&attaching, on_the_site).await?;
+        tested.await
+    });
     let stop = running.abort_handle();
     let outcome = match tokio::time::timeout(TEST_WITHIN, running).await {
         Ok(joined) => joined,
@@ -424,7 +459,21 @@ async fn evidence(driver: &WebDriver, dir: &str, test: &str, said: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{failed_in_a_row, mark};
+    use super::{failed_in_a_row, mark, the_other_apps};
+    use crate::Browser;
+
+    /// Each app lane runs its own app's tests alone, whatever the filter.
+    #[test]
+    fn an_app_lane_skips_the_other_apps_tests() {
+        let android = "app::the_app_opens_the_site_from_its_start_page";
+        let ios = "app_ios::the_app_opens_the_site_from_its_start_page";
+        assert!(the_other_apps(android, Browser::App).is_none());
+        assert!(the_other_apps(ios, Browser::App).is_some());
+        for lane in [Browser::IphoneApp, Browser::IpadApp] {
+            assert!(the_other_apps(ios, lane).is_none());
+            assert!(the_other_apps(android, lane).is_some());
+        }
+    }
 
     #[test]
     fn two_different_tests_in_a_row_mark_the_lane() {
