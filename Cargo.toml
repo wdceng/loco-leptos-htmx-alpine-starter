@@ -119,6 +119,15 @@ image = { version = "0.25.10", default-features = false, features = [
 # version here is a second `validator` in the graph and the trait no longer
 # matches (E0277). Loco 1.2 pins 0.20.
 validator = { version = "0.20.0", optional = true }
+# A name in one Unicode form, NFC (`users::composed`), so a letter pasted
+# decomposed is the one typed; an address's domain in its ASCII form
+# (UTS-46, `users::normalized_email`), the one every mail server takes.
+# Both already built for validator, lettre and url, same versions; no
+# default features, so nothing new compiles. Server only.
+icu_normalizer = { version = "2.4.0", default-features = false, features = [
+  "compiled_data",
+], optional = true }
+idna = { version = "1.1.0", optional = true }
 uuid = { version = "1.29.3", features = ["v4"], optional = true }
 # ts-rs derives the TypeScript bindings for the `dtos` (the typed JSON API
 # contract). The export itself is commented out in src/dtos/common.rs until
@@ -277,6 +286,8 @@ ssr = [
   "dep:rand",
   "dep:image",
   "dep:validator",
+  "dep:icu_normalizer",
+  "dep:idna",
   "dep:uuid",
   "dep:ts-rs",
   "dep:tower_governor",

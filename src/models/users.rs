@@ -16,22 +16,48 @@ pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
 /// is the way to a new one.
 pub const EMAIL_VERIFICATION_EXPIRATION_HOURS: i64 = 24;
 
-/// An email address as it is stored and looked up: lowercase, so one
-/// mailbox is one account in whatever case it's typed. Every save
-/// (`before_save`) and every lookup by address goes through it.
+/// An email address as it is stored and looked up: lowercase, its domain in
+/// the ASCII form every mail server takes (UTS-46, as validator and lettre
+/// read a domain: a decomposed or full-width letter, a punycode spelling,
+/// one domain), so one mailbox is one account however it's typed or
+/// pasted. The local part is ASCII by the address's own check, lowercased
+/// here; the domain goes to UTS-46 as typed, which folds its case itself
+/// (Rust's lowercase turns a final Σ into ς, UTS-46 into σ: two domains).
+/// A domain UTS-46 refuses is left lowercase, for that check to refuse.
+/// Every save (`before_save`) and every lookup by address goes through it.
 #[must_use]
 pub fn normalized_email(email: &str) -> String {
-    email.to_lowercase()
+    match email.rsplit_once('@') {
+        Some((local, domain)) => match idna::domain_to_ascii(domain) {
+            Ok(ascii) => format!("{}@{ascii}", local.to_lowercase()),
+            Err(_) => email.to_lowercase(),
+        },
+        None => email.to_lowercase(),
+    }
+}
+
+/// `text` in Unicode's composed form (NFC): a letter a paste brings
+/// decomposed (`C` and a combining caron, from a PDF or a Mac's file name)
+/// made the one letter a keyboard types (`Č`), so the two are one name.
+/// Text already composed comes back as it is. As an islands app on this
+/// stack reads its fields.
+#[must_use]
+pub fn composed(text: &str) -> String {
+    icu_normalizer::ComposingNormalizerBorrowed::new_nfc()
+        .normalize(text)
+        .into_owned()
 }
 
 /// A name as a paste brings it, made one line: a tab, a line or a
 /// paragraph separator (U+2028, U+2029) a space, the direction marks a
 /// chat or a contacts app wraps a name in (U+202A to U+202E, U+2066 to
 /// U+2069) dropped, so none splits the welcome mail's line or turns the
-/// words beside it around. A line break is left for [`one_line`] to refuse.
+/// words beside it around; then [`composed`]. A line break is left for
+/// [`one_line`] to refuse.
 #[must_use]
 pub fn one_line_text(text: &str) -> String {
-    text.chars()
+    let line: String = text
+        .chars()
         .filter(|c| !matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
         .map(|c| {
             if matches!(c, '\t' | '\u{2028}' | '\u{2029}') {
@@ -40,7 +66,8 @@ pub fn one_line_text(text: &str) -> String {
                 c
             }
         })
-        .collect()
+        .collect();
+    composed(&line)
 }
 
 /// A name with no control character: no browser's field sends a line
@@ -513,6 +540,40 @@ impl ActiveModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A name pasted decomposed is stored composed, its length the
+    /// letters a person sees; composed text comes back as it is.
+    #[test]
+    fn a_decomposed_name_is_composed() {
+        assert_eq!(one_line_text("Ana C\u{30C}aki"), "Ana Čaki");
+        assert_eq!(one_line_text("Ana C\u{30C}aki").chars().count(), 8);
+        assert_eq!(one_line_text("Ana Čaki"), "Ana Čaki");
+    }
+
+    /// An address is lowercase, its domain in ASCII: a decomposed, a
+    /// composed, a full-width and a punycode spelling of one domain are one
+    /// address, one a mail server takes.
+    #[test]
+    fn one_domain_spelled_four_ways_is_one_address() {
+        let typed = normalized_email("ana@čaj.example");
+        assert!(typed.is_ascii(), "{typed}");
+        assert!(typed.starts_with("ana@xn--"), "{typed}");
+        for spelled in [
+            "Ana@C\u{30C}aj.example",
+            "ana@ČAJ.example",
+            &typed.to_uppercase(),
+        ] {
+            assert_eq!(normalized_email(spelled), typed, "{spelled}");
+        }
+        assert_eq!(
+            normalized_email("ana@\u{FF45}xample.com"),
+            "ana@example.com"
+        );
+        assert_eq!(normalized_email("Mixed@Example.COM"), "mixed@example.com");
+        // A final capital sigma folds as UTS-46 folds it (σ), never as
+        // Rust's lowercase does (ς), so the domain checked is the one kept.
+        assert_eq!(normalized_email("ana@ΒΌΛΟΣ"), normalized_email("ana@βόλοσ"));
+    }
 
     /// A paste's separators made spaces and its direction marks dropped,
     /// the name then one line; a line break left for `one_line` to refuse.

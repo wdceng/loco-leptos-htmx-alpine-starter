@@ -132,6 +132,8 @@ dependencies = [
  "chrono-tz",
  "console_error_panic_hook",
  "governor",
+ "icu_normalizer",
+ "idna",
  "image",
  "insta",
  "leptos",
