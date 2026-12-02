@@ -352,6 +352,15 @@ lint` runs them too:
 npm test
 ```
 
+### Alpine's expressions
+
+Every Alpine attribute on the site's pages, as the server renders them,
+parsed by the CSP build's own parser in Node (`tests/js/alpine.mjs`,
+`@alpinejs/csp` at the vendored version): an expression the CSP build
+refuses fails `every_alpine_expression_is_one_the_csp_build_reads`
+(`tests/requests/alpine.rs`), in the suite, not first in a browser. A
+view whose Alpine no page there renders fails it too. It needs `npm ci`.
+
 ### The scripts' own tests
 
 `tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it

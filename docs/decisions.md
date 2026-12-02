@@ -651,6 +651,11 @@ change of mind gets a new line, and the old one moves to
   in the suite, the scripts' own lines run in bash on copies. Prettier
   (3.10.1, `npm run format:check`) keeps the JS, JSON and CSS in one
   style. As an islands app on this stack checks its own.
+- 2026-12-02: **Every Alpine expression parsed by the CSP build's own
+  parser** in the suite (`tests/requests/alpine.rs`, `tests/js/alpine.mjs`):
+  `@alpinejs/csp` 3.17.5 in npm, its file byte for byte the vendored one,
+  so the suite needs `npm ci`. A refused expression showed only in a
+  browser before. As an islands app on this stack checks its own.
 - 2026-11-17: **A page's name is written once, in `views/pages.rs`,**
   its title and its heading read from it, and a link that names the
   page. Six pages wrote it twice and the forgotten password's page named

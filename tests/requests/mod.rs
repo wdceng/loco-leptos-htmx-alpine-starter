@@ -1,4 +1,5 @@
 mod account;
+mod alpine;
 mod canaries;
 mod cross_site;
 mod error_page;
