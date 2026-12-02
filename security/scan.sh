@@ -244,7 +244,7 @@ for raw in open(sys.argv[1], errors="replace"):
     refused += status == "429"
     if status.startswith("5"):
         broke.append(status + " " + method + " " + uri[:120])
-    elif status not in ("404", "405") and not re.match(r"/(pkg|js|vendor|favicon|uploads)/", uri):
+    elif status not in ("404", "405") and not re.match(r"/(pkg|js|vendor|favicon|uploads)(/|$)", uri):
         routes.add(method + " " + uri.split("?")[0])
 print("The routes that answered the scan:", len(routes), "(target/security/server.log);", refused, "requests refused by a bucket (429)", file=sys.stderr)
 for route in sorted(routes):
