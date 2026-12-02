@@ -630,9 +630,9 @@ change of mind gets a new line, and the old one moves to
   SEO since 2026-11-29), the dependency and upgrade checks
   (`/deps-upgrades`, every kind, in place of the crates-only `/cargo`
   since 2026-11-29; `/deps-align` since 2026-12-01), the tools check,
-  the coverage check, and since 2026-12-02 `/utilities` (what every module
-  draws on while built and tested) and `/offsites` (the servers and the
-  stores), each the
+  the coverage check, and since 2026-12-02 `/utilities` and `/offsites`,
+  each comparing this project with another, what every module draws on
+  while built and tested, and the servers' and stores' docs, each the
   method alone; what is the starter's own is in a list beside them
   (`.claude/review.md`, `security.md`, `ux.md`, `native.md`, `seo.md`,
   `deps.md`, `tools.md`, `coverage.md`, `utilities.md`, `offsites.md`),
