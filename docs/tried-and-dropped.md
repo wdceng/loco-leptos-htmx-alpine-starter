@@ -3,6 +3,12 @@
 What was tried and reverted, and why. Nothing here is suggested again
 without a new reason.
 
+- **A link with no answer loaded plainly** (2026-11-12, dropped
+  2026-12-02), so the browser showed its own offline page. In the app's
+  webview that page is the system's error page, and the visitor lost the
+  page they were on; a line over the page now says it didn't load
+  (`decisions.md`).
+
 - **A dialog as a native popover** (2026-11-04, dropped 2026-11-17). It
   opened and closed with no script at all, but the page under it stayed
   reachable: Tab left the dialog for the page under the veil. A modal

@@ -124,9 +124,17 @@ stack with:
 - the scroll on Back and Forward, kept in each history entry;
 - a newer build (`X-Build` against the page's `<meta name="build">`)
   loads the page plainly, so an old wasm never meets a new page's islands;
-- a status the app never sends as a page (a gateway's 502, the 429), or
-  no page at all (the network gone), loads plainly, so a click never does
-  nothing.
+- a status the app never sends as a page (a gateway's 502, the 429)
+  loads plainly, so a click never does nothing;
+- no page at all (the network gone, htmx's time run out) leaves the page
+  as it was and says so in a line under the header, read out, gone at
+  the next move or when a move's page arrives (`src/islands/waiting.rs`);
+  Back with no answer reloads.
+
+While a move waits, Back's too, a bar across the top of the screen shows
+200 ms in (`#page-loading`): the stylesheet draws it on htmx's request
+class, with no script. It and the failed move's line live outside the region, as
+`Navigation` does.
 
 **An Alpine event sent at `htmx:after:settle` goes unheard.** htmx 4 fires
 the settle before its Alpine extension sets up what the swap brought

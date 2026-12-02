@@ -24,7 +24,7 @@ use leptos::{
 use crate::{
     assets::Assets,
     controllers::login,
-    islands::{BUILD_META, Navigation, PAGE_ANNOUNCE, PAGE_REGION, PAGE_STATUSES},
+    islands::{BUILD_META, Navigation, PAGE_ANNOUNCE, PAGE_NOT_LOADED, PAGE_REGION, PAGE_STATUSES},
     paths::{
         self,
         assets::{js, vendor},
@@ -43,8 +43,16 @@ use crate::{
 /// view transition, and no settle: htmx's default gives each new element
 /// whose `id` matches an old one the old one's attributes for a frame, so
 /// a menu with the same `id` on every page would arrive open and fade shut
-/// over the new page (`defaultSettleDelay`; found in an islands app).
+/// over the new page (`defaultSettleDelay`; found in an islands app). The
+/// loading bar is the stylesheet's, on htmx's request class ([`PAGE_LOADING`]).
 pub const HTMX_CONFIG: &str = r#"{"includeIndicatorCSS":false,"noSwap":[204,304,"4xx","5xx"],"extensions":"alpine-compat,preload","preload":{"autoBoost":false},"history":true,"morphSkip":"[hx-morph-skip], leptos-island","transitions":false,"defaultSettleDelay":0}"#;
+
+/// The bar across the top of the screen while a move waits, by its id:
+/// drawn by the stylesheet alone (style/tailwind.css names the id itself).
+const PAGE_LOADING: &str = "page-loading";
+
+/// What a move that never loaded says ([`PAGE_NOT_LOADED`]).
+const PAGE_NOT_LOADED_SAYS: &str = "The page didn't load. Check your connection and try again.";
 
 /// When a page a link leads to starts loading: at a mouse's press, the
 /// click a moment later taking the answer already on its way (100 to 150 ms
@@ -159,9 +167,10 @@ pub const LEAD: &str = "mt-4 text-lg text-ink-muted";
 /// the visitor leaves one, so a screen reader hears what the eye sees.
 pub const FIELD: &str = "mt-2 block min-h-11 w-full rounded-md border border-ink-muted px-3 py-2 aria-invalid:border-2 aria-invalid:border-danger";
 
-/// The line saying why a field was refused, above the form: an alert, and
-/// the field's `aria-describedby` points at its `id`.
-pub const PROBLEM: &str = "mt-6 font-semibold text-danger";
+/// The refusal's look: the line saying why a field was refused, above the
+/// form, an alert the field's `aria-describedby` points at. A form's lines
+/// add their margin (`mt-6`), the failed move's line its place.
+pub const PROBLEM: &str = "font-semibold text-danger";
 
 /// The line saying what was just done, above the form: read out politely,
 /// never in the refusal's red.
@@ -179,7 +188,7 @@ pub fn ProblemLine(
 ) -> impl IntoView {
     problem.map(|problem| {
         view! {
-            <p id=id role="alert" class=PROBLEM x-show=shown>
+            <p id=id role="alert" class=format!("mt-6 {PROBLEM}") x-show=shown>
                 {problem}
             </p>
         }
@@ -244,7 +253,7 @@ pub fn BusyForm(
             {children()}
             <p
                 role="alert"
-                class=format!("{PROBLEM} empty:hidden")
+                class=format!("mt-6 {PROBLEM} empty:hidden")
                 x-text=format!("failed ? '{NOT_SENT}' : ''")
             ></p>
         </form>
@@ -601,7 +610,11 @@ pub fn shell(
                 // wakes up only the `#[island]` components on the page.
                 <HydrationScripts options islands=true/>
             </head>
-            <body class=BODY>
+            // Back and Forward's request comes from <body>, which htmx marks
+            // no request on: the loading bar named its indicator, it shows
+            // then too (style/tailwind.css). Not inherited, so the body's
+            // own requests alone.
+            <body class=BODY hx-indicator=format!("#{PAGE_LOADING}")>
                 // First focusable element: keyboard and screen-reader users
                 // jump past the navigation. Invisible until it has focus.
                 <a
@@ -648,6 +661,22 @@ pub fn shell(
                 // The new page's title, read out after a move in place, which
                 // a screen reader doesn't announce as a page load.
                 <p id=PAGE_ANNOUNCE role="status" class="sr-only"></p>
+                // A move that never loaded, said in the refusal's look and
+                // read out (`Navigation`); the region stays as it was. Under
+                // the header (its 1.5rem, a 2.75rem link and 1.5rem below,
+                // below the status bar's inset), so it covers none of its
+                // links; taps go through it to whatever a scroll put there.
+                // Holds while the header is one line of 2.75rem links: a
+                // change of the header's padding moves this `top` with it.
+                <p
+                    id=PAGE_NOT_LOADED
+                    hidden=true
+                    class=format!("{PROBLEM} pointer-events-none fixed inset-x-0 top-[calc(5.75rem+var(--safe-area-top))] z-10 mx-auto w-max max-w-[calc(100%-2rem)] rounded-md bg-surface px-3 py-2 shadow-md")
+                >
+                    {PAGE_NOT_LOADED_SAYS}
+                </p>
+                // The bar while a move waits, drawn by the stylesheet alone.
+                <div id=PAGE_LOADING></div>
                 // What a move needs beyond htmx, for the whole visit: outside
                 // the region, so a move never replaces it (src/islands.rs).
                 <Navigation/>

@@ -407,6 +407,37 @@ async fn the_shell_moves_between_pages_in_place() {
             .unwrap_or_else(|| panic!("no Navigation island:\n{body}"));
         let region_end = body.rfind("</footer></div>").expect("the region closes");
         assert!(navigation > region_end, "Navigation is inside the region");
+        // A failed move's line, hidden with its words, and the loading bar,
+        // both outside the region, which a move replaces.
+        let announce = body.find(r#"<p id="page-announce""#).expect("checked");
+        let line = body
+            .find(r#"<p id="page-not-loaded" hidden"#)
+            .unwrap_or_else(|| panic!("no hidden line for a failed move:\n{body}"));
+        let line_end = body[line..]
+            .find("</p>")
+            .map_or(body.len(), |end| line + end);
+        assert!(
+            body[line..line_end]
+                .contains("The page didn't load. Check your connection and try again."),
+            "the failed move's words: {}",
+            &body[line..line_end]
+        );
+        let bar = body
+            .find(r#"<div id="page-loading"></div>"#)
+            .unwrap_or_else(|| panic!("no loading bar:\n{body}"));
+        assert!(
+            region_end < announce && announce < line && line < bar && bar < navigation,
+            "the line and the bar outside the region, before Navigation"
+        );
+        // Back's request, sent from <body>, shows the bar: its indicator.
+        let body_tag = body
+            .find("<body")
+            .and_then(|start| body[start..].find('>').map(|end| &body[start..start + end]))
+            .unwrap_or_else(|| panic!("no <body>:\n{body}"));
+        assert!(
+            body_tag.contains(r##"hx-indicator="#page-loading""##),
+            "the body names the bar its indicator: {body_tag}"
+        );
     })
     .await;
 }
