@@ -467,7 +467,8 @@ change of mind gets a new line, and the old one moves to
   only it writes, and whoever could plant such files could read the
   database itself. sqlx-sqlite 0.9.0 caps `libsqlite3-sys` below 0.38, the
   fix is 0.39: the ignore in `.cargo/audit.toml` goes with the first sqlx
-  release that takes it.
+  release that takes it. Gone 2026-12-02: sqlx 0.9.1 allows up to 0.40,
+  and `libsqlite3-sys` 0.40.0 (SQLite 3.54.1) is in the lock.
 - 2026-10-18: **A security review of the starter auth**, its 13 findings
   and their status in `docs/security.md`. That page is updated with every
   change to auth, sessions, headers or the CSP.

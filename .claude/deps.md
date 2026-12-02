@@ -23,7 +23,6 @@ Read by `/deps-check`. Three workspaces, each with its own lock: the root (`Carg
 In `.cargo/audit.toml`, each with its reason:
 
 - RUSTSEC-2024-0436, `paste` (via Leptos): unmaintained, compile-time only. Ends with a Leptos release that drops it.
-- RUSTSEC-2026-0459, `libsqlite3-sys` 0.37.0 (via sqlx-sqlite 0.9.0). Ends with sqlx 0.9.1, which allows 0.39 (released 2026-11-17, qualifies 2026-12-02).
 
 In npm, which has no ignore file, so `npm audit`'s line stays red until it ends:
 
