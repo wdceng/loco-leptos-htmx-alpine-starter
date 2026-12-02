@@ -285,16 +285,33 @@ change of mind gets a new line, and the old one moves to
   those four files are in (about 16 KB gzip), cached a year after. Chosen
   over another app on this stack's way (all five at the body's end), which has no such pause,
   to follow the authors.
-- 2026-11-12: **A link whose page never arrives loads it plainly.** The
-  network gone before or during the answer, or htmx's 60 s run out on a
-  touch's or a key's press (`htmx:error` with no page, `no_answer` in
-  src/islands.rs), loads the link's address as a page, so the browser
-  shows its own offline page instead of the press doing nothing, as
-  Back's already did. A boosted link's GET still on the page alone: a
-  form keeps its own line (below), a link a later move took away loads
-  nothing, and a swap that threw had its page. A mouse press preloaded at
-  mousedown gets no htmx timeout (hx-preload's request ignores it); the
-  server's own 15 s limit answers a hung handler.
+- 2026-12-02: **A move whose page never arrives stays and says so.** The
+  network gone before or during the answer, or htmx's 60 s run out
+  (`htmx:error` with no page, `no_answer` in src/islands.rs), leaves the
+  page as it was and shows a line under the header, "The page didn't
+  load. Check your connection and try again.", in the refusal's look,
+  read out through `#page-announce` and hidden at the next move's
+  request or when a move's page arrives, as two links' moves can run at
+  once (`src/islands/waiting.rs`). A boosted link's or form's GET still on the
+  page alone: a post keeps its own line (below), a link a later move took
+  away says nothing, and a swap that threw had its page. Back with no
+  answer still reloads. Replaces the plain load of 2026-11-12
+  (`tried-and-dropped.md`): in the app's webview a plain load offline
+  opens the system's error page, and the visitor loses the page they
+  were on. As an islands app on this stack does it (its second UX audit,
+  2026-11-21). htmx's 60 s wait stays.
+- 2026-12-02: **A loading bar while a move waits.** An empty
+  `#page-loading` outside the region, drawn by the stylesheet alone on
+  htmx's request class on a link or form with no request of its own
+  (htmx's request attributes, `OWN_REQUEST` in src/islands.rs, guarded
+  in `tests/one_job.rs`), and on Back's and Forward's, which `<body>`
+  sends and marks on the bar (`hx-indicator`): 200 ms in, growing
+  towards four fifths over 4 s, gone as the page comes in, whole at once
+  under Reduce Motion. A form's
+  post shows it too, beside its button's `busy:` look. No island, no
+  htmx indicator styles (`includeIndicatorCSS` stays off). A move in
+  place shows nothing of the browser's own progress, so on a slow phone a
+  tap looked ignored. As an islands app on this stack draws it.
 - 2026-11-12: **Not while the page is being left.** Firefox and Safari
   call a page's pending requests off as it is left, with no-network's
   error, and a probe ended on the link's page instead of where the

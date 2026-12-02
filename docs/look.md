@@ -11,11 +11,13 @@ One scale, lowest first. Every `z-` in the code is one of these.
 | Step | What stands there |
 |---|---|
 | none | the page itself |
+| `z-10` | the loading bar (`#page-loading`, `style/tailwind.css`) and the line of a move that never loaded (`PAGE_NOT_LOADED`, `src/views/layout.rs`), apart on screen: the bar on the top edge, the line under the header |
 | `z-20` | the skip link while it has focus (`src/views/layout.rs`) |
 | the top layer | a dialog (`Dialog`, a modal `<dialog>`), over everything, with no `z-` at all |
 
 - **A new part that floats takes a step here first.** Between two steps,
-  leave room: the next is `z-10` under the skip link.
+  leave room: the next is `z-5` under the loading bar, or `z-15` between
+  it and the skip link.
 - **The top layer needs no `z-`:** the browser puts a modal dialog and a
   popover there.
 

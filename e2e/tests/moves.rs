@@ -11,7 +11,10 @@
 
 use std::time::Duration;
 
-use app_e2e::{HOME_LINK, NEWER_BUILD, Page, RESET, WebDriverResult, browse};
+use app_e2e::{
+    HOME_LINK, NEWER_BUILD, NO_ANSWER_LOGGED, NOT_LOADED_SHOWN, Page, RESET, WebDriverResult,
+    browse,
+};
 use serde_json::{Value, json};
 
 /// The home page's title, from a full load.
@@ -450,6 +453,10 @@ async fn a_failed_post_keeps_the_form_and_says_so() {
                 Value::from(1),
                 "{what}: one post"
             );
+            assert!(
+                !not_loaded_shown(&page).await?,
+                "{what}: no page line for a post"
+            );
         }
         // The next try, its answer held back: the line gone while it's
         // on its way.
@@ -475,10 +482,6 @@ async fn a_failed_post_keeps_the_form_and_says_so() {
 /// What a form says when it didn't go through (`NOT_SENT`,
 /// src/views/layout.rs).
 const NOT_SENT: &str = "It did not go through. Please try again.";
-
-/// What htmx logs for a request with no answer, which a test fakes on
-/// purpose ([`Page::allow_logged`]).
-const NO_ANSWER_LOGGED: &str = "htmx:error: Failed to fetch";
 
 /// Back with no answer at all, the network gone, loads the page plainly:
 /// the address is Back's already, so the browser says what it can
@@ -506,32 +509,9 @@ async fn back_with_no_answer_loads_the_page_plainly() {
     .await;
 }
 
-/// A link with no answer at all, the network gone, loads its page plainly,
-/// so the browser says what it can instead of the press doing nothing
-/// (`no_answer`, src/islands.rs). The browser's own load reaches the real
-/// server, which answers it.
-#[tokio::test]
-async fn a_link_with_no_answer_loads_its_page_plainly() {
-    browse(|page| async move {
-        page.allow_logged(NO_ANSWER_LOGGED);
-        page.open("/").await?;
-        page.mark().await?;
-        page.answer_with(RESET, "throw new TypeError('Failed to fetch');")
-            .await?;
-        page.add_link(RESET).await?;
-        page.press("#e2e-link").await?;
-        page.until(
-            "the reset page loaded plainly",
-            &format!(
-                "return window.__e2eMark !== true
-                     && location.pathname + location.search === {RESET:?}
-                     && document.readyState === 'complete'"
-            ),
-        )
-        .await?;
-        page.ready().await
-    })
-    .await;
+/// Whether the line a move that never loaded shows is on the screen.
+async fn not_loaded_shown(page: &Page) -> WebDriverResult<bool> {
+    Ok(page.eval(&format!("return {NOT_LOADED_SHOWN}")).await? == Value::Bool(true))
 }
 
 /// Every `htmx:error` from now on noted in `window.__errored`; one from a
@@ -546,9 +526,9 @@ async fn note_errors(page: &Page) -> WebDriverResult<()> {
 }
 
 /// A link a later move took off the page is left alone when its own
-/// request fails late: the visitor stays on the page they moved to
-/// (`link_plainly`, src/islands.rs). The failure is held back until the
-/// later move is in.
+/// request fails late: the visitor stays on the page they moved to, with
+/// no line saying a page didn't load (`move_sender`, src/islands.rs). The
+/// failure is held back until the later move is in.
 #[tokio::test]
 async fn a_late_failure_of_a_link_a_move_took_off_the_page_is_left_alone() {
     browse(|page| async move {
@@ -578,18 +558,20 @@ async fn a_late_failure_of_a_link_a_move_took_off_the_page_is_left_alone() {
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(page.in_place().await?, "left in place, not loaded plainly");
         assert_eq!(page.path().await?, "/", "the address the later move's");
+        assert!(!not_loaded_shown(&page).await?, "no line for a link gone");
         Ok(())
     })
     .await;
 }
 
-/// A link with a request of another method (`hx-delete`) is never loaded
-/// plainly when that request gets no answer: a plain load would ask its
-/// address with a GET (`link_plainly`, src/islands.rs). htmx gives such a
-/// link its own request in place of the boost, so the attribute is on it
-/// before the islands script hands it to htmx.
+/// A link with a request of another method (`hx-delete`) is no move: when
+/// that request gets no answer it shows no line saying a page didn't load
+/// (`move_sender`, src/islands.rs). It targets the page's region, so only
+/// its method keeps the line away. htmx gives such a link its own request
+/// in place of the boost, so the attribute is on it before the islands
+/// script hands it to htmx.
 #[tokio::test]
-async fn a_link_of_another_method_with_no_answer_is_not_loaded_plainly() {
+async fn a_link_of_another_method_with_no_answer_shows_no_line() {
     browse(|page| async move {
         page.allow_logged(NO_ANSWER_LOGGED);
         page.open("/").await?;
@@ -604,7 +586,7 @@ async fn a_link_of_another_method_with_no_answer_is_not_loaded_plainly() {
         page.eval(&format!(
             "const a = document.createElement('a');
              a.href = {RESET:?}; a.id = 'e2e-link'; a.textContent = 'e2e';
-             a.setAttribute('hx-delete', {RESET:?});
+             a.setAttribute('hx-delete', {RESET:?}); a.setAttribute('hx-target', '#page');
              document.querySelector('main').append(a)"
         ))
         .await?;
@@ -617,8 +599,12 @@ async fn a_link_of_another_method_with_no_answer_is_not_loaded_plainly() {
             Value::from("DELETE"),
             "the link's own method sent"
         );
-        assert!(page.in_place().await?, "left in place, not loaded plainly");
+        assert!(page.in_place().await?, "left in place");
         assert_eq!(page.path().await?, "/", "the address unchanged");
+        assert!(
+            !not_loaded_shown(&page).await?,
+            "no line for another method"
+        );
         Ok(())
     })
     .await;
@@ -658,8 +644,9 @@ const SLOW: &str = "/e2e/slow";
 /// Leaving the page while a link's request is still on its way goes where
 /// the visitor went, typed or from the page: Firefox and Safari call the
 /// request off then, with the same error as no network, which must not
-/// load the link's page (`watch_leaving`, src/islands.rs). The request is
-/// a real one, held back by the server.
+/// act on the page left (`watch_leaving`, src/islands.rs): no line saying
+/// a page didn't load, as the page left noted in `sessionStorage` at its
+/// error. The request is a real one, held back by the server.
 #[tokio::test]
 async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
     browse(|page| async move {
@@ -671,6 +658,15 @@ async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
                 RESET,
                 &format!("await original({SLOW:?}); return original(...args);"),
             )
+            .await?;
+            // What the called-off request did to the page left, kept past
+            // it: read after `Navigation`'s own listener, added before.
+            page.eval(&format!(
+                "sessionStorage.removeItem('e2eLine');
+                 addEventListener('htmx:error', () => queueMicrotask(() => {{
+                     sessionStorage.setItem('e2eLine', String({NOT_LOADED_SHOWN}));
+                 }}))"
+            ))
             .await?;
             page.add_link(RESET).await?;
             page.press("#e2e-link").await?;
@@ -691,6 +687,12 @@ async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
                 page.path().await?,
                 "/login",
                 "typed: {typed}, where the visitor went"
+            );
+            assert_ne!(
+                page.eval("return sessionStorage.getItem('e2eLine')")
+                    .await?,
+                Value::from("true"),
+                "typed: {typed}, no line on the page left"
             );
         }
         Ok(())
