@@ -305,7 +305,9 @@ required-features = ["ssr"]
 # The server's test crates, native only: built for wasm32 they don't
 # compile, and no test runs in the browser half.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-loco-rs = { workspace = true, features = ["testing"] }
+# `testing-core`, as Loco's own template has it: `testing` adds
+# `testing-html` (scraper), which no test here uses.
+loco-rs = { workspace = true, features = ["testing-core"] }
 serial_test = { version = "4.0.1" }
 rstest = { version = "0.28.0" }
 insta = { version = "1.49.0", features = ["redactions", "yaml", "filters"] }
@@ -320,7 +322,7 @@ serde_yaml = { version = "0.9.34" }
 regex = { version = "1.13.1" }
 # The page request's one way (`WantsPage`, tests/requests/prepare_data.rs)
 # names its request type. Already in the tree through loco-rs's
-# `testing`; same version.
+# `testing-core`; same version.
 axum-test = { version = "17.3.0" }
 # The upload tests make their pictures (tests/requests/account.rs); the
 # app's own version and formats.

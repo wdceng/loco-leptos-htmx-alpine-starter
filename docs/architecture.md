@@ -517,7 +517,6 @@ the CLI for `loco new`, which is done.
   dead link fails a test instead of reaching a visitor.
 - The `ts-rs` TypeScript export in `src/dtos/` is commented out until a
   TypeScript consumer exists.
-- No island ships. The first one is yours.
 
 ## Crates
 
