@@ -245,6 +245,37 @@ fn an_unknown_half_or_one_with_a_bar_it_does_not_split_is_refused() {
     }
 }
 
+/// A lane a half's bar starts (E2E_BUILT) is never refused for the half:
+/// run.sh keeps E2E_HALF from the lanes it starts, and a lane that still
+/// has it in its environment passes the half's check, so every lane of a
+/// full run runs (the review of 2026-12-02: each lane refused itself, and
+/// a stale summary was logged). Shown with a lane run.sh doesn't know,
+/// which gets past the half's check to the lane's own refusal.
+#[test]
+fn a_lane_a_halfs_bar_starts_is_not_refused_for_the_half() {
+    let scratch = Scratch::new("half-lane");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    let lane = Command::new(bash())
+        .arg(scratch.path().join("e2e/run.sh"))
+        .arg("nosuch")
+        .env("E2E_HALF", "test")
+        .env("E2E_BUILT", "1")
+        .env_remove("E2E_LANES")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of run.sh runs");
+    assert!(
+        stderr(&lane).contains("unknown browser: nosuch"),
+        "{}",
+        stderr(&lane)
+    );
+    assert!(
+        read("e2e/run.sh").contains("export -n E2E_HALF"),
+        "run.sh keeps E2E_HALF from the lanes it starts"
+    );
+}
+
 /// A lane's output in nextest's own form: six tests passed in no order of
 /// time, one flaky, one failed and one timed out (its lines' leading
 /// spaces nextest's, kept: no `\` after the opening quote).
@@ -427,7 +458,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/e2e/full.sh", &read("e2e/full.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  app:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: -2 passed, 0 flaky, 0 failed, 2 skipped' ;;\n  app:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     for args in [
         &["init", "-q"][..],
@@ -483,6 +514,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"),
             format!("{hash} round 1 high dev done, exit 1"),
             format!("{hash} android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
+            format!("{hash} android-tablet-low dev red: -2 passed, 0 flaky, 0 failed, 2 skipped"),
             format!("{hash} round 2 low dev done, exit 0"),
             format!("{hash} round 3 app dev red: no lane ran, exit 101"),
             format!("{hash} full dev done"),
