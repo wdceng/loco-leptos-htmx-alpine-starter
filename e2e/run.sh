@@ -848,7 +848,21 @@ ios_boot_why() {
 # Shut the lane's device down.
 stop_device() {
   case $kind in
-    iphone | ipad | ipad-air | app-ios | app-ipad) [[ -n $device ]] && xcrun simctl shutdown "$device" 2>/dev/null || true ;;
+    iphone | ipad | ipad-air) [[ -n $device ]] && xcrun simctl shutdown "$device" 2>/dev/null || true ;;
+    # WebDriverAgent, which Appium keeps between sessions and leaves behind
+    # when it stops, ended before its Simulator, and waited for: left, it
+    # held the Simulator up after the lane, and ending as the Simulator went
+    # down, it booted it again (the first run, 2026-12-02).
+    app-ios | app-ipad)
+      [[ -n $device ]] || return 0
+      local wda="xcodebuild .*-destination id=$device .*APPIUM_XCODEBUILD_WDA_MARKER"
+      pkill -f "$wda" 2>/dev/null || true
+      for _ in {1..20}; do
+        pgrep -f "$wda" >/dev/null || break
+        sleep 0.5
+      done
+      xcrun simctl shutdown "$device" 2>/dev/null || true
+      ;;
     # The emulator asked to stop within 20 s, then left to `stop`, which
     # ends it by its own process: an `emu kill` that hung held the Mac's
     # one adb server for an hour, and the lanes beside it lost their

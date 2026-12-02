@@ -593,8 +593,9 @@ booted Simulator; Appium's XCUITest driver starts the app for each test
 and `e2e/tests/app_ios.rs` alone, all three tests on both: the start page
 handing over, its "The site isn't reachable right now" with the lane's
 site paused and its handover once the site is back, and another site's
-link going to Safari, the app woken on the same document. Written, not
-run yet (2026-12-02). As an islands app on this stack tests its own.
+link going to Safari, the app woken on the same document. First run
+green, 3 of 3 on each (2026-12-02). As an islands app on this stack
+tests its own.
 
 - **An app's lane runs alone:** `run.sh` refuses an app lane, or `apps`,
   while other lanes of this repo run, and any lane beside an app lane; a

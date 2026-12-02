@@ -37,7 +37,7 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 
 - Shaders: none.
 - Native unit tests: none.
-- The app lanes (`e2e/run.sh apps`: `app`, `app-ios`, `app-ipad`) only on the maintainer's word; the iOS app's lanes not run yet (2026-12-02).
+- The app lanes (`e2e/run.sh apps`: `app`, `app-ios`, `app-ipad`) only on the maintainer's word; first run 2026-12-02, all green (`app` 5, `app-ios` 3, `app-ipad` 3).
 - Push, widgets, extensions: none.
 
 ## Hand checks
