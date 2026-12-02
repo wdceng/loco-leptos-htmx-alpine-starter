@@ -1,6 +1,6 @@
 ---
 name: e2e
-description: Use when running, reading or fixing this starter's browser tests (e2e/run.sh, the twenty lanes, the Simulators and emulators). They run only when the maintainer asks; while developing they are written and compiled, never run.
+description: Use when running, reading or fixing this starter's browser tests (e2e/run.sh, the twenty browser lanes and the three app lanes, the Simulators, emulators and Appium). They run only when the maintainer asks; while developing they are written and compiled, never run.
 ---
 
 # Browser tests
@@ -19,6 +19,7 @@ What each test covers, the lanes and their ports: [docs/testing.md](../../../doc
 - A smaller Mac: `main`, then `tablets`; never the nine at once (a 24 GB Mac ran out of memory, 2026-10-12).
 - Never beside another project's run: the apps on this stack share the Simulators and the emulators. `pgrep -fl e2e/run.sh` first.
 - `run.sh` refuses while Safari or Safari Technology Preview is open.
+- The app lanes (`apps`: `app`, then `app-ios`, then `app-ipad`) run one at a time, never beside another family; `app-ios` and `app-ipad` never side by side (one build folder, a lock in `target/e2e`).
 - A test machine of the maintainer's own, and how a commit reaches it, is in `CLAUDE.local.md` where there is one.
 
 ## Running
@@ -55,7 +56,7 @@ Chrome's slow first start (`DevToolsActivePort`, retried once, `e2e/src/session.
 
 ## Known on the devices
 
-- iOS: after an Xcode update, `sudo xcodebuild -runFirstLaunch` first (docs/prerequisites.md). Xcode 27 has no Simulator app: its window is DeviceHub.
+- iOS: after an Xcode update, `sudo xcodebuild -runFirstLaunch` first (docs/prerequisites.md). Xcode 27 has no Simulator app: its window is DeviceHub. For `app-ios` and `app-ipad`, WebDriverAgent built again too (docs/prerequisites.md, the iOS app's lanes).
 - Android, the low bar: the emulators' Play Store is off and their Chrome the image's 124; `run.sh` stops a low lane whose Chrome is anything else ("the low bar's Chrome is …"). The fix is in docs/testing.md, The Low Bar, and the translate offer goes off again after it.
 - Android: emulator 37.2.13 crashes every lane in its OpenGL layer; `run.sh` refuses it ("emulator 37.2.13… crashes"), 37.2.12 holds, the way back in docs/prerequisites.md. `E2E_EMULATOR_GPU=swiftshader_indirect` draws in software for a probe.
 - Android: Chrome's "Translate page?" bubble eats the first tap outside it. A bubble in a failure's screenshot means that AVD has the offer on (Settings › Languages).

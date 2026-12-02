@@ -10,15 +10,18 @@
 //!
 //! One file a job: the browsers (`browser`), a test's session (`session`),
 //! the page and what any test does with it (`page`), the browsers' own
-//! tools (`devtools`), the Android app's side through adb (`device`), the
-//! lane's mails (`mail`), the accounts the tests sign in as (`accounts`)
-//! and a post sent slowly by hand (`slow`).
+//! tools (`devtools`), the apps' side outside the page (`device`, Android's
+//! through adb, the iOS app's in `device_ios`) and Appium's commands for
+//! the iOS app (`appium`), the lane's mails (`mail`), the accounts the
+//! tests sign in as (`accounts`) and a post sent slowly by hand (`slow`).
 
 use std::time::Duration;
 
 mod accounts;
+mod appium;
 mod browser;
 mod device;
+mod device_ios;
 mod devtools;
 mod mail;
 mod page;

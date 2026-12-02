@@ -218,6 +218,33 @@ M=145 && V=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/la
 - The low bar's iOS 17.5 and Android 15 emulators: `docs/testing.md`,
   "The Low Bar".
 
+### The iOS app's lanes
+
+Appium and its XCUITest driver, which drive the iOS app on its Simulators
+(`e2e/run.sh app-ios`, `app-ipad`; safaridriver drives Safari alone):
+
+```bash
+npm install -g appium@3.9.0 && appium driver install xcuitest@12.22.8
+```
+
+WebDriverAgent, the driver's runner on the Simulator, built for the
+installed Xcode; again after every Xcode update (it ends with exit 13
+after "TEST BUILD SUCCEEDED", harmless):
+
+```bash
+appium driver run xcuitest build-wda --name "iPhone 18 Pro Max"
+```
+
+- **The XCUITest driver stays on 12.22.8,** the last for Appium 3: driver
+  13 needs Appium 4. The pins are an islands app's on this stack, from
+  2026-11-06; newer releases unchecked.
+- **WebDriverAgent needs the Xcode of the Simulator's iOS:** an older
+  Xcode could not build it for the iOS 27.2 Simulator.
+- **The Simulators:** the iPhone 18 Pro Max (`E2E_IPHONE_APP`) and the iPad
+  Pro 11-inch (M5) (`E2E_IPAD_APP`), on iOS 27.2 (`E2E_IOS`).
+- **The app's build** needs Rust's iOS Simulator target
+  (`aarch64-apple-ios-sim`, section 7, "The App").
+
 ### The beta bar
 
 The browsers' next releases, beside the installed ones and never over
@@ -478,7 +505,8 @@ cargo install-update -a
 When (`docs/decisions.md`, Working):
 
 - **Monthly**, the first Monday: the crates, the tools above, the Android
-  SDK (emulator, images, platform tools), Xcode and its Simulators.
+  SDK (emulator, images, platform tools), Xcode and its Simulators;
+  WebDriverAgent built again after Xcode (Browsers, the iOS app's lanes).
 - **A release at least two weeks old.** A newer one waits for next month.
   For the crates cargo holds it (`.cargo/config.toml`, cargo 1.100+).
   npm has no such rule: a package under two weeks old is held by

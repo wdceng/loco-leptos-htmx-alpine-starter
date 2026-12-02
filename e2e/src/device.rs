@@ -1,7 +1,8 @@
-//! The app lane's side outside the page: the Android app started afresh
-//! for a test, what Android shows on top, its Back key, all through adb, as
-//! `src-tauri/links.sh` taps. As an islands app on this stack drives its
-//! own.
+//! The apps' side outside the page, one call for either app: the Android
+//! app started afresh for a test, what Android shows on top, its Back key,
+//! all through adb, as `src-tauri/links.sh` taps; the iOS app's through
+//! Appium (e2e/src/device_ios.rs), each call here sent there by platform.
+//! As an islands app on this stack drives its own.
 
 use std::{
     process::Command,
@@ -10,14 +11,61 @@ use std::{
 
 use thirtyfour::prelude::{WebDriverError, WebDriverResult};
 
-use crate::{Page, session::Run};
+use crate::{
+    Page,
+    device_ios::{self, SitePaused},
+    session::Run,
+};
 
-/// The app's id, Android's package (`E2E_APP`, `e2e/run.sh`, from
-/// `src-tauri/tauri.conf.json`): the package [`Page::on_top`] names while
-/// the app is in front.
+/// The app's id, Android's package and the iOS bundle id, the same one
+/// (`E2E_APP`, `e2e/run.sh`, from `src-tauri/tauri.conf.json`): what
+/// [`Page::on_top`] names while the app is in front.
 #[must_use]
 pub fn app_package() -> String {
     std::env::var("E2E_APP").unwrap_or_default()
+}
+
+/// Before the test's session: Android's app started afresh, the session
+/// then attaching to it; the iOS app starts with its session, the lane's
+/// site resumed first should a test have left it paused.
+pub(crate) async fn before_session(run: &Run) -> Result<(), String> {
+    if run.browser.is_ios_app() {
+        device_ios::site_resumed(&run.dir)
+    } else {
+        launch(run).await
+    }
+}
+
+/// The app's way to the site cut for a test that starts it offline, put
+/// back when dropped: Android's airplane mode and its `adb reverse`
+/// ([`Offline`]); the iOS app's site paused ([`SitePaused`]), as a
+/// Simulator shares the Mac's network. Each guard held for its drop alone.
+pub(crate) enum CutOff {
+    Android { _guard: Offline },
+    Ios { _guard: SitePaused },
+}
+
+/// Before an offline test's session: the app's way to the site cut, then
+/// Android's app started; the iOS app starts with its session.
+pub(crate) async fn before_offline_session(run: &Run) -> Result<CutOff, String> {
+    if run.browser.is_ios_app() {
+        let paused = SitePaused::start(&run.dir)?;
+        return Ok(CutOff::Ios { _guard: paused });
+    }
+    let offline = Offline::start(run)?;
+    launch(run).await?;
+    Ok(CutOff::Android { _guard: offline })
+}
+
+/// Once the session is open, before the test: the iOS app's session on its
+/// webview, on the site (`on_the_site`) or on the start page
+/// ([`device_ios::attached`]); Android's is on its webview already.
+pub(crate) async fn attached(page: &Page, on_the_site: bool) -> WebDriverResult<()> {
+    if page.browser.is_ios_app() {
+        device_ios::attached(page, on_the_site).await
+    } else {
+        Ok(())
+    }
 }
 
 /// The lane's adb (`E2E_ADB`).
@@ -190,11 +238,67 @@ impl Page {
             .ok_or_else(|| WebDriverError::RequestFailed("the app's window not in dumpsys".into()))
     }
 
-    /// Android's Back, as the system's own button or gesture.
+    /// Android's Back, as the system's own button or gesture; an iPhone has
+    /// none.
     pub async fn system_back(&self) -> WebDriverResult<()> {
         self.on_device(&["shell", "input", "keyevent", "KEYCODE_BACK"])
             .await
             .map(drop)
+    }
+
+    /// The app back in front from the app it handed a link to, one call for
+    /// both apps: Android's Back; on iOS, which has no Back, the app brought
+    /// in front as its icon does, the session back on its webview.
+    pub async fn app_back(&self) -> WebDriverResult<()> {
+        if self.browser.is_ios_app() {
+            device_ios::wake(self).await
+        } else {
+            self.system_back().await
+        }
+    }
+
+    /// The app's way to the site put back before [`crate::browse_app_offline`]'s
+    /// guard does it: on Android the site's `adb reverse`, then the network;
+    /// on iOS the lane's site resumed, the session on the native side until
+    /// [`Page::app_arrives`] takes it to the site's page.
+    pub async fn app_online(&self) -> WebDriverResult<()> {
+        if self.browser.is_ios_app() {
+            return device_ios::online(self).await;
+        }
+        self.site_forwarded(true).await?;
+        self.airplane(false).await
+    }
+
+    /// The site's page at `path` in the app, its islands awake, within a
+    /// minute (on iOS, the app's webview showing it within 30 s first):
+    /// where the start page hands over to, or where a move leads.
+    /// On iOS the session switched to the app's webview once it shows the
+    /// page first. Missed, the error says where the page is and how old.
+    pub async fn app_arrives(&self, path: &str) -> WebDriverResult<()> {
+        if self.browser.is_ios_app() {
+            self.to_webview_on(path).await?;
+        }
+        let site = self.url(path);
+        self.until_saying(
+            &format!("the site's {path}"),
+            &format!("return location.origin + location.pathname === {site:?}"),
+            Some("return { at: location.href, page_age_s: Math.round(performance.now() / 1000) }"),
+            Duration::from_secs(60),
+        )
+        .await?;
+        self.ready().await
+    }
+
+    /// `follow`, a script that moves the page out of the app (a link's
+    /// click, `location.href` set), run a moment after the script has
+    /// answered: a driver waits for the load a script starts, which the app
+    /// cancels as it hands the address to the system.
+    pub async fn app_follows_out(&self, follow: &str) -> WebDriverResult<()> {
+        self.eval(&format!(
+            "setTimeout(() => {{ {follow}; }}, 200); return true"
+        ))
+        .await
+        .map(drop)
     }
 
     /// The app's process id, on top or in the background; `None` when it
@@ -207,9 +311,14 @@ impl Page {
         Ok(Some(pid.trim().to_owned()).filter(|pid| !pid.is_empty()))
     }
 
-    /// The package Android shows on top, by its resumed activity; empty in
-    /// the moment between two (as `src-tauri/links.sh` reads it).
+    /// The app in front, by its id: the package Android shows on top, by
+    /// its resumed activity, empty in the moment between two (as
+    /// `src-tauri/links.sh` reads it); the bundle id iOS shows in front,
+    /// SpringBoard's on the home screen.
     pub async fn on_top(&self) -> WebDriverResult<String> {
+        if self.browser.is_ios_app() {
+            return device_ios::on_top(self).await;
+        }
         let activities = self
             .on_device(&["shell", "dumpsys", "activity", "activities"])
             .await?;

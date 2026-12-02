@@ -3,6 +3,7 @@
 
 mod accounts;
 mod app;
+mod app_ios;
 mod blocked;
 mod boot;
 mod health;

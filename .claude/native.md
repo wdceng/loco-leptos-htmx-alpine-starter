@@ -15,8 +15,9 @@ None: no capabilities file, so the site calls no Tauri command. The app asks the
 
 ## App lanes
 
-- `e2e/run.sh app` (Android; not in any bar, only on the maintainer's word): `e2e/tests/app.rs`, the start page, offline and back.
-- No iOS app lane yet. What a lane cannot drive: `docs/testing.md`, the checks by hand.
+- `e2e/run.sh app` (Android): `e2e/tests/app.rs`, the start page, offline and back.
+- `e2e/run.sh app-ios` and `app-ipad` (the iPhone app, and the same app on an iPad, through Appium): `e2e/tests/app_ios.rs`, the start page handing over, the site paused and back, another site's link going to Safari; first run green, 3 of 3 on each (2026-12-02).
+- `e2e/run.sh apps` runs the three one at a time, in a full run's third round on the development Mac (`e2e/full.sh dev`); only on the maintainer's word. What a lane cannot drive: `docs/testing.md`, the checks by hand.
 
 ## Calls
 

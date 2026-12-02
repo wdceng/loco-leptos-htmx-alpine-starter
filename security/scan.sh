@@ -6,12 +6,12 @@
 #   security/scan.sh
 #
 # A throwaway site, built, started and stopped as every browser lane's
-# (e2e/lib/site.sh), on 5181 with its Mailpit on 1121 and 8121, past the
-# lanes' ports, its files in target/security/, bound on 127.0.0.1, where
-# Docker reaches it at host.docker.internal (`localhost` is [::1] alone on
-# the Mac, which Docker never reaches). An admin signed up through the
-# form, made an admin in the database, and signed in as a person is, its
-# mails read from the Mailpit; then ZAP's
+# (e2e/lib/site.sh), on 5181 with its Mailpit on 1121 and 8121, between the
+# lanes' ports (e2e/run.sh), its files in target/security/, bound on
+# 127.0.0.1, where Docker reaches it at host.docker.internal (`localhost` is
+# [::1] alone on the Mac, which Docker never reaches). An admin signed up
+# through the form, made an admin in the database, and signed in as a
+# person is, its mails read from the Mailpit; then ZAP's
 # plan, security/zap.yaml, signed in as the admin (its spiders, the passive
 # rules and the active scan's attacks), and Nuclei's templates under
 # security/nuclei.yaml, signed out, one after the other; their reports in

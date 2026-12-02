@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The app built for a site of the run's, never the config's own: the
 # scripts that run the app on this Mac's devices (devices.sh, for
-# screens.sh and links.sh) and the browser tests' app lane (e2e/run.sh)
+# screens.sh and links.sh) and the browser tests' app lanes (e2e/run.sh)
 # each build it for the site they test. As an islands app on this stack
 # builds its own.
 #
