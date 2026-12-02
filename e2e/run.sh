@@ -113,6 +113,22 @@ ulimit -n 65536 2>/dev/null || ulimit -n "$(sysctl -n kern.maxfilesperproc)" 2>/
 
 browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad|ipad-air|android|android-tablet|desktop|phones|tablets|main|high|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta [cargo nextest arguments]"}
 shift
+# A full run's half (e2e/full.sh): `test` or `dev`, of `high` (`all`) or
+# `low` alone; anything else stops before the build, never the whole bar
+# run in its place.
+case ${E2E_HALF:-} in
+  '') ;;
+  test | dev)
+    if [[ ! $browser =~ ^(high|all|low)$ ]]; then
+      echo "E2E_HALF splits high and low alone, not $browser" >&2
+      exit 2
+    fi
+    ;;
+  *)
+    echo "E2E_HALF is test or dev, not $E2E_HALF" >&2
+    exit 2
+    ;;
+esac
 # A low-bar or beta lane does what its top-bar twin does, `kind` its twin's
 # name.
 kind=${browser%-low}
