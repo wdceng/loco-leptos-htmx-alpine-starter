@@ -8,8 +8,8 @@
 | 5 | `Job`, `HELPERS` (`src/islands.rs`); `$$dispose` (`public/js/htmx-islands.js`); `run.sh`, `screens.sh`, `links.sh` |
 | 6 | `public/js/htmx-islands.js`, `public/js/safe-area.js`; `hx-boost:inherited` (`src/views/layout.rs`) |
 | 7 | `Navigation`; `min-h-11`; `PageMeta::refused` |
-| 8 | no WASM budget: the `hydrate` build's dependencies and `web-sys` features; `#[island(lazy)]` |
-| 9 | [docs/architecture.md](../docs/architecture.md), Conventions; `hashing`; `sql::write`; spawns at boot: `maintenance.rs`, `rate_limit.rs`, `deploy_checks.rs` |
+| 8 | the WASM budget: [docs/development.md](../docs/development.md), WASM size; the `hydrate` build's dependencies and `web-sys` features; `#[island(lazy)]` |
+| 9 | [docs/async.md](../docs/async.md); `hashing`; `sql::write`; `uploads::Place`, `in_turn`; spawns at boot: `maintenance.rs`, `rate_limit.rs`, `deploy_checks.rs` |
 | 10 | `.into_any()` in `src/views/layout.rs` |
 | 11 | `tests/config.rs`, `config/dev-server.yaml` beside `config/staging.yaml`; `src/controllers/llms.rs` |
 | 12 | `docs/architecture.md`; `docs/dev-server.md`, `docs/staging.md`, `docs/production.md`; `docs/decisions.md` |

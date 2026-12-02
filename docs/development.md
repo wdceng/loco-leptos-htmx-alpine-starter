@@ -289,9 +289,22 @@ ones. Kept apart, both can run at once: give the release one
 You get `target/release/app`, `target/release/hash.txt` and
 `target/site-release/`.
 
-Size, for reference: with no island the wasm is about 28 KB gzipped. The
-first island brings in the Leptos runtime, about 52 KB gzipped. More islands
-cost much less, and a lazy one only on the pages that render it.
+### WASM size
+
+Each file's size, raw and gzipped (Caddy sends gzip or zstd), from a
+release build of the browser half alone; never while a watch loop runs:
+
+```bash
+LEPTOS_HASH_FILES=true LEPTOS_SITE_ROOT=target/site-release cargo leptos build --release --split --frontend-only && for f in target/site-release/pkg/*.wasm target/site-release/pkg/*.js; do printf '%-70s %8s raw %8s gzip\n' "$f" "$(wc -c <"$f")" "$(gzip -9c "$f" | wc -c)"; done
+```
+
+The budget, today's sizes (2026-12-02, gzipped): the main `app.<hash>.wasm`
+60 KB, its JS glue 6.4 KB, the lazy `IslandsCheck` chunk 9.4 KB, the split
+loader 0.9 KB. A change that grows the main file past it says why in its
+plan, and the budget moves with a dated line in `docs/decisions.md`.
+
+- **A lazy chunk's browser calls stay in the main file:** Leptos's split keeps every `web-sys` import in the main WASM, so a `web-sys` feature costs every page.
+- With no island the WASM is about 28 KB gzipped; the first brings in the Leptos runtime, about 52 KB. More islands cost much less, and a lazy one only on the pages that render it.
 
 ### For a Linux server
 

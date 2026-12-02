@@ -6,6 +6,11 @@ change of mind gets a new line, and the old one moves to
 
 ## Stack
 
+- 2026-12-02: **Async work has one reference,** `docs/async.md`: Tokio's
+  tools, each for its job, where the starter uses each, and the gotchas;
+  the review's async pass reads it. As an islands app on this stack keeps
+  its own (2026-10-10), and a join earns its place on a page measured
+  slow (its 2026-10-23 measurement).
 - 2026-09-28: **Loco's Rest API starter as the base**, not "SaaS App with
   server side rendering". Leptos makes the pages, so the SaaS starter's
   Tera views, translations and `/static` would only be removed.
@@ -184,6 +189,12 @@ change of mind gets a new line, and the old one moves to
 
 ## Islands
 
+- 2026-12-02: **The WASM has a budget,** today's sizes measured once with
+  gzip on a release build of the browser half (`docs/development.md`, WASM
+  size): the main file 60 KB, its glue 6.4 KB, the lazy `IslandsCheck`
+  chunk 9.4 KB. A change that grows the main file says why, and the budget
+  moves with a line here. As an islands app on this stack keeps its own
+  (the maintainer's call: measured, not copied).
 - 2026-10-15: **Lazy islands with `--split` on every cargo-leptos
   command.** Apps built on the template are island-heavy; a lazy island's
   wasm is fetched only by the pages that render it. `IslandsCheck` on the
