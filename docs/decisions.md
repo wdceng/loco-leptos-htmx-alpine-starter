@@ -407,8 +407,8 @@ change of mind gets a new line, and the old one moves to
   `Origin` check the same day.
 - 2026-12-02: **The scan signed in and attacking:** ZAP's own plan
   (`security/zap.yaml`, its Automation Framework) in place of the
-  baseline, as an admin made by `user:create` and signed in through its
-  mails, the paths that would end the session left out, the active
+  baseline, as an admin signed up through the form and signed in through
+  its mails, the paths that would end the session left out, the active
   scan's attacks half an hour at most; a High, a 5xx or a session lost
   fails the run. The site's bucket raised for it (`E2E_RATE_BURST`). As
   an islands app on this stack runs its own since 2026-12-01.

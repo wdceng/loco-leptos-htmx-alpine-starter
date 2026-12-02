@@ -81,17 +81,19 @@ if ! docker run --rm --entrypoint sh "$nuclei_image" -c "wget -qO- -T 10 $target
 fi
 echo "the site up on $target"
 
-# The admin, made by the command line as the first one is (src/tasks/
-# user_create.rs), then signed in as a person is: the welcome mail's link
-# pressed, the password, the mailed code. Its session cookie ZAP puts on
-# every request.
+# The admin, signed up through the form, made an admin in the database as
+# the browser tests make theirs (e2e/src/accounts.rs, `make_admin`: the
+# command line's task sends its mail from a job its process ends before),
+# then signed in as a person is: the welcome mail's link pressed, the
+# password, the mailed code. Its session cookie ZAP puts on every request.
 own="http://127.0.0.1:$site"
 admin=scan-admin@example.com
 password=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(24))')
-if ! E2E_PORT=$site E2E_LANE_DIR="${lane#"$root"/}" E2E_SMTP_PORT=$smtp \
-  "$e2e/debug/app" task user:create email:"$admin" name:"Scan Admin" password:"$password" role:admin >"$lane/seed.log" 2>&1; then
+curl -s -o /dev/null -H "Origin: $own" --data-urlencode "name=Scan Admin" \
+  --data-urlencode "email=$admin" --data-urlencode "password=$password" "$own/register"
+if ! sqlite3 "$lane/app_e2e.sqlite" "UPDATE users SET role = 'admin' WHERE email = '$admin'" 2>"$lane/seed.log"; then
   echo "the admin could not be made; target/security/seed.log:" >&2
-  tail -20 "$lane/seed.log" >&2
+  cat "$lane/seed.log" >&2
   exit 1
 fi
 # The text of the newest mail to the admin whose subject holds $1, waited
