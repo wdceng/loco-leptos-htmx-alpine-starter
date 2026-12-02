@@ -115,7 +115,8 @@ with the mistakes it made on the way.
     script on its pages may call them too, so the app reads what a page
     hands it first (`architecture.md`, "The app");
   - the iPhone's: `aps-environment`, `UIBackgroundModes`
-    `remote-notification`, and the team's APNs key uploaded to Firebase;
+    `remote-notification`, and the team's APNs key uploaded to Firebase
+    (its `.p8` downloads once: `development.md`, "End dates to watch");
     Android's compiles against the app's own Android SDK;
   - the Simulator takes no push: the plugin won't register there;
   - a tapped push opens its page on Android through `MainActivity.kt`; on
