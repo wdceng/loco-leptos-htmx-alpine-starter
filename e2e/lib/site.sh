@@ -12,10 +12,45 @@ export CARGO_TARGET_DIR="$e2e"
 export LEPTOS_SITE_ROOT=target/e2e/site
 export LOCO_ENV=e2e
 
+# The lanes of this repo running now beside this run, a name a line: each a
+# bash whose script is run.sh, its folder this repo's, this run and its own
+# parents left out. Never a shell whose words name run.sh: a waiter's
+# `bash -c '…; e2e/run.sh beta'` is no lane (an islands app on this stack,
+# 2026-12-01).
+lanes_running() {
+  local ancestors=" $$ " pid=$$ other folder here parent
+  # The repo's own path, as `lsof` gives a process's: no symlink in it.
+  here=$(cd "$root" && pwd -P)
+  while [[ -n $pid && $pid -gt 1 ]]; do
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+    ancestors+="$pid "
+  done
+  for other in $(pgrep -f '^([^ ]*/)?bash ([^ ]*/)?e2e/run\.sh ' || true); do
+    [[ $ancestors == *" $other "* ]] && continue
+    # A subshell of this run's own parent (a family's boot watcher) has
+    # its parent's words and is no lane beside it.
+    parent=$(ps -o ppid= -p "$other" 2>/dev/null | tr -d ' ' || true)
+    if [[ -n $parent && $parent != 1 && $ancestors == *" $parent "* ]] &&
+      [[ $(ps -o command= -p "$other" 2>/dev/null) == "$(ps -o command= -p "$parent" 2>/dev/null)" ]]; then
+      continue
+    fi
+    folder=$(lsof -a -p "$other" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    [[ $folder == "$here" ]] || continue
+    ps -o command= -p "$other" | sed -nE 's/.*e2e\/run\.sh ([a-z0-9-]+).*/\1/p'
+  done
+}
+
 # The site and the tests, built once; a lane a family run starts skips it
-# (E2E_BUILT), several builds at once waiting on one another's lock.
-# `--split`: the real lazy path.
+# (E2E_BUILT), several builds at once waiting on one another's lock. Never
+# under a running lane: the lanes share one site, and a build rewrites its
+# CSS and WASM under them. `--split`: the real lazy path.
 build() {
+  local others
+  others=$(lanes_running)
+  if [[ -n $others ]]; then
+    echo "a lane is running in this repo ($(echo "$others" | sort -u | tr '\n' ' ')): start this one with E2E_BUILT=1 on the same build, or after it" >&2
+    exit 1
+  fi
   cargo leptos build --split
   cargo test --manifest-path e2e/Cargo.toml --no-run
 }
@@ -49,12 +84,19 @@ start_site() {
   pids+=($!)
   E2E_PORT=$site E2E_LANE_DIR="${lane#"$root"/}" E2E_SMTP_PORT=$smtp "$e2e/debug/app" start >"$lane/server.log" 2>&1 &
   pids+=($!)
+  # Its process, which the iOS app's start page test pauses as a site
+  # that's down (e2e/src/device_ios.rs).
+  echo "$!" >"$lane/server.pid"
 }
 
-# Everything in `pids` stopped, waited for.
+# Everything in `pids` stopped, waited for. Resumed first: a server a test
+# left paused would hold the signal.
 stop_site() {
   local pid
-  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+  for pid in "${pids[@]}"; do
+    kill -CONT "$pid" 2>/dev/null || true
+    kill "$pid" 2>/dev/null || true
+  done
   wait 2>/dev/null || true
 }
 

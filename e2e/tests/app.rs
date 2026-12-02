@@ -14,29 +14,14 @@ use app_e2e::{
     Page, RESET, WebDriverError, WebDriverResult, app_package, browse_app, browse_app_offline,
 };
 
-/// The page at `path` on the lane's site, its islands awake: where the
-/// app's start page hands over to.
-async fn arrives(page: &Page, path: &str) -> WebDriverResult<()> {
-    let site = page.url(path);
-    page.until_within(
-        &format!("the site's {path}"),
-        &format!("return location.origin + location.pathname === {site:?}"),
-        Duration::from_secs(60),
-    )
-    .await?;
-    page.ready().await
-}
-
 /// The app opened from the home screen: its start page, then the site's
-/// home page within a minute, in the app's webview (the `wv` Android
-/// writes in a webview's user agent).
+/// home page within a minute, in the app (Tauri's `isTauri` on every page
+/// it shows, the iOS app's check too).
 #[tokio::test]
 async fn the_app_opens_the_site_from_its_start_page() {
     browse_app(|page| async move {
-        arrives(&page, "/").await?;
-        let inside = page
-            .eval("return navigator.userAgent.includes('; wv)')")
-            .await?;
+        page.app_arrives("/").await?;
+        let inside = page.eval("return window.isTauri === true").await?;
         assert_eq!(inside, true, "the site inside the app's webview");
         Ok(())
     })
@@ -60,9 +45,8 @@ async fn the_start_page_says_no_internet_and_goes_on_once_its_back() {
             Duration::from_secs(30),
         )
         .await?;
-        page.site_forwarded(true).await?;
-        page.airplane(false).await?;
-        arrives(&page, "/").await
+        page.app_online().await?;
+        page.app_arrives("/").await
     })
     .await;
 }
@@ -73,7 +57,7 @@ async fn the_start_page_says_no_internet_and_goes_on_once_its_back() {
 #[tokio::test]
 async fn another_sites_link_goes_to_the_system_and_the_app_stays() {
     browse_app(|page| async move {
-        arrives(&page, "/").await?;
+        page.app_arrives("/").await?;
         page.add_link("https://example.com/").await?;
         page.press("#e2e-link").await?;
         let app = app_package();
@@ -88,7 +72,7 @@ async fn another_sites_link_goes_to_the_system_and_the_app_stays() {
             browser.contains("chrome") || browser.contains("browser"),
             "a browser on top: {browser}"
         );
-        page.system_back().await?;
+        page.app_back().await?;
         page.until_on_top("the app", |top| top == app, Duration::from_secs(20))
             .await?;
         assert_eq!(
@@ -110,7 +94,7 @@ async fn another_sites_link_goes_to_the_system_and_the_app_stays() {
 #[tokio::test]
 async fn back_goes_to_the_page_before_then_the_app_to_the_background() {
     browse_app(|page| async move {
-        arrives(&page, "/").await?;
+        page.app_arrives("/").await?;
         page.add_link(RESET).await?;
         page.move_to("#e2e-link", RESET).await?;
         page.system_back().await?;
@@ -144,7 +128,7 @@ async fn back_goes_to_the_page_before_then_the_app_to_the_background() {
 #[tokio::test]
 async fn the_system_buttons_follow_the_night() {
     browse_app(|page| async move {
-        arrives(&page, "/").await?;
+        page.app_arrives("/").await?;
         let checked = buttons_through_the_night(&page).await;
         page.night(false).await?;
         checked

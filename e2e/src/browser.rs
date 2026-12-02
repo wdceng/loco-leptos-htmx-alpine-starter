@@ -1,7 +1,7 @@
 //! The browsers a run drives, as an islands app on this stack drives them:
 //! the desktop's four, and the devices', Safari in an iOS Simulator and
-//! Chrome in an Android emulator, each device `run.sh` started
-//! (`E2E_DEVICE`, its id).
+//! Chrome in an Android emulator, and the apps' webviews, each device
+//! `run.sh` started (`E2E_DEVICE`, its id).
 
 use serde_json::Value;
 use thirtyfour::prelude::Capabilities;
@@ -29,6 +29,14 @@ pub enum Browser {
     /// of the webview's version, the system's side through adb: the app
     /// lane's alone (e2e/tests/app.rs).
     App,
+    /// The iOS app on an iPhone Simulator of its own, through Appium's
+    /// XCUITest driver: the app's webview its web context, the system's
+    /// side (the home screen, Safari on top) its native one
+    /// (e2e/src/appium.rs). The `app-ios` lane's alone (e2e/tests/app_ios.rs).
+    IphoneApp,
+    /// The same universal app on an iPad Simulator of its own, in the
+    /// iPad's own layout: the `app-ipad` lane's alone, the same tests.
+    IpadApp,
 }
 
 /// A device's screen, which no window resizes.
@@ -64,6 +72,8 @@ impl Browser {
             "android" => Self::Android,
             "android-tablet" => Self::AndroidTablet,
             "app" => Self::App,
+            "app-ios" => Self::IphoneApp,
+            "app-ipad" => Self::IpadApp,
             other => panic!("unknown browser {other}: run the browser tests with e2e/run.sh"),
         }
     }
@@ -85,10 +95,28 @@ impl Browser {
         )
     }
 
-    /// Whether it is an iOS Simulator's Safari.
+    /// Whether it is on an iOS Simulator, Safari or the iOS app: no key
+    /// the driver sends reaches a field there (`Page::type_into`).
     #[must_use]
     pub fn is_simulator(self) -> bool {
-        matches!(self, Self::Iphone | Self::Ipad | Self::IpadAir)
+        matches!(
+            self,
+            Self::Iphone | Self::Ipad | Self::IpadAir | Self::IphoneApp | Self::IpadApp
+        )
+    }
+
+    /// Whether it is one of the apps, not a browser: the app lanes' tests
+    /// alone run there ([`crate::browse_app`]).
+    #[must_use]
+    pub fn is_app(self) -> bool {
+        matches!(self, Self::App | Self::IphoneApp | Self::IpadApp)
+    }
+
+    /// Whether it is the iOS app, on the iPhone or the iPad, driven
+    /// through Appium.
+    #[must_use]
+    pub fn is_ios_app(self) -> bool {
+        matches!(self, Self::IphoneApp | Self::IpadApp)
     }
 
     /// Whether it is Chrome on an Android emulator, or the app's webview
@@ -103,9 +131,10 @@ impl Browser {
     #[must_use]
     pub fn screen(self) -> Option<Screen> {
         match self {
-            Self::Iphone | Self::Android | Self::App => Some(Screen::Phone),
+            Self::Iphone | Self::Android | Self::App | Self::IphoneApp => Some(Screen::Phone),
             Self::Ipad | Self::AndroidTablet => Some(Screen::Tablet),
-            Self::IpadAir => Some(Screen::Middle),
+            // Held upright: the iPad Air's 820 pixels, the iPad Pro 11-inch's 834.
+            Self::IpadAir | Self::IpadApp => Some(Screen::Middle),
             _ => None,
         }
     }
@@ -193,12 +222,47 @@ impl Browser {
                     "androidDeviceSerial": device,
                 },
             }),
+            Self::IphoneApp | Self::IpadApp => {
+                ios_app(device, &crate::device::app_package(), wda_port())
+            }
         };
         match json {
             Value::Object(map) => Capabilities::from(map),
             _ => unreachable!("the capabilities are an object"),
         }
     }
+}
+
+/// The lane's WebDriverAgent port (`E2E_WDA_PORT`, `e2e/run.sh`): 8200 and
+/// the lane's number, clear of Appium's 8100, the chrome lane's Mailpit.
+fn wda_port() -> Option<u16> {
+    std::env::var("E2E_WDA_PORT").ok()?.parse().ok()
+}
+
+/// The iOS app's session, Appium's XCUITest driver on the lane's Simulator
+/// `device`. The app `run.sh` installed (`bundle`, `E2E_APP`) started anew
+/// by the session even where it runs (`forceAppLaunch`), its data kept
+/// (`noReset`), in its webview from the first command (`autoWebview`; wry
+/// marks the webview inspectable in a debug build), each context listed
+/// with its page's address and app (`fullContextList`, e2e/src/appium.rs).
+/// WebDriverAgent on the lane's own port, Appium's default where none is set.
+fn ios_app(device: &str, bundle: &str, wda_port: Option<u16>) -> Value {
+    let mut caps = serde_json::json!({
+        "platformName": "iOS",
+        "appium:automationName": "XCUITest",
+        "appium:udid": device,
+        "appium:bundleId": bundle,
+        "appium:noReset": true,
+        "appium:forceAppLaunch": true,
+        "appium:autoWebview": true,
+        "appium:webviewConnectTimeout": 30_000,
+        "appium:fullContextList": true,
+        "appium:newCommandTimeout": 180,
+    });
+    if let Some(port) = wda_port {
+        caps["appium:wdaLocalPort"] = port.into();
+    }
+    caps
 }
 
 #[cfg(test)]
@@ -253,5 +317,39 @@ mod tests {
         assert_eq!(Browser::Android.screen(), Some(Screen::Phone));
         assert_eq!(Browser::IpadAir.screen(), Some(Screen::Middle));
         assert_eq!(Browser::Edge.screen(), None);
+    }
+
+    /// The iOS app's lanes: the iPhone's and the iPad's, each an app on a
+    /// Simulator, the iPad in its own middle layout.
+    #[test]
+    fn the_ios_app_lanes_are_the_ios_app() {
+        assert_eq!(Browser::from_name("app-ios"), Browser::IphoneApp);
+        assert_eq!(Browser::from_name("app-ipad"), Browser::IpadApp);
+        assert_eq!(Browser::from_name("app"), Browser::App);
+        for app in [Browser::App, Browser::IphoneApp, Browser::IpadApp] {
+            assert!(app.is_app(), "{app:?} an app");
+        }
+        assert!(!Browser::Iphone.is_app());
+        assert!(Browser::IpadApp.is_ios_app() && !Browser::App.is_ios_app());
+        assert!(Browser::IphoneApp.is_simulator() && !Browser::IphoneApp.is_safari());
+        assert_eq!(Browser::IphoneApp.screen(), Some(Screen::Phone));
+        assert_eq!(Browser::IpadApp.screen(), Some(Screen::Middle));
+    }
+
+    /// The iOS app's session is Appium's on the lane's Simulator, the app
+    /// started anew in its webview, WebDriverAgent on the lane's port.
+    #[test]
+    fn the_ios_apps_session_is_appiums_on_the_lanes_port() {
+        let caps = super::ios_app("UDID-2", "com.example.app", Some(8222));
+        assert_eq!(caps["platformName"], "iOS");
+        assert_eq!(caps["appium:automationName"], "XCUITest");
+        assert_eq!(caps["appium:udid"], "UDID-2");
+        assert_eq!(caps["appium:bundleId"], "com.example.app");
+        assert_eq!(caps["appium:forceAppLaunch"], true);
+        assert_eq!(caps["appium:autoWebview"], true);
+        assert_eq!(caps["appium:fullContextList"], true);
+        assert_eq!(caps["appium:wdaLocalPort"], 8222);
+        let unset = super::ios_app("UDID-2", "com.example.app", None);
+        assert!(unset.get("appium:wdaLocalPort").is_none());
     }
 }

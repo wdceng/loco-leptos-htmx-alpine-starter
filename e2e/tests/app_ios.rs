@@ -1,0 +1,85 @@
+//! The iOS app's own tests, the iOS app lanes' alone (`e2e/run.sh app-ios`,
+//! then `app-ipad`, the same app on an iPad): what the app does that no
+//! browser lane sees, its start page handing over to the site, and another
+//! site's link leaving the app for Safari while the app stays on its page
+//! (src-tauri/src/lib.rs, `destination`). Each session starts the app
+//! afresh, one of them with the lane's site paused, the page in its
+//! webview; the system's side through Appium (e2e/src/device_ios.rs).
+//! Skipped in every other lane. As an islands app on this stack tests its
+//! own.
+
+use std::time::Duration;
+
+use app_e2e::{Browser, app_package, browse_app, browse_app_offline};
+
+/// Safari's bundle id, the app another site's link goes to.
+const SAFARI: &str = "com.apple.mobilesafari";
+
+/// The app opened from the home screen: its start page, then the site's
+/// home page within half a minute, in the app (Tauri's `isTauri` on every page
+/// it shows); on the iPhone's lane an iPhone's agent too. The iPad's agent
+/// may be a desktop's, so its lane checks no agent.
+#[tokio::test]
+async fn the_app_opens_the_site_from_its_start_page() {
+    browse_app(|page| async move {
+        page.app_arrives("/").await?;
+        let inside = page.eval("return window.isTauri === true").await?;
+        assert_eq!(inside, true, "the site inside the app's webview");
+        if page.browser == Browser::IphoneApp {
+            let agent = page.text("return navigator.userAgent").await?;
+            assert!(agent.contains("iPhone"), "an iPhone's agent: {agent}");
+        }
+        Ok(())
+    })
+    .await;
+}
+
+/// Opened with the site down, the start page says so, and goes on to the
+/// site once it answers again (src-tauri/offline/index.html): the app
+/// started with the lane's site paused, as the Simulator shares the Mac's
+/// network and has no airplane mode of its own.
+#[tokio::test]
+async fn the_start_page_says_the_site_is_unreachable_and_goes_on_once_its_back() {
+    browse_app_offline(|page| async move {
+        page.until_within(
+            "the start page saying the site isn't reachable",
+            "const problem = document.getElementById('problem');
+             return !!problem && !problem.hidden
+                 && document.getElementById('problem-title').textContent === \"The site isn't reachable right now\"",
+            Duration::from_secs(30),
+        )
+        .await?;
+        page.app_online().await?;
+        page.app_arrives("/").await
+    })
+    .await;
+}
+
+/// Another site's link goes to Safari, and the app stays on its page: woken
+/// from its icon, it shows the same document the link was on, never a new
+/// start, which would show "/" too (src-tauri/src/lib.rs, `destination`).
+/// The click is a script's, sent after the call has answered, as the
+/// driver would wait on a load the app cancels.
+#[tokio::test]
+async fn another_sites_link_goes_to_safari_and_the_app_stays() {
+    browse_app(|page| async move {
+        page.app_arrives("/").await?;
+        page.add_link("https://example.com/").await?;
+        page.mark().await?;
+        page.app_follows_out("document.getElementById('e2e-link').click()")
+            .await?;
+        page.until_on_top("Safari", |top| top == SAFARI, Duration::from_secs(15))
+            .await?;
+        page.app_back().await?;
+        let app = app_package();
+        page.until_on_top("the app", |top| top == app, Duration::from_secs(10))
+            .await?;
+        page.app_arrives("/").await?;
+        assert!(
+            page.in_place().await?,
+            "the app still on the document the link was on, not started again"
+        );
+        Ok(())
+    })
+    .await;
+}

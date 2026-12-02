@@ -336,6 +336,16 @@ change of mind gets a new line, and the old one moves to
   the Android app here; each lane's line to the results log. The halves
   named by the machines' roles, never their names. As an islands app on
   this stack runs its own since 2026-12-01.
+- 2026-12-02: **The iOS app has two lanes,** `app-ios` (an iPhone 18 Pro
+  Max Simulator) and `app-ipad` (the same universal app on an iPad Pro
+  11-inch (M5)), all three tests on both, through Appium 3 and its
+  XCUITest driver: safaridriver drives Safari alone. Sites 5182 and 5183
+  (the scan keeps 5181), WebDriverAgent on 8200 plus the lane's number.
+  The site is paused, not cut, as a Simulator shares the Mac's network.
+  `window.isTauri` proves a page is in the app on both platforms, in
+  place of Android's `; wv)`. `apps` runs the three app lanes one after
+  another, the development Mac's third round. As an islands app on this
+  stack tests its own.
 - 2026-10-19: **A low-bar lane in Chrome 114** (`e2e/run.sh low`), the
   oldest Chrome the template supports, about 30 months back: the same
   tests, local only. Firefox 128, iOS 17.5 and Android 15 are left to the

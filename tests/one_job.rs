@@ -6,10 +6,11 @@
 //! Comments are not read: a comment may name what the code may not do.
 //!
 //! A new guard is one `assert_one_home` call, its doc saying which break it
-//! keeps out and when it was found. Three read wider and by their own rule:
+//! keeps out and when it was found. Four read wider and by their own rule:
 //! the long files' guard, the Rust under `migration/src` and
 //! `src-tauri/src` too; the epics' ids, the repo's text; the hex colours,
-//! the stylesheet.
+//! the stylesheet; the browser lanes, e2e/run.sh against nextest's
+//! profiles.
 
 use std::{
     fs,
@@ -864,4 +865,41 @@ fn an_epics_id_is_told_from_a_fingerprint_and_an_error_code() {
     ] {
         assert!(!names_an_epic(other), "{other}");
     }
+}
+
+/// Each lane of e2e/run.sh (its numbers' `case`) runs with a nextest
+/// profile of its own (`--profile "$browser"`), so the lanes side by side
+/// each write their own report: a lane the runner's config doesn't know
+/// stops at its start, and a profile no lane has is a lane gone.
+#[test]
+fn every_browser_lane_has_its_own_profile() {
+    use std::collections::BTreeSet;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read =
+        |path: &str| fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let lanes: BTreeSet<String> = read("e2e/run.sh")
+        .lines()
+        .filter_map(|line| {
+            let (lane, number) = line.trim().split_once(") n=")?;
+            let number = number.strip_suffix(" ;;")?;
+            number
+                .chars()
+                .all(|c| c.is_ascii_digit())
+                .then(|| lane.to_owned())
+        })
+        .collect();
+    assert!(
+        lanes.contains("chrome"),
+        "e2e/run.sh: no lane's number found"
+    );
+    let profiles: BTreeSet<String> = read("e2e/.config/nextest.toml")
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("[profile.")?.strip_suffix(']'))
+        .filter(|name| *name != "default" && !name.contains('.'))
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        lanes, profiles,
+        "e2e/run.sh's lanes and e2e/.config/nextest.toml's profiles"
+    );
 }

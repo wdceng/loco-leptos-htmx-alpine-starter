@@ -410,11 +410,11 @@ follow any link, and `'$$dispose' in x` is `false`.
 
 `e2e/` drives browsers over WebDriver (thirtyfour) against a real build:
 the moves in place, the memory and the health tests. A crate of its own,
-so `cargo test` in the root runs none of it. Twenty lanes, as an islands
-app on this stack runs them: nine on the top bar (the four desktop
+so `cargo test` in the root runs none of it. Twenty browser lanes, as an
+islands app on this stack runs them: nine on the top bar (the four desktop
 browsers, Safari on three iOS Simulators, Chrome on two Android
 emulators), seven on the low bar ("The Low Bar", below), four on the beta
-bar. Each lane's throwaway site is built, started and stopped by
+bar; and three for the apps (`apps`, below). Each lane's throwaway site is built, started and stopped by
 `e2e/lib/site.sh`, which the security scan shares.
 
 The nine top lanes, the high bar (`all` its old name, kept); at once on a
@@ -425,7 +425,7 @@ e2e/run.sh high
 ```
 
 A full run over two Macs, three rounds (high, low, then beta or the
-app), each Mac's half in a checkout of its own at the commit, each
+apps), each Mac's half in a checkout of its own at the commit, each
 lane's line to the results log (`e2e/full.sh`'s header). The test
 machine's half, its Simulators and desktop browsers:
 
@@ -490,6 +490,22 @@ builds:
 e2e/run.sh app
 ```
 
+The iOS app's lanes, the iPhone's, then the iPad's, never side by side:
+
+```bash
+e2e/run.sh app-ios
+```
+
+```bash
+e2e/run.sh app-ipad
+```
+
+The three app lanes, one after another:
+
+```bash
+e2e/run.sh apps
+```
+
 One lane, its memory tests only (nextest's filter):
 
 ```bash
@@ -530,6 +546,10 @@ cargo test --manifest-path e2e/Cargo.toml --lib
 | `firefox-beta` | 5178 | 9533 | Firefox Developer Edition |
 | `safari-beta` | 5179 | 9534 | Safari Technology Preview |
 | `app` | 5180 | 9535 | the Android app, `android-phone-full` emulator on 5570 |
+| `app-ios` | 5182 | 9537 | the iOS app, Appium, iPhone 18 Pro Max Simulator; WebDriverAgent on 8222 |
+| `app-ipad` | 5183 | 9538 | the iOS app, Appium, iPad Pro 11-inch (M5) Simulator; WebDriverAgent on 8223 |
+
+5181 is the security scan's site (`security/scan.sh`).
 
 Never two families at once, nor beside another project's lanes: they
 share the Simulators and the emulators.
@@ -541,8 +561,8 @@ started; the chromedriver of the webview's own version
 (`com.google.android.webview`) attaches to the running app
 (`androidUseRunningApp`, `Browser::App`), and the system's side goes
 through adb (`e2e/src/device.rs`). It runs the boot test and
-`e2e/tests/app.rs` alone, which every other lane leaves out; in no family:
-the start page handing over, its "No internet connection" with the app
+`e2e/tests/app.rs` alone, which every other lane leaves out; in no family
+but `apps`: the start page handing over, its "No internet connection" with the app
 started in airplane mode and the lane's `adb reverse` cut (which airplane
 mode leaves up), and its handover once both are back, another site's link
 going to the system, the system's buttons through a day-night switch, and
@@ -555,12 +575,44 @@ As an islands app on this stack tests its own.
   OpenGL ES"), where the browser lanes' Chrome draws on it.
 - **Its AVD is `links.sh`'s and `screens.sh`'s, and an islands app's on
   this stack's own app lane:** never two of them at once.
-- **What it doesn't test:** the iPhone's app, and the links to other apps
-  (`tel:`, `mailto:`), which `links.sh` taps by hand.
+- **What it doesn't test:** the links to other apps (`tel:`, `mailto:`),
+  which `links.sh` taps by hand.
 - **A filter given to it runs the app's tests alone** (`run.sh` adds
   `and test(/^app::/)` to each `-E`, and `-E 'test(/^app::/)'` beside a
   name alone): the browsers' tests ran inside the app, where no second tab
   or site header stands.
+
+**The iOS app's lanes:** the iOS app on an iPhone Simulator of its own
+(`app-ios`), and the same universal app on an iPad Simulator in the iPad's
+own layout (`app-ipad`). The debug build for the lane's site
+(`src-tauri/app-for.sh ios http://localhost:5182`), installed afresh on the
+booted Simulator; Appium's XCUITest driver starts the app for each test
+(`forceAppLaunch`), the page in the app's own webview, the system's side
+(the home screen, the app in front) on the native one
+(`e2e/src/appium.rs`, `e2e/src/device_ios.rs`). Each runs the boot test
+and `e2e/tests/app_ios.rs` alone, all three tests on both: the start page
+handing over, its "The site isn't reachable right now" with the lane's
+site paused and its handover once the site is back, and another site's
+link going to Safari, the app woken on the same document. First run
+green, 3 of 3 on each (2026-12-02). As an islands app on this stack
+tests its own.
+
+- **An app's lane runs alone:** `run.sh` refuses an app lane, or `apps`,
+  while other lanes of this repo run, and any lane beside an app lane; a
+  stopped lane stops its app's build too.
+
+- **The site is paused, not cut** (`kill -STOP` on the lane's
+  `server.pid`, resumed whatever happens): a Simulator shares the Mac's
+  network and has no airplane mode.
+- **One app lane of a platform at a time:** `app-ios` and `app-ipad` build
+  into the same folder, and a lock in `target/e2e` refuses the second.
+- **WebDriverAgent on 8200 plus the lane's number** (`E2E_WDA_PORT`):
+  Appium's default 8100 is the chrome lane's Mailpit.
+- **A script's click leaves the app:** `Page::app_follows_out` sends it a
+  moment after the call answers, as the driver would wait on a load the
+  app cancels.
+- **The app's check is one on both platforms:** `window.isTauri`, which
+  Tauri sets on every page the app shows.
 
 The script builds the site into `target/e2e` with `--split`, once. Each
 lane then starts its own site (`LOCO_ENV=e2e`, `config/e2e.yaml`, a fresh
@@ -938,8 +990,8 @@ afterwards.
 
 ### The app on the phones
 
-No driver runs the app on a phone: a script takes its pictures, and the
-rest is by hand. After an app change, and after a deploy that changes the
+Beyond the app lanes' own tests (above), no driver runs the app on a
+phone: a script takes its pictures, and the rest is by hand. After an app change, and after a deploy that changes the
 shell's edges (the header, the footer, anything fixed). Eight devices: the
 iPhone 18 Pro, iPhone 17e, iPad Pro 13-inch (M5), iPad Air 11-inch (M4) and
 iPad mini (A17 Pro) Simulators (iOS 27.2; the 17e the newest "e" model the
