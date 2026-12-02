@@ -61,6 +61,6 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t16 | Testing | The security scan signed in and attacking, ZAP's own plan in place of the baseline, as an islands app on this stack runs it (2026-12-02) | |
 | E2t17 | Testing | The browser tests' bar named `high` (`all` its alias) and a full run's script over both Macs in three rounds (2026-12-02) | |
 | E2t18 | Testing | The hand-written scripts' guards, the JS helpers' unit tests in Node, `npm test` and `format:check`, the testing doc's sections for them (2026-12-02) | |
-| E2t19 | Analysing | Every Alpine expression in the views checked by the CSP build's own parser in Node, so one it refuses fails the lint, not a browser (2026-12-02) | |
+| E2t19 | Testing | Every Alpine expression in the views checked by the CSP build's own parser in Node, so one it refuses fails the lint, not a browser (2026-12-02) | |
 | E2t20 | Analysing | ESLint over the hand-written JS and the JSON, beside the stylesheet's (2026-12-02) | |
 | E2t21 | Analysing | The iOS app's lanes, the iPhone's and the iPad's, as an islands app on this stack runs its own (2026-12-02) | |
