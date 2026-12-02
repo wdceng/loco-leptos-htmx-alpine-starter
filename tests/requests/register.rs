@@ -230,6 +230,52 @@ async fn a_taken_address_signs_up_like_a_new_one() {
     .await;
 }
 
+/// A name and an address pasted decomposed (a letter and its combining
+/// mark) are stored as one: the name composed, the address's domain in its
+/// ASCII form, and the address a keyboard types is then the same account:
+/// one mailbox, one account, one welcome mail, to an address any mail
+/// server takes.
+#[tokio::test]
+#[serial]
+async fn a_decomposed_name_and_address_are_stored_composed() {
+    request::<App, _, _>(|request, ctx| async move {
+        let first = request
+            .post("/register")
+            .form(&sign_up(
+                "Ana C\u{30C}aki",
+                "ana@c\u{30C}aj.example",
+                "12341234",
+            ))
+            .await;
+        assert_eq!(first.status_code(), 200);
+        let second = request
+            .post("/register")
+            .form(&sign_up("other", "ana@čaj.example", "abcdefgh"))
+            .await;
+        assert_eq!(second.status_code(), 200);
+        let deliveries = ctx.mailer.as_ref().expect("stub mailer").deliveries();
+        assert_eq!(deliveries.count, 1, "one welcome mail, for the one account");
+        let user = users::Model::find_by_email(&ctx.db, "ana@čaj.example")
+            .await
+            .expect("found by the typed address");
+        assert_eq!(user.email, users::normalized_email("ana@čaj.example"));
+        assert!(
+            user.email.is_ascii() && user.email.starts_with("ana@xn--"),
+            "stored in ASCII: {}",
+            user.email
+        );
+        assert_eq!(user.name, "Ana Čaki", "the name composed");
+        assert!(
+            deliveries
+                .messages
+                .iter()
+                .any(|mail| mail.contains(&user.email)),
+            "the welcome mail to the ASCII address"
+        );
+    })
+    .await;
+}
+
 /// The name is typed by whoever signs up, and the welcome mail goes to any
 /// address they give: markup in it arrives as text, and the subject is the
 /// app's, never the name.

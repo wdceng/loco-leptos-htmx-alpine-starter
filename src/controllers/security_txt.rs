@@ -7,7 +7,11 @@ use axum::{http::header::CONTENT_TYPE, response::IntoResponse};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use loco_rs::prelude::*;
 
-use crate::{app::stored, settings::Settings, views::layout::absolute};
+use crate::{
+    app::stored,
+    settings::Settings,
+    views::layout::{LANG, absolute},
+};
 
 /// The file's address, fixed by RFC 9116.
 pub const PATH: &str = "/.well-known/security.txt";
@@ -23,7 +27,7 @@ pub fn body_for(contact: &str, host: &str, now: DateTime<Utc>) -> String {
     format!(
         "Contact: {contact}\n\
          Expires: {expires}\n\
-         Preferred-Languages: en\n\
+         Preferred-Languages: {LANG}\n\
          Canonical: {canonical}\n"
     )
 }
@@ -55,10 +59,12 @@ mod tests {
         let body = body_for("mailto:security@example.com", "https://example.com/", now);
         assert_eq!(
             body,
-            "Contact: mailto:security@example.com\n\
-             Expires: 2027-04-16T12:00:00Z\n\
-             Preferred-Languages: en\n\
-             Canonical: https://example.com/.well-known/security.txt\n"
+            format!(
+                "Contact: mailto:security@example.com\n\
+                 Expires: 2027-04-16T12:00:00Z\n\
+                 Preferred-Languages: {LANG}\n\
+                 Canonical: https://example.com/.well-known/security.txt\n"
+            )
         );
     }
 }

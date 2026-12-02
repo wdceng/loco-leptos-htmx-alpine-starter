@@ -133,11 +133,27 @@ fn every_title_gets_the_apps_name_from_the_shell() {
 
 /// The site's language is `LANG`: eleven pages, the mails, the 429 page
 /// and the manifest each wrote `"en"` until 2026-12-01, so a site in
-/// another language had to find them all.
+/// another language had to find them all; `security.txt`'s
+/// `Preferred-Languages` until 2026-12-02.
 #[test]
 fn the_sites_language_is_written_once() {
-    for pattern in ["lang: \"", "lang=\"", "\"lang\": \""] {
+    for pattern in ["lang: \"", "lang=\"", "\"lang\": \"", "Languages: en"] {
         assert_one_home(pattern, &["views/layout.rs"], "`LANG` (views/layout.rs)");
+    }
+}
+
+/// A name is composed (NFC) and an address's domain made ASCII in one
+/// place each, `users::composed` and `users::normalized_email`
+/// (2026-12-02): a second normalizing somewhere would let one field drift
+/// from the other. The crates' names are the pattern, whatever call.
+#[test]
+fn text_is_normalized_in_one_place() {
+    for pattern in ["icu_normalizer", "unicode_normalization", "idna::"] {
+        assert_one_home(
+            pattern,
+            &["models/users.rs"],
+            "`composed` (models/users.rs)",
+        );
     }
 }
 

@@ -63,4 +63,9 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t18 | Merged | The hand-written scripts' guards, the JS helpers' unit tests in Node, `npm test` and `format:check`, the testing doc's sections for them (2026-12-02) | 4795747 |
 | E2t19 | Merged | Every Alpine expression in the views checked by the CSP build's own parser in Node, so one it refuses fails the lint, not a browser (2026-12-02) | a3be4dc |
 | E2t20 | Merged | ESLint over the hand-written JS and the JSON, beside the stylesheet's (2026-12-02) | 14a6d21 |
-| E2t21 | Testing | The iOS app's lanes, the iPhone's and the iPad's, as an islands app on this stack runs its own; an app's lane refused beside other lanes, its build stopped with it (2026-12-02) | |
+| E2t21 | Merged | The iOS app's lanes, the iPhone's and the iPad's, as an islands app on this stack runs its own; an app's lane refused beside other lanes, its build stopped with it (2026-12-02) | 8a4f533 |
+| E2t22 | Testing | Small leftovers of the template's check: `security.txt`'s language from `LANG`, guarded; a stale line on islands; Tauri's template's unused JUnit and Espresso; Loco's `testing-core` in place of `testing` (2026-12-02) | |
+| E2t23 | Testing | Names and addresses in Unicode's NFC when saved and looked up, so a pasted look-alike is the same name or address, as an islands app on this stack reads them; passwords as typed (2026-12-02) | |
+| E2t24 | Analysing | A loading bar while a page moves in place, and a line when it did not load, as an islands app on this stack shows them (2026-12-02) | |
+| E2t25 | To merge | The first admin made through a one-time link the command line prints, no password on the command line; the task's welcome mail sent before its process ends (2026-12-02) | |
+| E2t26 | Testing | The async patterns written down (`docs/async.md`), and the WASM's budget, today's sizes measured once (2026-12-02) | |

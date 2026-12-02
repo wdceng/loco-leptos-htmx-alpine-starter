@@ -15,6 +15,7 @@ Read by `/deps-check`. Three workspaces, each with its own lock: the root (`Carg
 - `sqlx`: the app's own queries (`sqlx::query!` on `sql::pool`), beside Sea-ORM's; its version is the one Sea-ORM asks for.
 - `lettre`: the mail's boot checks (`src/settings.rs`, `src/deploy_checks.rs`) and Loco's mailer.
 - `image`: the avatar (`src/uploads.rs`), its decoding limits.
+- `icu_normalizer`, `idna`: a name in NFC (`users::composed`), an address's domain in ASCII (`users::normalized_email`); both already built for validator, lettre and url.
 - `tower_governor`, `governor`: the rate limits (`src/middleware/rate_limit.rs`).
 - `thirtyfour`: the browser tests (`e2e/`).
 

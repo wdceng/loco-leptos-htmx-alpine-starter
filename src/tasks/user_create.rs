@@ -1,13 +1,15 @@
-use loco_rs::prelude::*;
+use loco_rs::{config::WorkerMode, prelude::*};
 
 use crate::{
     mailers::auth::AuthMailer,
     models::{
         _entities::users,
         roles::Role,
-        users::{RegisterParams, name_or_email_problem, password_problem},
+        users::{
+            RESET_TOKEN_EXPIRATION_MIN, RegisterParams, name_or_email_problem, password_problem,
+        },
     },
-    sql,
+    secret, sql,
 };
 
 pub struct UserCreate;
@@ -16,7 +18,7 @@ impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: "Create a new user with email, name, and password, and an optional role (member or admin). Sends welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\" role:admin".to_string(),
+            detail: "Create a new user with email and name, and an optional role (member or admin). Without a password (the first admin's way) it prints a one-time link to set one, valid 30 minutes, and sends no mail; with one, it sends the welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:admin@example.com name:\"Jane Doe\" role:admin\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\"".to_string(),
         }
     }
     async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
@@ -26,9 +28,11 @@ impl Task for UserCreate {
         let name = vars
             .cli_arg("name")
             .map_err(|_| Error::string("name is mandatory"))?;
-        let password = vars
-            .cli_arg("password")
-            .map_err(|_| Error::string("password is mandatory"))?;
+        // Optional: without it the account gets a password nobody is shown,
+        // and the task prints a one-time link to set one, so no password is
+        // typed on the command line, kept in its history (as an islands app
+        // on this stack makes its first admin).
+        let password = vars.cli_arg("password").ok();
         // Optional: `role:admin` makes the first admin; a sign-up is a
         // member (src/models/roles.rs).
         let role = match vars.cli_arg("role") {
@@ -36,16 +40,25 @@ impl Task for UserCreate {
                 .ok_or_else(|| Error::string(&format!("role:{word} is not a role")))?,
             Err(_) => Role::Member,
         };
+        // The link's way is the first admin's alone: its mailed code checks
+        // the mailbox at every sign-in, which a member's sign-in does not,
+        // so a member keeps the welcome mail's check.
+        if password.is_none() && role != Role::Admin {
+            return Err(Error::string(
+                "password is mandatory for a member; leave it out for role:admin alone",
+            ));
+        }
         // The same rules as the register route.
-        if let Some(problem) =
-            password_problem(password).or_else(|| name_or_email_problem(name, email))
+        if let Some(problem) = password
+            .and_then(password_problem)
+            .or_else(|| name_or_email_problem(name, email))
         {
             return Err(Error::string(&problem));
         }
 
         let register_params = RegisterParams {
             email: email.to_owned(),
-            password: password.to_owned(),
+            password: password.map_or_else(secret::fresh, str::to_owned),
             name: name.to_owned(),
         };
 
@@ -74,31 +87,11 @@ impl Task for UserCreate {
             .await
             .map_err(|err| Error::string(&format!("Failed to give the role. err: {err}")))?;
 
-        // Set email verification sent (same as register controller)
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_pid = user_pid,
-                    "could not set email verification"
-                );
-                Error::string("Failed to set email verification")
-            })?;
-
-        // Send welcome email (same as register controller)
-        AuthMailer::send_welcome(app_context, &user)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_pid = user_pid,
-                    "could not send welcome email"
-                );
-                Error::string("Failed to send welcome email")
-            })?;
+        let user = if password.is_some() {
+            welcomed(app_context, user, &user_pid).await?
+        } else {
+            given_a_link(app_context, user, &user_pid).await?
+        };
 
         tracing::info!(
             message = "User creation task completed successfully",
@@ -106,15 +99,93 @@ impl Task for UserCreate {
             "user creation task finished"
         );
 
-        println!("✅ User created successfully!");
-        println!("   Email: {}", user.email);
-        println!("   Name: {}", user.name);
-        println!("   PID: {}", user.pid);
-        // Said, so a mistyped role shows at once: since Loco 1.3 an
-        // argument without its colon (`role admin`) reaches the task
-        // unread, and the user is a member.
-        println!("   Role: {}", role.as_str());
+        for line in said(app_context, &user, role, password.is_none())? {
+            println!("{line}");
+        }
 
         Ok(())
     }
+}
+
+/// What the task prints once the account is made: who, its role (said, so
+/// a mistyped role shows at once: since Loco 1.3 an argument without its
+/// colon, `role admin`, reaches the task unread, and the user is a member),
+/// and, made without a password, the one-time link to set one.
+///
+/// # Errors
+/// A link asked for and the user has no reset token.
+pub fn said(
+    ctx: &AppContext,
+    user: &users::Model,
+    role: Role,
+    linked: bool,
+) -> Result<Vec<String>> {
+    let mut lines = vec![
+        "✅ User created successfully!".to_string(),
+        format!("   Email: {}", user.email),
+        format!("   Name: {}", user.name),
+        format!("   PID: {}", user.pid),
+        format!("   Role: {}", role.as_str()),
+    ];
+    if linked {
+        lines.push(format!(
+            "   Set the password with this link, valid {RESET_TOKEN_EXPIRATION_MIN} minutes, once (a new one from /forgot):"
+        ));
+        lines.push(format!("   {}", AuthMailer::reset_link(ctx, user)?));
+    }
+    Ok(lines)
+}
+
+/// The welcome mail and its verification, as the register route does, the
+/// mail sent before the task's process ends: Loco's background mode would
+/// queue it on a task the process ends before (loco-rs 1.3.1,
+/// bgworker/mod.rs), so the account stayed unverified.
+async fn welcomed(ctx: &AppContext, user: users::Model, user_pid: &str) -> Result<users::Model> {
+    let user = user
+        .into_active_model()
+        .set_email_verification_sent(&ctx.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(
+                message = err.to_string(),
+                user_pid = user_pid,
+                "could not set email verification"
+            );
+            Error::string("Failed to set email verification")
+        })?;
+    let mut now = ctx.clone();
+    now.config.workers.mode = WorkerMode::ForegroundBlocking;
+    AuthMailer::send_welcome(&now, &user).await.map_err(|err| {
+        tracing::error!(
+            message = err.to_string(),
+            user_pid = user_pid,
+            "could not send welcome email"
+        );
+        Error::string(&format!(
+            "The account was made, but its welcome email failed ({err}): send it again from /verify"
+        ))
+    })?;
+    Ok(user)
+}
+
+/// The first admin's way: the address counted as verified (typed by the
+/// maintainer on the server; an admin's mailed code checks the mailbox at
+/// every sign-in), a reset token given for the printed link. No mail.
+async fn given_a_link(
+    ctx: &AppContext,
+    user: users::Model,
+    user_pid: &str,
+) -> Result<users::Model> {
+    let user = user.into_active_model().verified(&ctx.db).await?;
+    user.into_active_model()
+        .set_forgot_password_sent(&ctx.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(
+                message = err.to_string(),
+                user_pid = user_pid,
+                "could not give the link"
+            );
+            Error::string("Failed to give the link to set the password")
+        })
 }

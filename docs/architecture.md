@@ -494,13 +494,8 @@ the CLI for `loco new`, which is done.
   `src/models/_entities/`. Model logic goes in `src/models/*.rs`.
 - A config change to policy (headers, timeout, rate limit, cache, CSP)
   must update `tests/config.rs` too.
-- Nothing blocks an async thread: no `std::fs`, `std::thread::sleep` or
-  long-held `std::sync::Mutex` in a handler, or every request on that
-  thread waits. Use `tokio::fs` and `tokio::time::sleep`; CPU work goes
-  through `spawn_blocking` under a cap, its permit moved into the blocking
-  task (`src/hashing.rs`, `src/uploads.rs`). A lock held across an
-  `.await` is a `tokio::sync::Mutex`. Reads at boot (`src/assets.rs`) are
-  fine.
+- Async work: which Tokio tool for which job, where each is used, and its
+  gotchas: `docs/async.md`.
 
 ## Known Gaps
 
@@ -517,7 +512,6 @@ the CLI for `loco new`, which is done.
   dead link fails a test instead of reaching a visitor.
 - The `ts-rs` TypeScript export in `src/dtos/` is commented out until a
   TypeScript consumer exists.
-- No island ships. The first one is yours.
 
 ## Crates
 

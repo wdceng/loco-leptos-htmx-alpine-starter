@@ -182,10 +182,20 @@ Run a task; `cargo loco task` lists them:
 cargo loco task
 ```
 
-The first admin, from the command line alone (`src/models/roles.rs`):
+The first admin, from the command line alone (`src/models/roles.rs`); no
+password typed, so none lands in the shell's history: it prints a link
+that sets one, valid 30 minutes, once (a lost one: a new one from
+`/forgot`). An admin's alone: a member needs `password:`, its address
+checked by the welcome mail:
 
 ```bash
-cargo loco task user:create email:admin@example.com name:Admin password:a-long-password role:admin
+cargo loco task user:create email:admin@example.com name:Admin role:admin
+```
+
+A member with a password, the welcome mail sent and its address to verify:
+
+```bash
+cargo loco task user:create email:user@example.com name:User password:a-long-password
 ```
 
 Migrations also run on every start, so you rarely need `migrate`. The
@@ -279,9 +289,22 @@ ones. Kept apart, both can run at once: give the release one
 You get `target/release/app`, `target/release/hash.txt` and
 `target/site-release/`.
 
-Size, for reference: with no island the wasm is about 28 KB gzipped. The
-first island brings in the Leptos runtime, about 52 KB gzipped. More islands
-cost much less, and a lazy one only on the pages that render it.
+### WASM size
+
+Each file's size, raw and gzipped (Caddy sends gzip or zstd), from a
+release build of the browser half alone; never while a watch loop runs:
+
+```bash
+LEPTOS_HASH_FILES=true LEPTOS_SITE_ROOT=target/site-release cargo leptos build --release --split --frontend-only && for f in target/site-release/pkg/*.wasm target/site-release/pkg/*.js; do printf '%-70s %8s raw %8s gzip\n' "$f" "$(wc -c <"$f")" "$(gzip -9c "$f" | wc -c)"; done
+```
+
+The budget, today's sizes (2026-12-02, gzipped): the main `app.<hash>.wasm`
+60 KB, its JS glue 6.4 KB, the lazy `IslandsCheck` chunk 9.4 KB, the split
+loader 0.9 KB. A change that grows the main file past it says why in its
+plan, and the budget moves with a dated line in `docs/decisions.md`.
+
+- **A lazy chunk's browser calls stay in the main file:** Leptos's split keeps every `web-sys` import in the main WASM, so a `web-sys` feature costs every page.
+- With no island the WASM is about 28 KB gzipped; the first brings in the Leptos runtime, about 52 KB. More islands cost much less, and a lazy one only on the pages that render it.
 
 ### For a Linux server
 
