@@ -645,6 +645,12 @@ change of mind gets a new line, and the old one moves to
   read from Leptos and htmx are in `jsconfig.types.d.ts`, which no browser
   loads. A wrong event field or a `null` element fails the lint, not a
   browser run. Node still runs checks only.
+- 2026-12-02: **The helpers and the scripts have unit tests of their
+  own:** `tests/js/` on Node's own test runner (`npm test`, in `npm run
+  lint`), each helper run against a page of its own; `tests/scripts.rs`
+  in the suite, the scripts' own lines run in bash on copies. Prettier
+  (3.10.1, `npm run format:check`) keeps the JS, JSON and CSS in one
+  style. As an islands app on this stack checks its own.
 - 2026-11-17: **A page's name is written once, in `views/pages.rs`,**
   its title and its heading read from it, and a link that names the
   page. Six pages wrote it twice and the forgotten password's page named

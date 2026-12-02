@@ -341,6 +341,48 @@ cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --featu
 It fails if a server-only dependency leaks out of the `ssr` gate, and it's
 the only pass that sees the islands.
 
+### The hand-written JS's unit tests
+
+`public/js/`'s two helpers run on Node's own test runner, each against a
+page of its own (`tests/js/script.mjs`): the safe-area mark at each angle
+and size, the islands woken once, freed once, a moved one kept. `npm run
+lint` runs them too:
+
+```bash
+npm test
+```
+
+### The scripts' own tests
+
+`tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
+doesn't know, a full run's two halves each bar whole, a lane's summary,
+an emulator's crash, and `e2e/full.sh`'s lines to the results log, each
+script's own lines run in bash on copies; no site, browser or device.
+
+### Format
+
+Prettier over the JS, JSON and CSS (`.prettierrc`; `.prettierignore`
+leaves out the vendored, generated and tool-written files). The check,
+which `npm run lint` runs too:
+
+```bash
+npm run format:check
+```
+
+The fix, a diff to read before its commit:
+
+```bash
+npm run format
+```
+
+### The results log
+
+Each run's verdict, a line on the test machine (named in
+`CLAUDE.local.md`): the hash, the suite or the lane, green or red, the
+count; a full run's lines written by `e2e/full.sh`. A script's exit code
+is no verdict where it exits 0 with failures (`run.sh`): its summary
+lines are.
+
 ### An island freed as it leaves
 
 Leptos 0.9 keeps an island's state behind `$$dispose` on its element, and

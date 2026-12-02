@@ -12,7 +12,9 @@
 //    options overload (145 on Android), and every swap failed. htmx 4.0.1's
 //    own fix for #4147 failed there too (#4182), undone in 4.0.2. Remove
 //    once Chrome 156 is below the low bar.
-delete /** @type {{ parseHTMLUnsafe?: unknown }} */ (Document).parseHTMLUnsafe;
+delete (
+  /** @type {{ parseHTMLUnsafe?: unknown }} */ (Document).parseHTMLUnsafe
+);
 
 // In blocks, so these consts stay out of the page's global scope.
 {
