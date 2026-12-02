@@ -130,8 +130,9 @@ Clippy on the browser half:
 cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
 ```
 
-The stylesheet by ESLint, then the two helpers in `public/js/` by
-TypeScript (`jsconfig.json`; `npm install` once, Node 24+):
+The stylesheet, the JS and the JSON by ESLint (`eslint.config.mjs`), the
+two helpers in `public/js/` by TypeScript (`jsconfig.json`), then the JS
+unit tests and Prettier's check (`npm install` once, Node 24+):
 
 ```bash
 npm run lint

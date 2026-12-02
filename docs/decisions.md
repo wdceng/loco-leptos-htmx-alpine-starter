@@ -767,7 +767,10 @@ change of mind gets a new line, and the old one moves to
   parser), with its lint on. In the checks, `npm run lint`: ESLint with a
   Tailwind-aware parser, for unknown properties and features too new for
   Baseline, which Tailwind's build passes silently. Node runs this check
-  only; the build still needs none.
+  only; the build still needs none. Since 2026-12-02 ESLint reads the JS
+  (`@eslint/js`'s recommended set, the helpers as classic scripts with a
+  page's globals, the tests as Node's modules) and the JSON (`@eslint/json`)
+  too, as an islands app on this stack lints its own.
 - 2026-10-21: **One job, one implementation is Rule no. 1,** first in
   CLAUDE.md, and a one-job break that could come back gets a guard in
   `tests/one_job.rs`. An islands app on this stack drifted into three
