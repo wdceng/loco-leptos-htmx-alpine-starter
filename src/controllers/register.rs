@@ -23,7 +23,7 @@ use serde::Deserialize;
 use crate::{
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
-    models::users::{self, RegisterParams, name_or_email_problem, password_problem},
+    models::users::{self, RegisterParams, sign_up_problem},
     render::render_private_page,
     views::{
         layout::{LANG, PageMeta},
@@ -77,9 +77,7 @@ async fn submit(
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    if let Some(problem) =
-        password_problem(&form.password).or_else(|| name_or_email_problem(&form.name, &form.email))
-    {
+    if let Some(problem) = sign_up_problem(&form.name, &form.email, &form.password) {
         let (name, email) = (form.name, form.email);
         return render_private_page(
             &ctx,

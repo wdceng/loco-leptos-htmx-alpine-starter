@@ -448,6 +448,12 @@ async fn a_failed_post_keeps_the_form_and_says_so() {
                 Value::from("long enough to pass"),
                 "{what}: what was typed kept"
             );
+            // Nothing swapped, so the focus stays where the visitor had it.
+            assert_eq!(
+                page.eval("return document.activeElement?.id").await?,
+                Value::from("password"),
+                "{what}: the focus kept"
+            );
             assert_eq!(
                 page.eval("return window.__posts").await?,
                 Value::from(1),
@@ -935,6 +941,22 @@ async fn a_gateway_error_loads_the_link_plainly() {
             &page,
             "return new Response('<!doctype html><title>502</title><h1>Bad gateway</h1>',
                  { status: 502, headers: { 'Content-Type': 'text/html' } });",
+        )
+        .await
+    })
+    .await;
+}
+
+/// A gateway's page with a status the region shows (a 500 from in front of
+/// the app, naming no build) loads the link plainly, never an empty page
+/// (`answer_build`, src/islands.rs).
+#[tokio::test]
+async fn a_gateways_page_with_a_page_status_loads_the_link_plainly() {
+    browse(|page| async move {
+        loads_plainly(
+            &page,
+            "return new Response('<!doctype html><title>500</title><h1>Origin error</h1>',
+                 { status: 500, headers: { 'Content-Type': 'text/html' } });",
         )
         .await
     })

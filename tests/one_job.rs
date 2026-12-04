@@ -154,6 +154,66 @@ fn no_mail_names_loco() {
     );
 }
 
+/// A field's label is `LABEL`: its look was written out in thirteen labels
+/// until 2026-12-05. No code line outside views/layout.rs spells it.
+#[test]
+fn a_label_looks_one_way() {
+    let found: Vec<String> = files()
+        .into_iter()
+        .filter(|(relative, _)| relative != "views/layout.rs")
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| line.contains("block font-semibold"))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a label's look outside LABEL:\n{}",
+        found.join("\n")
+    );
+}
+
+/// Colours by role alone (style/tailwind.css, docs/look.md): the buttons'
+/// `text-white`, the dialog's `gray-950/40` and the page's missing
+/// background were outside the roles until 2026-12-05. No code line in
+/// src/ names Tailwind's white, black or a palette step.
+#[test]
+fn colours_are_roles() {
+    const PALETTE: [&str; 22] = [
+        "slate", "gray", "zinc", "neutral", "stone", "red", "orange", "amber", "yellow", "lime",
+        "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple",
+        "fuchsia", "pink", "rose",
+    ];
+    let off_role = |line: &str| {
+        line.split(|c: char| c.is_whitespace() || c == '"')
+            .any(|class| {
+                class.ends_with("-white")
+                    || class.ends_with("-black")
+                    || PALETTE.iter().any(|name| {
+                        class
+                            .split_once(&format!("-{name}-"))
+                            .is_some_and(|(_, step)| step.starts_with(|c: char| c.is_ascii_digit()))
+                    })
+            })
+    };
+    let found: Vec<String> = files()
+        .into_iter()
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| off_role(line))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a colour outside the roles:\n{}",
+        found.join("\n")
+    );
+}
+
 /// A password is set by `Session::set_password` alone, in one write with
 /// the sessions it ends: the reset page, the account page and the API each
 /// called Loco's `reset_password` and ended the sessions in a second write,
@@ -311,6 +371,20 @@ fn a_move_is_one_list_of_htmxs_request_attributes() {
         "{}'s request attributes and `OWN_REQUEST` (src/islands.rs)",
         htmx.display()
     );
+    // The glue's `HX`, what it processes when added later: the request
+    // attributes, plus a trigger, links (`a[href]`) and forms. It lacked
+    // `hx-query` until 2026-12-05.
+    let glue = read(&root.join("public/js/htmx-islands.js"));
+    let mut hx = glue
+        .split_once("const HX =")
+        .and_then(|(_, rest)| rest.split_once(';'))
+        .map(|(list, _)| bracketed(list))
+        .unwrap_or_else(|| panic!("public/js/htmx-islands.js: no `HX` list"));
+    hx.retain(|name| name != "hx-trigger" && name != "href");
+    assert_eq!(
+        hx, ours,
+        "public/js/htmx-islands.js's `HX` and `OWN_REQUEST` (src/islands.rs)"
+    );
 }
 
 /// Structured data is the shell's one block (`PageMeta::structured`), its
@@ -402,6 +476,13 @@ fn every_form_is_sent_in_the_one_sending_state() {
         "x-bind:disabled=\"sending\"",
         &[],
         "the form's `aria-busy` and the `busy:` variant, `BusyForm` (views/layout.rs)",
+    );
+    // A shrinking picture's hold, its one other use, marks the form for
+    // the same `busy:` look (2026-12-05).
+    assert_one_home(
+        "set_disabled(",
+        &["islands/shrink.rs"],
+        "the shrink's hold (islands/shrink.rs), its form marked for the `busy:` look",
     );
 }
 

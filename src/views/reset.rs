@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use crate::{
     controllers::reset::PATH,
     models::users::{PASSWORD_MAX, PASSWORD_MIN, RESET_TOKEN_EXPIRATION_MIN},
-    views::layout::{BUTTON, BusyForm, FIELD, LEAD, Notice, ProblemLine, TITLE},
+    views::layout::{BUTTON, BusyForm, CLEARS, FIELD, LABEL, LEAD, Notice, ProblemLine, TITLE},
 };
 
 /// The `id` of the line saying why the password was refused.
@@ -39,7 +39,7 @@ pub fn ResetForm(token: String, problem: Option<String>) -> impl IntoView {
             <ProblemLine id=PASSWORD_PROBLEM problem shown="invalid" />
             <BusyForm action=PATH>
                 <input type="hidden" name="token" value=token />
-                <label for="password" class="block font-semibold">"New password"</label>
+                <label for="password" class=LABEL>"New password"</label>
                 <input
                     id="password"
                     name="password"
@@ -51,7 +51,7 @@ pub fn ResetForm(token: String, problem: Option<String>) -> impl IntoView {
                     maxlength=PASSWORD_MAX
                     aria-invalid=refused.then_some("true")
                     aria-describedby=refused.then_some(PASSWORD_PROBLEM)
-                    x-on:change="invalid = !$el.checkValidity()"
+                    x-on:change=CLEARS
                     x-bind:aria-invalid="invalid"
                     class=FIELD
                 />

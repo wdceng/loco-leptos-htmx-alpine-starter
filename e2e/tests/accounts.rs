@@ -230,8 +230,13 @@ async fn a_picture_the_shrink_cant_better_goes_as_it_was_and_the_last_chosen_goe
         .await?;
         let field = "document.getElementById('avatar').files[0]";
         let button = "document.querySelector(\"form[action='/account/avatar'] button[type=submit]\")";
+        // Released: the buttons back in use, the form's mark gone, so the
+        // busy look with it (style/tailwind.css).
         let done = |freed: u32| {
-            format!("return window.__held === {freed} && window.__freed === {freed} && !{button}.disabled")
+            format!(
+                "return window.__held === {freed} && window.__freed === {freed} && !{button}.disabled
+                    && !{button}.form.hasAttribute('data-shrinking')"
+            )
         };
 
         // A small JPEG, left as it is.

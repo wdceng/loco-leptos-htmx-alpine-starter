@@ -16,26 +16,17 @@ use leptos::{
 };
 
 use crate::views::{
-    layout::{BUTTON, LEAD, TITLE},
+    layout::{BUTTON, LEAD, QUIET_BUTTON, TITLE},
     pages,
 };
 
 /// The dialog's box: centred by the browser in the top layer over a dim
 /// veil, a form's width, 384px at most, 16px inside the screen; taller than
 /// the screen, it scrolls inside itself, never the page behind it.
-pub const DIALOG: &str = "m-auto w-[min(100%-2rem,24rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-md border border-ink-muted bg-surface p-6 text-ink backdrop:bg-gray-950/40";
+pub const DIALOG: &str = "m-auto w-[min(100%-2rem,24rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-md border border-ink-muted bg-surface p-6 text-ink backdrop:bg-veil";
 
 /// A dialog's heading.
 pub const DIALOG_TITLE: &str = "text-xl font-bold tracking-tight";
-
-/// A button beside a form's main one that leaves without doing it: a
-/// dialog's "Cancel". The main button's height, its outline alone.
-pub const QUIET_BUTTON: &str =
-    "mt-6 min-h-11 rounded-md border border-ink-muted px-4 py-2 font-semibold text-ink";
-
-/// The main button of a step that can't be undone: `BUTTON`'s shape in the
-/// danger colour, its busy look too.
-pub const DANGER_BUTTON: &str = "mt-6 min-h-11 rounded-md bg-danger px-4 py-2 font-semibold text-white transition-opacity busy:pointer-events-none busy:opacity-60 busy:delay-200";
 
 /// The attributes of a button that opens `dialog`, the one way a [`Dialog`]
 /// opens: the browser's own command, modal (`commandfor`,
@@ -147,7 +138,7 @@ pub fn PartsPage() -> impl IntoView {
 #[component]
 pub fn Badge(count: u32, #[prop(into)] what: String) -> impl IntoView {
     view! {
-        <span class="inline-flex min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-sm font-semibold text-white">
+        <span class="inline-flex min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-sm font-semibold text-on-primary">
             {count}
             <span class="sr-only">{format!(" {what}")}</span>
         </span>

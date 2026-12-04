@@ -122,19 +122,46 @@ pub fn password_problem(password: &str) -> Option<String> {
 /// is taken. The name as [`one_line_text`] makes it, as it is saved.
 #[must_use]
 pub fn name_or_email_problem(name: &str, email: &str) -> Option<String> {
+    name_or_email_refusal(name, email).map(|(_, line)| line)
+}
+
+/// A sign-up's field a rule refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignUpField {
+    Name,
+    Email,
+    Password,
+}
+
+/// The first rule a sign-up breaks, its field and why: the password's,
+/// then the name's, then the email's; `None` when it keeps them all.
+#[must_use]
+pub fn sign_up_problem(
+    name: &str,
+    email: &str,
+    password: &str,
+) -> Option<(SignUpField, String)> {
+    password_problem(password)
+        .map(|line| (SignUpField::Password, line))
+        .or_else(|| name_or_email_refusal(name, email))
+}
+
+/// [`name_or_email_problem`] with the field it names.
+fn name_or_email_refusal(name: &str, email: &str) -> Option<(SignUpField, String)> {
     let details = Validator {
         name: one_line_text(name),
         email: email.to_owned(),
     };
     let errors = Validate::validate(&details).err()?;
     let fields = errors.field_errors();
-    let first = ["name", "email"].iter().find_map(|field| {
-        fields
-            .get(*field)
-            .and_then(|errors| errors.first())
-            .and_then(|error| error.message.as_deref().map(str::to_owned))
-    });
-    Some(first.unwrap_or_else(|| errors.to_string()))
+    let (field, refused) = [("name", SignUpField::Name), ("email", SignUpField::Email)]
+        .into_iter()
+        .find_map(|(key, field)| fields.get(key).map(|refused| (field, refused)))?;
+    let line = refused
+        .first()
+        .and_then(|error| error.message.as_deref().map(str::to_owned))
+        .unwrap_or_else(|| errors.to_string());
+    Some((field, line))
 }
 
 #[derive(Debug, Deserialize, Serialize)]
