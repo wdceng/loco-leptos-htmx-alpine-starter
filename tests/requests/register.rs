@@ -148,7 +148,11 @@ async fn a_bad_name_or_email_is_refused_with_its_reason() {
                     r#"aria-invalid="true""#,
                     r#"aria-describedby="sign-up-problem""#,
                 ] {
-                    assert_eq!(input.contains(mark), id == field, "{email}: {id}: {mark}: {input}");
+                    assert_eq!(
+                        input.contains(mark),
+                        id == field,
+                        "{email}: {id}: {mark}: {input}"
+                    );
                 }
             }
             assert!(

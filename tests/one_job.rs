@@ -183,8 +183,8 @@ fn a_label_looks_one_way() {
 fn colours_are_roles() {
     const PALETTE: [&str; 22] = [
         "slate", "gray", "zinc", "neutral", "stone", "red", "orange", "amber", "yellow", "lime",
-        "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple",
-        "fuchsia", "pink", "rose",
+        "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia",
+        "pink", "rose",
     ];
     let off_role = |line: &str| {
         line.split(|c: char| c.is_whitespace() || c == '"')

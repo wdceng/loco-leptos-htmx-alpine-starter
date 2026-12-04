@@ -310,11 +310,16 @@ macro_rules! busy_look {
 
 /// A form's submit button, with the busy look. Never `disabled`, which
 /// drops the button's name and value from the post.
-pub const BUTTON: &str = concat!(button_shape!(), " bg-primary text-on-primary ", busy_look!());
+pub const BUTTON: &str = concat!(
+    button_shape!(),
+    " bg-primary text-on-primary ",
+    busy_look!()
+);
 
 /// The main button of a step that can't be undone: [`BUTTON`] in the
 /// danger colour, its busy look too.
-pub const DANGER_BUTTON: &str = concat!(button_shape!(), " bg-danger text-on-danger ", busy_look!());
+pub const DANGER_BUTTON: &str =
+    concat!(button_shape!(), " bg-danger text-on-danger ", busy_look!());
 
 /// A button beside a form's main one that leaves without doing it: a
 /// dialog's "Cancel". The main button's shape, its outline alone.

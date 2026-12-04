@@ -136,11 +136,7 @@ pub enum SignUpField {
 /// The first rule a sign-up breaks, its field and why: the password's,
 /// then the name's, then the email's; `None` when it keeps them all.
 #[must_use]
-pub fn sign_up_problem(
-    name: &str,
-    email: &str,
-    password: &str,
-) -> Option<(SignUpField, String)> {
+pub fn sign_up_problem(name: &str, email: &str, password: &str) -> Option<(SignUpField, String)> {
     password_problem(password)
         .map(|line| (SignUpField::Password, line))
         .or_else(|| name_or_email_refusal(name, email))
