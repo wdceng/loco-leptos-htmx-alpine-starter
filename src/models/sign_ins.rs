@@ -59,10 +59,15 @@ pub enum Checked {
     /// Wrong, `left` tries left; `tell` when it was the account's
     /// [`FREE_TRIES`]th wrong code in a row, the one the person is mailed
     /// about.
-    Wrong { left: i64, tell: bool },
+    Wrong {
+        left: i64,
+        tell: bool,
+    },
     /// No tries left, or the sign-in ran out: the sign-in closed, the
     /// password again; `tell` as for a wrong one.
-    Spent { tell: bool },
+    Spent {
+        tell: bool,
+    },
 }
 
 impl SignIn {

@@ -117,7 +117,11 @@ async fn a_live_link_is_kept_and_not_mailed_again() {
             .form(&serde_json::json!({ "token": token, "password": "a-new-password" }))
             .await;
         assert_eq!(done.status_code(), 200);
-        assert!(done.text().contains("Your password is changed"), "{}", done.text());
+        assert!(
+            done.text().contains("Your password is changed"),
+            "{}",
+            done.text()
+        );
     })
     .await;
 }

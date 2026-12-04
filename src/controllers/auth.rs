@@ -165,8 +165,7 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
 #[debug_handler]
 async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
     let user = users::Model::find_by_password(&ctx.db, &params.email, &params.password).await?;
-    let Some(user) = user.filter(|user| user.email_verified_at.is_some())
-    else {
+    let Some(user) = user.filter(|user| user.email_verified_at.is_some()) else {
         // Which of the three it was stays out of the log: the address is
         // personal data, and the count is what matters.
         return unauthorized("login refused");

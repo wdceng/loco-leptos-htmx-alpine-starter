@@ -108,7 +108,10 @@ async fn resend(
         .filter(|user| user.email_verified_at.is_none());
     if let Some(user) = unverified {
         if users::Model::link_mailed_lately(user.email_verification_sent_at) {
-            tracing::info!(pid = user.pid.to_string(), "verification mail sent lately, none again");
+            tracing::info!(
+                pid = user.pid.to_string(),
+                "verification mail sent lately, none again"
+            );
         } else {
             let (user, token) = user
                 .into_active_model()

@@ -74,7 +74,10 @@ async fn submit(
     let user = users::Model::find_by_email_if_any(&ctx.db, &form.email).await?;
     if let Some(user) = user {
         if users::Model::link_mailed_lately(user.reset_sent_at) {
-            tracing::info!(pid = user.pid.to_string(), "reset link sent lately, none again");
+            tracing::info!(
+                pid = user.pid.to_string(),
+                "reset link sent lately, none again"
+            );
         } else {
             let (user, token) = user
                 .into_active_model()

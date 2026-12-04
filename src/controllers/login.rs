@@ -112,8 +112,7 @@ async fn submit(
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
     let user = users::Model::find_by_password(&ctx.db, &form.email, &form.password).await?;
-    let Some(user) = user.filter(|user| user.email_verified_at.is_some())
-    else {
+    let Some(user) = user.filter(|user| user.email_verified_at.is_some()) else {
         // Which of the three it was stays out of the log: the address is
         // personal data, and the count is what matters.
         tracing::info!("sign-in refused");
@@ -166,7 +165,10 @@ async fn open_session(
         .map_err(Error::wrap)?;
     // A new password since the check: the password step again.
     let Some((secret, _)) = opened else {
-        tracing::info!(pid = user.pid.to_string(), "sign-in outrun by a new password");
+        tracing::info!(
+            pid = user.pid.to_string(),
+            "sign-in outrun by a new password"
+        );
         return to_password(ctx);
     };
     auth_events::record(pool, user.id, Event::SignedIn)

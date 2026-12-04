@@ -8,8 +8,8 @@ use app::{
 };
 use chrono::{Duration, Utc};
 use loco_rs::{app::AppContext, testing::prelude::*};
-use sqlx::SqlitePool;
 use serial_test::serial;
+use sqlx::SqlitePool;
 
 /// The browser every test session is opened in.
 const BROWSER: &str = "Firefox on a Mac";
