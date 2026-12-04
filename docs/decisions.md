@@ -456,6 +456,32 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-05: **A password is set in one write, with what it ends**
+  (`Session::set_password`): the hash first, then the password, the
+  link's token used up, the sessions, the sign-ins and the event in one
+  `sql::write`, on the reset page, the account page and the API alike.
+  Loco's `reset_password` stays as made, called by none (guarded). A
+  session opens only while the password checked is still the account's.
+  The code step's wait, try and record are one write too, so codes posted
+  at once go one after another.
+- 2026-12-05: **Reset and verification tokens kept as their digests,**
+  as sessions are: a copy of the database opens no link. The token is in
+  the mail or the task's printed line alone. A link is mailed at most
+  once in 30 minutes an account (`LINK_MAIL_MINUTES`), so whoever knows an
+  address can't replace a live link or fill the inbox; with digests the
+  live link can't be mailed again, so within the 30 minutes nothing goes.
+  Links mailed before the deploy stop working.
+- 2026-12-05: **An upload has its own time limit,** 110 s on the
+  server (`TimeLimit` in Loco's `timeout_request` place,
+  `settings.uploads.upload_seconds`) and 115 s in the browser
+  (`UPLOAD_CONFIG`, htmx's own being 60 s), every other request Loco's
+  15 s: a picture from a phone on mobile data was cut at 15 s. Under
+  Cloudflare's 125 s (its 524 page). As an islands app on this stack does it.
+- 2026-12-05: **A sign-up's insert decides a taken address** by the
+  email's unique index, no read before it: Loco's deferred transaction
+  could fail its write when another wrote between. Any other error is a
+  500, which keeps the form, never "check your mail" for a mail that
+  won't come.
 - 2026-12-02: **The first admin's password is never typed on the command
   line:** `user:create` without `password:` prints a one-time link to the
   reset page (30 minutes, once, a new one from `/forgot`), the address

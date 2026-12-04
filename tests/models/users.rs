@@ -4,7 +4,7 @@ use app::{
 };
 use chrono::{Duration, offset::Local};
 use insta::assert_debug_snapshot;
-use loco_rs::testing::prelude::*;
+use loco_rs::{model::ModelError, testing::prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue, IntoActiveModel};
 use serial_test::serial;
 
@@ -90,6 +90,33 @@ async fn handle_create_with_password_with_duplicate() {
     .await;
 
     assert_debug_snapshot!(new_user);
+}
+
+/// Two sign-ups of one address at once: one account, the other told it is
+/// taken, never a database error.
+#[tokio::test]
+#[serial]
+async fn two_sign_ups_of_one_address_at_once_make_one_account() {
+    let boot = boot_test::<App>()
+        .await
+        .expect("Failed to boot test application");
+    let db = &boot.app_context.db;
+    let params = RegisterParams {
+        email: "twice@example.com".to_string(),
+        password: "12341234".to_string(),
+        name: "Twice".to_string(),
+    };
+    let (first, second) = tokio::join!(
+        Model::create_with_password(db, &params),
+        Model::create_with_password(db, &params)
+    );
+    let mut results = [first, second];
+    results.sort_by_key(Result::is_err);
+    assert!(results[0].is_ok(), "{results:?}");
+    assert!(
+        matches!(results[1], Err(ModelError::EntityAlreadyExists)),
+        "{results:?}"
+    );
 }
 
 #[tokio::test]
@@ -203,12 +230,11 @@ async fn can_set_forgot_password_sent() {
     );
     assert!(user.reset_token.is_none(), "Expected no reset token");
 
-    let result = user
+    let (_, token) = user
         .into_active_model()
         .set_forgot_password_sent(&boot.app_context.db)
-        .await;
-
-    assert!(result.is_ok(), "Failed to set forgot password sent");
+        .await
+        .expect("Failed to set forgot password sent");
 
     let user = Model::find_by_pid(&boot.app_context.db, "11111111-1111-1111-1111-111111111111")
         .await
@@ -218,9 +244,19 @@ async fn can_set_forgot_password_sent() {
         user.reset_sent_at.is_some(),
         "Expected reset sent timestamp to be present"
     );
+    // The row keeps the token's digest: the token finds the account, what
+    // a copy of the database holds finds nothing.
+    let digest = app::secret::digest(&token);
+    assert_eq!(user.reset_token.as_deref(), Some(digest.as_str()));
     assert!(
-        user.reset_token.is_some(),
-        "Expected reset token to be present"
+        Model::find_by_reset_token(&boot.app_context.db, &token)
+            .await
+            .is_ok()
+    );
+    assert!(
+        Model::find_by_reset_token(&boot.app_context.db, &digest)
+            .await
+            .is_err()
     );
 }
 
@@ -299,6 +335,37 @@ async fn can_reset_password() {
         user.verify_password("new-password").await,
         "Password verification failed for new password"
     );
+}
+
+/// A sign-in's check: the account for its own password, none for a wrong
+/// one or an address with no account.
+#[tokio::test]
+#[serial]
+async fn find_by_password_finds_the_account_for_its_password_alone() {
+    let boot = boot_test::<App>()
+        .await
+        .expect("Failed to boot test application");
+    seed::<App>(&boot.app_context)
+        .await
+        .expect("Failed to seed database");
+    let db = &boot.app_context.db;
+
+    let found = Model::find_by_password(db, "user1@example.com", "12341234")
+        .await
+        .expect("read");
+    assert_eq!(
+        found.map(|user| user.pid.to_string()).as_deref(),
+        Some("11111111-1111-1111-1111-111111111111")
+    );
+    for (email, password) in [
+        ("user1@example.com", "wrong-password"),
+        ("nobody@example.com", "12341234"),
+    ] {
+        let found = Model::find_by_password(db, email, password)
+            .await
+            .expect("read");
+        assert!(found.is_none(), "{email}");
+    }
 }
 
 #[tokio::test]

@@ -61,21 +61,28 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     .await
 }
 
-/// `POST /forgot`: an account with the address gets the reset link; every
-/// post gets the same page.
+/// `POST /forgot`: an account with the address gets the reset link, unless
+/// one went within `LINK_MAIL_MINUTES`: that one stays the link that
+/// works, so nobody who knows the address can replace it before it is used.
+/// Every post gets the same page.
 async fn submit(
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    if let Ok(user) = users::Model::find_by_email(&ctx.db, &form.email).await {
-        let user = user
-            .into_active_model()
-            .set_forgot_password_sent(&ctx.db)
-            .await?;
-        AuthMailer::forgot_password(&ctx, &user).await?;
-        tracing::info!(pid = user.pid.to_string(), "reset link sent");
+    let user = users::Model::find_by_email_if_any(&ctx.db, &form.email).await?;
+    if let Some(user) = user {
+        if users::Model::link_mailed_lately(user.reset_sent_at) {
+            tracing::info!(pid = user.pid.to_string(), "reset link sent lately, none again");
+        } else {
+            let (user, token) = user
+                .into_active_model()
+                .set_forgot_password_sent(&ctx.db)
+                .await?;
+            AuthMailer::forgot_password(&ctx, &user, &token).await?;
+            tracing::info!(pid = user.pid.to_string(), "reset link sent");
+        }
     }
     render_private_page(&ctx, req, meta(), StatusCode::OK, || {
         view! { <ForgotSent /> }

@@ -64,6 +64,7 @@ pub async fn hash(password: &str) -> Result<String> {
 
 /// Whether `password` matches the stored `hashed`. False when the hash is
 /// malformed or its thread could not run.
+#[must_use]
 pub async fn verify(password: &str, hashed: &str) -> bool {
     let (password, hashed) = (password.to_owned(), hashed.to_owned());
     run(move || hash::verify_password(&password, &hashed))

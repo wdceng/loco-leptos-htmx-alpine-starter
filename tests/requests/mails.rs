@@ -32,6 +32,27 @@ pub fn unfolded(mail: &str) -> String {
         .replace("=3D", "=")
 }
 
+/// The token of the link to `path` (`/reset`, `/verify`) in the last mail
+/// sent: the row keeps only its digest, so the mail is where a test finds
+/// it, as the person does.
+pub fn mailed_token(ctx: &loco_rs::app::AppContext, path: &str) -> String {
+    let mails = ctx
+        .mailer
+        .as_ref()
+        .expect("stub mailer")
+        .deliveries()
+        .messages;
+    let mail = unfolded(mails.last().expect("a mail"));
+    mail.split(&format!("{path}?token="))
+        .nth(1)
+        .map(|rest| {
+            rest.chars()
+                .take_while(char::is_ascii_alphanumeric)
+                .collect()
+        })
+        .unwrap_or_else(|| panic!("no {path} link in:\n{mail}"))
+}
+
 /// The `text/html` part of a raw multipart message, with its transfer
 /// encoding undone, so the test reads what a mail client renders.
 pub fn html_part(mail: &str) -> String {

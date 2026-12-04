@@ -7,7 +7,7 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 use super::{
-    mails::{assert_from_the_configured_sender, html_part, subject},
+    mails::{assert_from_the_configured_sender, html_part, mailed_token, subject},
     prepare_data::{CSP, signs_in, without_nonce},
 };
 
@@ -55,7 +55,13 @@ async fn the_form_makes_an_account_and_mails_its_link() {
             .expect("the account");
         assert_eq!(user.name, "loco");
         assert!(user.email_verified_at.is_none(), "not verified yet");
-        let token = user.email_verification_token.expect("a verification token");
+        let token = mailed_token(&ctx, "/verify");
+        // The row keeps the token's digest, never the token: a copy of the
+        // database opens no link.
+        assert_eq!(
+            user.email_verification_token,
+            Some(app::secret::digest(&token))
+        );
         assert!(
             !signs_in(&request, email, "12341234").await,
             "unverified, no sign-in"

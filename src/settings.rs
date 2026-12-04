@@ -65,12 +65,23 @@ pub struct Settings {
 #[serde(deny_unknown_fields)]
 pub struct UploadsSettings {
     pub path: std::path::PathBuf,
+    /// An upload's time limit in seconds, its own past the config's
+    /// `timeout_request` (src/middleware/timeout.rs). Optional: 110 s.
+    #[serde(default = "default_upload_seconds")]
+    pub upload_seconds: u64,
+}
+
+/// An upload's limit when the config names none: a picture from a phone on
+/// mobile data, under the browser's 115 s (`UPLOAD_CONFIG`).
+const fn default_upload_seconds() -> u64 {
+    110
 }
 
 impl Default for UploadsSettings {
     fn default() -> Self {
         Self {
             path: "uploads".into(),
+            upload_seconds: default_upload_seconds(),
         }
     }
 }

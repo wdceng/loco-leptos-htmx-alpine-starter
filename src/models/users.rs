@@ -1,13 +1,14 @@
 use async_trait::async_trait;
 use chrono::{Duration, offset::Local};
 use loco_rs::{auth::jwt, hash, prelude::*};
+use sea_orm::SqlErr;
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 use uuid::Uuid;
 use validator::ValidationError;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
-use crate::hashing;
+use crate::{hashing, secret};
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
@@ -15,6 +16,22 @@ pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
 /// How long the welcome mail's verification link works; resending the mail
 /// is the way to a new one.
 pub const EMAIL_VERIFICATION_EXPIRATION_HOURS: i64 = 24;
+
+/// A new reset or verification link at most once in this many minutes an
+/// account ([`Model::link_mailed_lately`]): the link mailed stays the one
+/// that works, so whoever knows the address can neither replace it before
+/// it is used nor fill the inbox. A reset link lasts as long, so a live one
+/// is never replaced.
+pub const LINK_MAIL_MINUTES: i64 = 30;
+
+/// A fresh token for a mailed link, and what the row keeps of it: its
+/// digest (src/secret.rs), as for a session, so a copy of the database
+/// opens no link.
+fn link_token() -> (String, String) {
+    let token = secret::fresh();
+    let digest = secret::digest(&token);
+    (token, digest)
+}
 
 /// An email address as it is stored and looked up: lowercase, its domain in
 /// the ASCII form every mail server takes (UTS-46, as validator and lettre
@@ -206,6 +223,30 @@ impl Model {
         user.ok_or_else(|| ModelError::EntityNotFound)
     }
 
+    /// The account of `email`, if there is one; a database that can't
+    /// answer is an error, never "no account".
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub async fn find_by_email_if_any(
+        db: &DatabaseConnection,
+        email: &str,
+    ) -> ModelResult<Option<Self>> {
+        match Self::find_by_email(db, email).await {
+            Ok(user) => Ok(Some(user)),
+            Err(ModelError::EntityNotFound) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Whether a link of this kind went to the account within
+    /// [`LINK_MAIL_MINUTES`], `sent_at` its column
+    /// (`reset_sent_at`, `email_verification_sent_at`): then no new one.
+    #[must_use]
+    pub fn link_mailed_lately(sent_at: Option<DateTimeWithTimeZone>) -> bool {
+        sent_at.is_some_and(|sent_at| sent_at + Duration::minutes(LINK_MAIL_MINUTES) > Local::now())
+    }
+
     /// finds a user by the provided verification token
     ///
     /// The link works for [`EMAIL_VERIFICATION_EXPIRATION_HOURS`] while the
@@ -221,10 +262,13 @@ impl Model {
         db: &DatabaseConnection,
         token: &str,
     ) -> ModelResult<Self> {
+        if !secret::is_secret(token) {
+            return Err(ModelError::EntityNotFound);
+        }
         let user = users::Entity::find()
             .filter(
                 model::query::condition()
-                    .eq(users::Column::EmailVerificationToken, token)
+                    .eq(users::Column::EmailVerificationToken, secret::digest(token))
                     .build(),
             )
             .one(db)
@@ -286,10 +330,13 @@ impl Model {
     ///
     /// When could not find user by the given token or DB query error
     pub async fn find_by_reset_token(db: &DatabaseConnection, token: &str) -> ModelResult<Self> {
+        if !secret::is_secret(token) {
+            return Err(ModelError::EntityNotFound);
+        }
         let user = users::Entity::find()
             .filter(
                 model::query::condition()
-                    .eq(users::Column::ResetToken, token)
+                    .eq(users::Column::ResetToken, secret::digest(token))
                     .build(),
             )
             .one(db)
@@ -352,8 +399,29 @@ impl Model {
 
     /// Verifies whether the provided plain password matches the hashed
     /// password, on a blocking thread (`src/hashing.rs`).
+    #[must_use]
     pub async fn verify_password(&self, password: &str) -> bool {
         hashing::verify(password, &self.password).await
+    }
+
+    /// The account of `email` if `password` is its own; none otherwise,
+    /// after the same work either way: an address with no account is
+    /// checked against a dummy hash (`src/hashing.rs`), so the time does not
+    /// tell whether it is registered. The one way a sign-in checks a
+    /// password, the page's and the API's.
+    ///
+    /// # Errors
+    /// The database could not be read: an error, never "no account".
+    pub async fn find_by_password(
+        db: &DatabaseConnection,
+        email: &str,
+        password: &str,
+    ) -> ModelResult<Option<Self>> {
+        let Some(user) = Self::find_by_email_if_any(db, email).await? else {
+            hashing::verify_dummy(password).await;
+            return Ok(None);
+        };
+        Ok(user.verify_password(password).await.then_some(user))
     }
 
     /// Asynchronously creates a user with a password and saves it to the
@@ -373,33 +441,22 @@ impl Model {
             .map_err(|e| ModelError::Any(e.into()))?;
         let email = normalized_email(&params.email);
 
-        let txn = db.begin().await?;
-
-        if users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::Email, &email)
-                    .build(),
-            )
-            .one(&txn)
-            .await?
-            .is_some()
-        {
-            return Err(ModelError::EntityAlreadyExists {});
-        }
-
-        let user = users::ActiveModel {
+        // One insert, no read before it: the email's unique index decides a
+        // taken address, two sign-ups at once included. A transaction that
+        // read first would fail its write whenever another wrote between
+        // (`SQLITE_BUSY_SNAPSHOT`, src/sql.rs).
+        users::ActiveModel {
             email: ActiveValue::set(email),
             password: ActiveValue::set(password_hash),
             name: ActiveValue::set(one_line_text(&params.name)),
             ..Default::default()
         }
-        .insert(&txn)
-        .await?;
-
-        txn.commit().await?;
-
-        Ok(user)
+        .insert(db)
+        .await
+        .map_err(|e| match e.sql_err() {
+            Some(SqlErr::UniqueConstraintViolation(_)) => ModelError::EntityAlreadyExists {},
+            _ => e.into(),
+        })
     }
 
     /// Creates a JWT
@@ -424,13 +481,17 @@ impl ActiveModel {
     /// # Errors
     ///
     /// when has DB query error
+    /// The row keeps the token's digest ([`link_token`]); the token itself
+    /// comes back beside the row, for the mail's link alone.
     pub async fn set_email_verification_sent(
         mut self,
         db: &DatabaseConnection,
-    ) -> ModelResult<Model> {
+    ) -> ModelResult<(Model, String)> {
+        let (token, digest) = link_token();
         self.email_verification_sent_at = ActiveValue::set(Some(Local::now().into()));
-        self.email_verification_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
-        self.update(db).await.map_err(ModelError::from)
+        self.email_verification_token = ActiveValue::Set(Some(digest));
+        let user = self.update(db).await.map_err(ModelError::from)?;
+        Ok((user, token))
     }
 
     /// Sets the information for a reset password request,
@@ -445,10 +506,17 @@ impl ActiveModel {
     /// # Errors
     ///
     /// when has DB query error
-    pub async fn set_forgot_password_sent(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+    /// The row keeps the token's digest ([`link_token`]); the token itself
+    /// comes back beside the row, for the mail's link alone.
+    pub async fn set_forgot_password_sent(
+        mut self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<(Model, String)> {
+        let (token, digest) = link_token();
         self.reset_sent_at = ActiveValue::set(Some(Local::now().into()));
-        self.reset_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
-        self.update(db).await.map_err(ModelError::from)
+        self.reset_token = ActiveValue::Set(Some(digest));
+        let user = self.update(db).await.map_err(ModelError::from)?;
+        Ok((user, token))
     }
 
     /// Records the verification time when a user verifies their

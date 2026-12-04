@@ -15,7 +15,9 @@ use crate::{
     },
     uploads::{SHRINK_SIDE, SHRINK_UNDER},
     views::{
-        layout::{BUTTON, BusyForm, FIELD, LEAD, Notice, ProblemLine, SaidLine, TITLE},
+        layout::{
+            BUTTON, BusyForm, FIELD, LEAD, Notice, ProblemLine, SaidLine, TITLE, UPLOAD_CONFIG,
+        },
         pages,
         parts::{DANGER_BUTTON, Dialog, DialogCancel, opens},
     },
@@ -129,7 +131,7 @@ pub fn AccountPage(
         // A photo shrunk in the browser before it goes (`data-shrink`, the
         // `shrink` in islands.rs), so a phone's photo doesn't go up whole
         // over mobile data; the server makes the avatar either way.
-        <BusyForm action=AVATAR class=FORM enctype="multipart/form-data">
+        <BusyForm action=AVATAR class=FORM enctype="multipart/form-data" config=UPLOAD_CONFIG>
             <label for="avatar" class="block font-semibold">
                 "A photo, JPEG, PNG or WebP"
             </label>

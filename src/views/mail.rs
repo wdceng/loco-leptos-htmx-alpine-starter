@@ -4,13 +4,14 @@
 //! Leptos, the name a visitor typed at registration included. The subject
 //! and the text part are plain `format!` in `mailers/auth.rs`: no markup.
 //!
-//! The wording is the starter's. Mail clients ignore stylesheets, so these
-//! carry no classes; if a mail ever needs styling, inline `style=` is fine
-//! here, since the page CSP doesn't apply to mail.
+//! The app is named by `APP_NAME`, never Loco's, and a mail says what the
+//! site says ("sign in"). Mail clients ignore stylesheets, so these carry
+//! no classes; if a mail ever needs styling, inline `style=` is fine here,
+//! since the page CSP doesn't apply to mail.
 
 use leptos::prelude::*;
 
-use super::layout::LANG;
+use super::layout::{APP_NAME, LANG};
 
 /// A whole mail document around `body`, ready for `Email::html`.
 pub fn document(body: impl IntoView + 'static) -> String {
@@ -31,13 +32,15 @@ pub fn WelcomeMail(name: String, verify_link: String) -> impl IntoView {
     view! {
         <p>{format!("Dear {name},")}</p>
         <p>
-            "Welcome to Loco! You can now log in to your account. Before you get started, please verify your account by clicking the link below:"
+            {format!(
+                "Welcome to {APP_NAME}! Verify your address with the link below, then sign in:",
+            )}
         </p>
         <p>
-            <a href=verify_link>"Verify Your Account"</a>
+            <a href=verify_link>"Verify your address"</a>
         </p>
         <p>"If you didn't sign up, please ignore this email."</p>
-        <p>"Best regards," <br /> "The Loco Team"</p>
+        <p>"Best regards," <br /> {format!("The {APP_NAME} team")}</p>
     }
 }
 
@@ -50,7 +53,7 @@ pub fn ForgotPasswordMail(name: String, reset_link: String) -> impl IntoView {
             <a href=reset_link>"Reset Your Password"</a>
         </p>
         <p>"If you didn't request a password reset, please ignore this email."</p>
-        <p>"Best regards," <br /> "The Loco Team"</p>
+        <p>"Best regards," <br /> {format!("The {APP_NAME} team")}</p>
     }
 }
 

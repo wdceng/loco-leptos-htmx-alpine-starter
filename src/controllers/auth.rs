@@ -8,13 +8,14 @@
 
 use crate::{
     app::stored,
-    hashing,
     mailers::auth::AuthMailer,
     middleware::rate_limit::AuthLimit,
     models::{
         _entities::users,
+        sessions::{NewPassword, Session},
         users::{LoginParams, RegisterParams, name_or_email_problem, password_problem},
     },
+    sql,
     views::auth::{CurrentResponse, LoginResponse},
 };
 use loco_rs::prelude::*;
@@ -59,20 +60,23 @@ async fn register(
 
     let user = match res {
         Ok(user) => user,
-        Err(err) => {
-            // Never the address: personal data, and a taken one is exactly
-            // what the answer keeps to itself.
-            tracing::info!(message = err.to_string(), "could not register user");
+        // A taken address gets the same answer: it is exactly what the
+        // answer keeps to itself, and the address stays out of the log.
+        Err(ModelError::EntityAlreadyExists) => {
+            tracing::info!("sign-up for a taken address");
             return format::json(());
         }
+        // Anything else failed: an error, never a success for a mail that
+        // won't come.
+        Err(e) => return Err(e.into()),
     };
 
-    let user = user
+    let (user, token) = user
         .into_active_model()
         .set_email_verification_sent(&ctx.db)
         .await?;
 
-    AuthMailer::send_welcome(&ctx, &user).await?;
+    AuthMailer::send_welcome(&ctx, &user, &token).await?;
 
     format::json(())
 }
@@ -111,12 +115,17 @@ async fn forgot(
         return format::json(());
     };
 
-    let user = user
+    // The link mailed lately stays the one that works (the forgot page's
+    // rule).
+    if users::Model::link_mailed_lately(user.reset_sent_at) {
+        return format::json(());
+    }
+    let (user, token) = user
         .into_active_model()
         .set_forgot_password_sent(&ctx.db)
         .await?;
 
-    AuthMailer::forgot_password(&ctx, &user).await?;
+    AuthMailer::forgot_password(&ctx, &user, &token).await?;
 
     format::json(())
 }
@@ -135,9 +144,13 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
 
         return format::json(());
     };
-    user.into_active_model()
-        .reset_password(&ctx.db, &params.password)
-        .await?;
+    // The one way a password is set: every session ends with the old one.
+    let how = NewPassword::Set {
+        token: &params.token,
+    };
+    if !Session::set_password(sql::pool(&ctx), user.id, &params.password, how).await? {
+        tracing::info!("reset token used meanwhile");
+    }
 
     format::json(())
 }
@@ -151,19 +164,8 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
 /// as `verify` above promises.
 #[debug_handler]
 async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
-    let user = users::Model::find_by_email(&ctx.db, &params.email)
-        .await
-        .ok();
-    let valid = match &user {
-        Some(user) => user.verify_password(&params.password).await,
-        None => {
-            hashing::verify_dummy(&params.password).await;
-            false
-        }
-    };
-    let Some(user) = user
-        .filter(|_| valid)
-        .filter(|user| user.email_verified_at.is_some())
+    let user = users::Model::find_by_password(&ctx.db, &params.email, &params.password).await?;
+    let Some(user) = user.filter(|user| user.email_verified_at.is_some())
     else {
         // Which of the three it was stays out of the log: the address is
         // personal data, and the count is what matters.
@@ -268,12 +270,15 @@ async fn resend_verification_email(
         return format::json(());
     }
 
-    let user = user
+    if users::Model::link_mailed_lately(user.email_verification_sent_at) {
+        return format::json(());
+    }
+    let (user, token) = user
         .into_active_model()
         .set_email_verification_sent(&ctx.db)
         .await?;
 
-    AuthMailer::send_welcome(&ctx, &user).await?;
+    AuthMailer::send_welcome(&ctx, &user, &token).await?;
     tracing::info!(pid = user.pid.to_string(), "Verification email re-sent");
 
     format::json(())

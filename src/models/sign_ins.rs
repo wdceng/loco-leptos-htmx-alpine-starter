@@ -15,7 +15,11 @@ use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
 use sqlx::SqlitePool;
 
-use crate::{cookies, secret, sql};
+use crate::{
+    cookies,
+    models::auth_events::{self, Event, FREE_TRIES},
+    secret, sql,
+};
 
 /// The cookie that holds the sign-in's secret.
 pub const COOKIE: &str = "signin";
@@ -45,16 +49,20 @@ pub struct SignIn {
     pub code_sent_at: DateTime<Utc>,
 }
 
-/// What a code typed was.
+/// What a code typed was ([`SignIn::check`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Checked {
+    /// The account waits after wrong codes, these whole seconds: nothing
+    /// checked, no try counted.
+    Waiting(i64),
     Right,
-    /// Wrong, `left` tries left.
-    Wrong {
-        left: i64,
-    },
-    /// No tries left, or the sign-in ran out: the password again.
-    Spent,
+    /// Wrong, `left` tries left; `tell` when it was the account's
+    /// [`FREE_TRIES`]th wrong code in a row, the one the person is mailed
+    /// about.
+    Wrong { left: i64, tell: bool },
+    /// No tries left, or the sign-in ran out: the sign-in closed, the
+    /// password again; `tell` as for a wrong one.
+    Spent { tell: bool },
 }
 
 impl SignIn {
@@ -137,8 +145,11 @@ impl SignIn {
     }
 
     /// The mailed `code`, typed for the sign-in whose cookie holds `secret`,
-    /// checked: a try counted first, in the database's one write, so tries
-    /// posted together are counted one by one, then the digests compared.
+    /// checked in one write (`BEGIN IMMEDIATE`, src/sql.rs): the account's
+    /// wait read, a try counted, the digests compared, and a wrong one
+    /// recorded for the account (src/models/auth_events.rs). Codes posted
+    /// together go one after another, so each sees the ones before it: none
+    /// slips past the wait, and the [`FREE_TRIES`]th is told once.
     ///
     /// # Errors
     /// The database refused the write.
@@ -149,6 +160,10 @@ impl SignIn {
         code: &str,
     ) -> sqlx::Result<Checked> {
         let now = Utc::now();
+        let mut tx = sql::write(pool).await?;
+        if let Some(seconds) = auth_events::code_waiting(&mut *tx, self.user_id, now).await? {
+            return Ok(Checked::Waiting(seconds));
+        }
         let counted = sqlx::query!(
             r#"UPDATE sign_ins SET tries = tries + 1, updated_at = ?
                WHERE id = ? AND tries < ? AND expires_at > ?
@@ -158,20 +173,33 @@ impl SignIn {
             CODE_TRIES,
             now,
         )
-        .fetch_optional(pool)
+        .fetch_optional(&mut *tx)
         .await?;
-        let Some(counted) = counted else {
-            return Ok(Checked::Spent);
-        };
         let typed: String = code.chars().filter(char::is_ascii_digit).collect();
-        if typed.len() == DIGITS && secret::same(&code_digest(secret, &typed), &counted.code_hash) {
-            return Ok(Checked::Right);
-        }
-        let left = CODE_TRIES - counted.tries;
-        Ok(if left > 0 {
-            Checked::Wrong { left }
+        let left = match counted {
+            Some(counted)
+                if typed.len() == DIGITS
+                    && secret::same(&code_digest(secret, &typed), &counted.code_hash) =>
+            {
+                tx.commit().await?;
+                return Ok(Checked::Right);
+            }
+            Some(counted) => CODE_TRIES - counted.tries,
+            None => 0,
+        };
+        let event = if left > 0 {
+            Event::CodeWrong
         } else {
-            Checked::Spent
+            self.close(&mut *tx).await?;
+            Event::CodeSpent
+        };
+        auth_events::record(&mut *tx, self.user_id, event).await?;
+        let tell = auth_events::code_failures(&mut *tx, self.user_id).await? == FREE_TRIES;
+        tx.commit().await?;
+        Ok(if left > 0 {
+            Checked::Wrong { left, tell }
+        } else {
+            Checked::Spent { tell }
         })
     }
 
@@ -229,9 +257,9 @@ impl SignIn {
     ///
     /// # Errors
     /// The database refused the write.
-    pub async fn close(&self, pool: &SqlitePool) -> sqlx::Result<()> {
+    pub async fn close<'e>(&self, db: impl sqlx::SqliteExecutor<'e>) -> sqlx::Result<()> {
         sqlx::query!("DELETE FROM sign_ins WHERE id = ?", self.id)
-            .execute(pool)
+            .execute(db)
             .await?;
         Ok(())
     }
