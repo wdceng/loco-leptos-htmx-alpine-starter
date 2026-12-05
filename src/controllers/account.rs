@@ -69,6 +69,10 @@ pub const DELETED: &str = "/account/deleted";
 /// What is said when the password given isn't the account's.
 const WRONG_PASSWORD: &str = "That isn't your current password.";
 
+/// What is said when the delete was posted with no password, its session's
+/// proof run out since the page was drawn.
+const TYPE_PASSWORD: &str = "Type your password to delete the account.";
+
 /// The address that signs out the browser of session `id`.
 #[must_use]
 pub fn close_one(id: i64) -> String {
@@ -313,20 +317,10 @@ async fn password(
         )
         .await;
     }
-    let pool = sql::pool(&ctx);
-    let user = signed
-        .user
-        .clone()
-        .into_active_model()
-        .reset_password(&ctx.db, &form.password)
-        .await?;
+    let user = signed.user.clone();
     let kept = signed.session.id;
-    Session::after_new_password(pool, user.id, sessions::NewPassword::Changed { kept })
-        .await
-        .map_err(Error::wrap)?;
-    Session::prove(pool, signed.session.id)
-        .await
-        .map_err(Error::wrap)?;
+    let how = sessions::NewPassword::Changed { kept };
+    Session::set_password(sql::pool(&ctx), user.id, &form.password, how).await?;
     signed.session.proven_at = chrono::Utc::now();
     tracing::info!(
         pid = user.pid.to_string(),
@@ -351,7 +345,13 @@ async fn delete(
 ) -> Result<Response> {
     if !signed.session.proven() && !signed.user.verify_password(&form.password).await {
         let req = Request::from_parts(parts, Body::empty());
-        let problem = Problem::Delete(WRONG_PASSWORD.to_string());
+        // None typed: the dialog was drawn while the session was proven,
+        // and its minutes ran out before the post.
+        let problem = Problem::Delete(if form.password.is_empty() {
+            TYPE_PASSWORD.to_string()
+        } else {
+            WRONG_PASSWORD.to_string()
+        });
         return answer(
             &ctx,
             req,

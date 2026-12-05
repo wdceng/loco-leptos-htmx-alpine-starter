@@ -81,8 +81,17 @@ impl FromRequestParts<AppContext> for Signed {
 /// layer shows as a page to a browser (src/middleware/error_page.rs). An
 /// app with more roles writes one such extractor a role. As an islands
 /// app on this stack guards its staff's pages.
+/// Its field is private, so only the extractor below makes one.
 #[derive(Clone, Debug)]
-pub struct Admin(pub Signed);
+pub struct Admin(Signed);
+
+impl Admin {
+    /// The admin's user and session.
+    #[must_use]
+    pub const fn signed(&self) -> &Signed {
+        &self.0
+    }
+}
 
 impl FromRequestParts<AppContext> for Admin {
     type Rejection = Response;

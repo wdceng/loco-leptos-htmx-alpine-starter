@@ -89,7 +89,10 @@ fn left(failures: i64, last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Optio
 
 /// The account's wrong codes since its last complete sign-in or new
 /// password: how many, and when the last was.
-async fn streak(pool: &SqlitePool, user_id: i64) -> sqlx::Result<(i64, Option<DateTime<Utc>>)> {
+async fn streak<'e>(
+    db: impl sqlx::SqliteExecutor<'e>,
+    user_id: i64,
+) -> sqlx::Result<(i64, Option<DateTime<Utc>>)> {
     let (wrong, spent) = (Event::CodeWrong.value(), Event::CodeSpent.value());
     let (signed_in, set, changed) = (
         Event::SignedIn.value(),
@@ -110,7 +113,7 @@ async fn streak(pool: &SqlitePool, user_id: i64) -> sqlx::Result<(i64, Option<Da
         set,
         changed,
     )
-    .fetch_one(pool)
+    .fetch_one(db)
     .await?;
     Ok((streak.failures, streak.last))
 }
@@ -120,12 +123,12 @@ async fn streak(pool: &SqlitePool, user_id: i64) -> sqlx::Result<(i64, Option<Da
 ///
 /// # Errors
 /// The database could not be read.
-pub async fn code_waiting(
-    pool: &SqlitePool,
+pub async fn code_waiting<'e>(
+    db: impl sqlx::SqliteExecutor<'e>,
     user_id: i64,
     now: DateTime<Utc>,
 ) -> sqlx::Result<Option<i64>> {
-    let (failures, last) = streak(pool, user_id).await?;
+    let (failures, last) = streak(db, user_id).await?;
     Ok(left(failures, last, now))
 }
 
@@ -134,8 +137,11 @@ pub async fn code_waiting(
 ///
 /// # Errors
 /// The database could not be read.
-pub async fn code_failures(pool: &SqlitePool, user_id: i64) -> sqlx::Result<i64> {
-    Ok(streak(pool, user_id).await?.0)
+pub async fn code_failures<'e>(
+    db: impl sqlx::SqliteExecutor<'e>,
+    user_id: i64,
+) -> sqlx::Result<i64> {
+    Ok(streak(db, user_id).await?.0)
 }
 
 /// `event` written for the account whose row is `user_id`, now.

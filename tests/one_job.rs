@@ -132,6 +132,52 @@ fn every_title_gets_the_apps_name_from_the_shell() {
     }
 }
 
+/// The mails name the app by `APP_NAME`: the welcome and reset mails said
+/// "Welcome to Loco!" and "The Loco Team", Loco's starter wording, until
+/// 2026-12-05. No code line of the mails' views or the mailers says Loco.
+#[test]
+fn no_mail_names_loco() {
+    let found: Vec<String> = files()
+        .into_iter()
+        .filter(|(relative, _)| relative == "views/mail.rs" || relative.starts_with("mailers/"))
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| line.contains("Loco"))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a mail names Loco, not APP_NAME:\n{}",
+        found.join("\n")
+    );
+}
+
+/// A password is set by `Session::set_password` alone, in one write with
+/// the sessions it ends: the reset page, the account page and the API each
+/// called Loco's `reset_password` and ended the sessions in a second write,
+/// the API not at all, until 2026-12-05. The method stays as Loco made it;
+/// no code line outside the users model calls it.
+#[test]
+fn a_password_is_set_in_one_place() {
+    let found: Vec<String> = files()
+        .into_iter()
+        .filter(|(relative, _)| relative != "models/users.rs")
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| line.contains(".reset_password("))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a password set outside Session::set_password:\n{}",
+        found.join("\n")
+    );
+}
+
 /// The site's language is `LANG`: eleven pages, the mails, the 429 page
 /// and the manifest each wrote `"en"` until 2026-12-01, so a site in
 /// another language had to find them all; `security.txt`'s

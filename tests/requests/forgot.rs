@@ -7,7 +7,7 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 use super::{
-    mails::{assert_from_the_configured_sender, unfolded},
+    mails::{assert_from_the_configured_sender, mailed_token, unfolded},
     prepare_data::{CSP, user, without_nonce},
 };
 
@@ -44,7 +44,9 @@ async fn the_form_mails_a_link_to_the_reset_page() {
         let user = users::Model::find_by_email(&ctx.db, email)
             .await
             .expect("the user");
-        let token = user.reset_token.expect("a reset token");
+        let token = mailed_token(&ctx, "/reset");
+        // The row keeps the token's digest, never the token.
+        assert_eq!(user.reset_token, Some(app::secret::digest(&token)));
         assert!(user.reset_sent_at.is_some());
 
         let deliveries = ctx.mailer.expect("stub mailer").deliveries();
@@ -84,6 +86,41 @@ async fn an_unknown_address_is_answered_alike() {
             ctx.mailer.expect("stub mailer").deliveries().count,
             1,
             "a mail for the account alone"
+        );
+    })
+    .await;
+}
+
+/// A second post while the first link is live mails nothing and replaces
+/// nothing: whoever knows the address can't spend the person's link, nor
+/// fill their inbox. The page says the same.
+#[tokio::test]
+#[serial]
+async fn a_live_link_is_kept_and_not_mailed_again() {
+    request::<App, _, _>(|request, ctx| async move {
+        user(&ctx, "known@example.com", true).await;
+        let form = serde_json::json!({ "email": "known@example.com" });
+        let first = request.post("/forgot").form(&form).await;
+        let token = mailed_token(&ctx, "/reset");
+        let second = request.post("/forgot").form(&form).await;
+        assert_eq!(
+            without_nonce(&first.header(CSP), &first.text()),
+            without_nonce(&second.header(CSP), &second.text())
+        );
+        assert_eq!(
+            ctx.mailer.as_ref().expect("stub mailer").deliveries().count,
+            1,
+            "one mail"
+        );
+        let done = request
+            .post("/reset")
+            .form(&serde_json::json!({ "token": token, "password": "a-new-password" }))
+            .await;
+        assert_eq!(done.status_code(), 200);
+        assert!(
+            done.text().contains("Your password is changed"),
+            "{}",
+            done.text()
         );
     })
     .await;

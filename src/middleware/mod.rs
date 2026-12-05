@@ -5,3 +5,4 @@ pub mod cross_site;
 pub mod error_page;
 pub mod rate_limit;
 pub mod request_log;
+pub mod timeout;

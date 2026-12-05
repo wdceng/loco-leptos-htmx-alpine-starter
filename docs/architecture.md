@@ -312,7 +312,7 @@ mapping.
 |-------|----------------|-------------|--------|
 | Security headers | `secure_headers` with the `github` preset and overrides, plus a per-page nonce CSP (below) | Loco + this project | on |
 | Request body limit | `limit_payload`, 64 KB everywhere. API calls are a few hundred bytes, Loco's default is 2 MB. A bigger body gets a 413 before any handler parses it | Loco | on |
-| Request timeout | `timeout_request`, 15 s everywhere. A hung handler gets a 408 instead of holding a connection. Well under the reference CDN's 100 s origin limit | Loco | on |
+| Request timeout | `timeout_request`, 15 s everywhere, an upload its own 110 s (`TimeLimit`, `src/middleware/timeout.rs`, in Loco's place under its name and config; the upload form waits 115 s in the browser). A hung handler gets a 408 instead of holding a connection. Under the reference CDN's 125 s origin limit (Cloudflare's 524 page, 2026-12-05) | This template, on Loco's | on |
 | Panic isolation | `catch_panic` middleware | Loco | on (Loco default) |
 | Static files, ETag | The app's own fallback, inside the whole middleware stack, plus Loco's `etag` | Loco + this project | on |
 | Authentication | A cookie session per sign-in (`src/models/sessions.rs`); passwords hashed, e-mail verification and reset tokens by Loco's users model; no JWT, Loco's API unmounted | Loco + this project | on |

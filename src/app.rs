@@ -27,6 +27,7 @@ use crate::{
         error_page::ErrorPages,
         rate_limit::{self, RateLimit},
         request_log::RequestLog,
+        timeout::TimeLimit,
     },
     models::{_entities::users, auth_events, avatars::Avatars},
     settings::Settings,
@@ -173,6 +174,8 @@ impl Hooks for App {
         stack.delete("static");
         stack.delete("fallback");
         stack.replace("logger", Box::new(RequestLog::from_context(ctx)));
+        // Loco's time limit, with an upload's own (middleware/timeout.rs).
+        stack.replace("timeout_request", Box::new(TimeLimit::from_context(ctx)));
         stack.insert(0, Box::new(controllers::not_found::Site::from_context(ctx)));
         stack.insert_after("remote_ip", Box::new(RateLimit::from_context(ctx)));
         // After the timeout, so a 408 gets the page too; before

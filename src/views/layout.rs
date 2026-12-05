@@ -47,6 +47,13 @@ use crate::{
 /// loading bar is the stylesheet's, on htmx's request class ([`PAGE_LOADING`]).
 pub const HTMX_CONFIG: &str = r#"{"includeIndicatorCSS":false,"noSwap":[204,304,"4xx","5xx"],"extensions":"alpine-compat,preload","preload":{"autoBoost":false},"history":true,"morphSkip":"[hx-morph-skip], leptos-island","transitions":false,"defaultSettleDelay":0}"#;
 
+/// An upload's form's own wait in the browser, its `hx-config`
+/// ([`BusyForm`]'s `config`), 115 s in place of htmx's 60: the one request
+/// that may take long, a picture from a phone on mobile data, has 110 s on
+/// the server (middleware/timeout.rs), which answers first. As an islands
+/// app on this stack does it.
+pub const UPLOAD_CONFIG: &str = r#"{"timeout":115000}"#;
+
 /// The bar across the top of the screen while a move waits, by its id:
 /// drawn by the stylesheet alone (style/tailwind.css names the id itself).
 const PAGE_LOADING: &str = "page-loading";
@@ -214,7 +221,8 @@ pub fn SaidLine(said: Option<&'static str>) -> impl IntoView {
 /// the `busy:` look after 200 ms, so a fast answer never shows it. Never
 /// `disabled`, which drops the button's name and value from the post.
 /// Alpine's CSP build takes one expression per attribute. `class` its
-/// place on the page; `enctype` for a file; `described_by` a line about
+/// place on the page; `enctype` for a file; `config` htmx's settings for
+/// its request ([`UPLOAD_CONFIG`] for a file); `described_by` a line about
 /// the whole form.
 ///
 /// A failure a second try may cure (a timeout, the rate limit, the
@@ -227,6 +235,7 @@ pub fn BusyForm(
     #[prop(into)] action: String,
     #[prop(default = "mt-8 max-w-sm")] class: &'static str,
     #[prop(optional)] enctype: Option<&'static str>,
+    #[prop(optional)] config: Option<&'static str>,
     #[prop(optional_no_strip)] described_by: Option<&'static str>,
     children: Children,
 ) -> impl IntoView {
@@ -235,6 +244,7 @@ pub fn BusyForm(
             method="post"
             action=action
             enctype=enctype
+            hx-config=config
             class=class
             aria-describedby=described_by
             hx-sync="this:drop"

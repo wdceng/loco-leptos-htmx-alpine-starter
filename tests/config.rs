@@ -430,6 +430,15 @@ fn every_environment_keeps_the_security_baseline(#[case] env: Environment) {
     let settings = Settings::from_config(&config)
         .unwrap_or_else(|e| panic!("{env}: settings block rejected: {e}"));
     assert!(settings.rate_limit.enable, "{env}: rate limiting disabled");
+    // An upload's own limit (src/middleware/timeout.rs): 110 s, under the
+    // upload form's 115 s in the browser.
+    assert_eq!(
+        settings.uploads.upload_seconds, 110,
+        "{env}: uploads.upload_seconds"
+    );
+    let browser: serde_json::Value =
+        serde_json::from_str(app::views::layout::UPLOAD_CONFIG).expect("JSON");
+    assert_eq!(browser["timeout"], 115_000, "the upload form's own wait");
     let csp = &settings.security.content_security_policy;
     // Deny by default; every resource kind the page uses is listed on purpose.
     assert!(

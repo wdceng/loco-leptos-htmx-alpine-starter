@@ -315,6 +315,21 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             .form(&serde_json::json!({ "password": "not-it" }))
             .await;
         assert_eq!(wrong.status_code(), 400);
+        assert!(wrong.text().contains("That isn't your current password."));
+        // None typed: the page drawn while the sign-in was fresh, posted
+        // after; the answer asks for it rather than calling it wrong.
+        let none = request
+            .post("/account/delete")
+            .add_header("cookie", here.clone())
+            .form(&serde_json::json!({}))
+            .await;
+        assert_eq!(none.status_code(), 400);
+        assert!(
+            none.text()
+                .contains("Type your password to delete the account."),
+            "{}",
+            none.text()
+        );
         assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_ok());
 
         // A second step waiting and a wrong code on the account: rows of
