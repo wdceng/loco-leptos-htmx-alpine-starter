@@ -37,11 +37,7 @@ pub async fn of<'e>(
 ///
 /// # Errors
 /// The database refused the write.
-pub async fn set(
-    pool: &SqlitePool,
-    user_id: i64,
-    name: &str,
-) -> sqlx::Result<Option<String>> {
+pub async fn set(pool: &SqlitePool, user_id: i64, name: &str) -> sqlx::Result<Option<String>> {
     let mut tx = sql::write(pool).await?;
     let before = of(&mut *tx, user_id).await?;
     sqlx::query!("UPDATE users SET avatar = ? WHERE id = ?", name, user_id)

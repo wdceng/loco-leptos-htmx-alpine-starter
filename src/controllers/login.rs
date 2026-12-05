@@ -232,7 +232,10 @@ async fn show_code(
 
 /// What the code's page says while the account waits after wrong codes.
 fn wait_line(left: i64) -> CodeProblem {
-    CodeProblem::NotNow(format!("Too many wrong codes. Try again in {}.", in_words(left)))
+    CodeProblem::NotNow(format!(
+        "Too many wrong codes. Try again in {}.",
+        in_words(left)
+    ))
 }
 
 /// A wait's whole seconds in words ([`seconds`]), at least one.

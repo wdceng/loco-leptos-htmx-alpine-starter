@@ -145,11 +145,11 @@ pub fn refuse_placeholders(ctx: &AppContext) -> Result<()> {
 /// template's ([`host_is_the_templates`], a mail's after its `@`), or the
 /// placeholder.
 fn contact_is_a_placeholder(contact: &str) -> bool {
-    let domain = contact
-        .strip_prefix("mailto:")
-        .map_or(contact, |address| {
-            address.rsplit_once('@').map_or(address, |(_, domain)| domain)
-        });
+    let domain = contact.strip_prefix("mailto:").map_or(contact, |address| {
+        address
+            .rsplit_once('@')
+            .map_or(address, |(_, domain)| domain)
+    });
     host_is_the_templates(domain) || contact.contains(PLACEHOLDER)
 }
 
@@ -300,7 +300,9 @@ mod tests {
         assert!(!contact_is_a_placeholder("mailto:security@shop.hr"));
         assert!(!contact_is_a_placeholder("https://shop.hr/security"));
         assert!(contact_is_a_placeholder("https://example.com/security"));
-        assert!(!contact_is_a_placeholder("mailto:security@counterexample.com"));
+        assert!(!contact_is_a_placeholder(
+            "mailto:security@counterexample.com"
+        ));
         assert!(!contact_is_a_placeholder("https://example.com.hr/security"));
     }
 

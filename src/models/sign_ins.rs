@@ -245,7 +245,9 @@ impl SignIn {
     /// up; none once it is over.
     #[must_use]
     pub fn code_wait(&self) -> Option<i64> {
-        auth_events::seconds_left(self.code_sent_at + Duration::seconds(RESEND_SECONDS) - Utc::now())
+        auth_events::seconds_left(
+            self.code_sent_at + Duration::seconds(RESEND_SECONDS) - Utc::now(),
+        )
     }
 
     /// Whether a code went out for this sign-in: a mailed one lasts

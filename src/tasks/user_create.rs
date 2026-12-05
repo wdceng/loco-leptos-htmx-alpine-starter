@@ -19,7 +19,9 @@ impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: format!("Create a new user with email and name, and an optional role (member or admin). Without a password (the first admin's way) it prints a one-time link to set one, valid {RESET_TOKEN_EXPIRATION_MIN} minutes, and sends no mail; with one, it sends the welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:admin@example.com name:\"Jane Doe\" role:admin\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\""),
+            detail: format!(
+                "Create a new user with email and name, and an optional role (member or admin). Without a password (the first admin's way) it prints a one-time link to set one, valid {RESET_TOKEN_EXPIRATION_MIN} minutes, and sends no mail; with one, it sends the welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:admin@example.com name:\"Jane Doe\" role:admin\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\""
+            ),
         }
     }
     async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
@@ -162,17 +164,19 @@ async fn welcomed(ctx: &AppContext, user: users::Model, user_pid: &str) -> Resul
         })?;
     let mut now = ctx.clone();
     now.config.workers.mode = WorkerMode::ForegroundBlocking;
-    AuthMailer::send_welcome(&now, &user, &token).await.map_err(|err| {
-        tracing::error!(
-            message = err.to_string(),
-            user_pid = user_pid,
-            "could not send welcome email"
-        );
-        Error::string(&format!(
-            "The account was made, but its welcome email failed ({err}): send it again from {}",
-            verify::PATH
-        ))
-    })?;
+    AuthMailer::send_welcome(&now, &user, &token)
+        .await
+        .map_err(|err| {
+            tracing::error!(
+                message = err.to_string(),
+                user_pid = user_pid,
+                "could not send welcome email"
+            );
+            Error::string(&format!(
+                "The account was made, but its welcome email failed ({err}): send it again from {}",
+                verify::PATH
+            ))
+        })?;
     Ok(user)
 }
 
