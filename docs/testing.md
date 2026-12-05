@@ -524,7 +524,8 @@ Some lanes, side by side:
 E2E_LANES="android chrome" e2e/run.sh main
 ```
 
-The harness's own tests, no browser:
+The harness's own tests, no browser; every run's build runs them first
+(`e2e/lib/site.sh`, `build`), a failure stopping it:
 
 ```bash
 cargo test --manifest-path e2e/Cargo.toml --lib

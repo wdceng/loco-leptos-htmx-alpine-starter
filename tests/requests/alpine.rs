@@ -11,66 +11,11 @@ use std::{
     process::{Command, Stdio},
 };
 
-use app::{app::App, models::roles::Role, sql};
-use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
+use app::app::App;
+use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
-use super::prepare_data::{PASSWORD, WantsPage, session_cookie, sign_in, user};
-
-/// Every kind of page with Alpine on it, `(path, body)`: the public pages,
-/// a reset's and a verification's with their token, the account page
-/// signed in, and an admin's code step.
-async fn pages_with_alpine(request: &TestServer, ctx: &AppContext) -> Vec<(String, String)> {
-    let mut pages = Vec::new();
-    for path in [
-        "/",
-        "/login",
-        "/register",
-        "/forgot",
-        "/reset?token=a-token",
-        "/verify",
-        "/verify?token=a-token",
-    ] {
-        let res = request.get(path).wants_page().await;
-        assert_eq!(res.status_code(), 200, "{path}");
-        pages.push((path.to_string(), res.text()));
-    }
-    user(ctx, "member@example.com", true).await;
-    let cookie = session_cookie(request, "member@example.com", "Firefox").await;
-    let res = request
-        .get("/account")
-        .wants_page()
-        .add_header("cookie", cookie)
-        .await;
-    assert_eq!(res.status_code(), 200, "/account");
-    pages.push(("/account".to_string(), res.text()));
-    let admin = user(ctx, "admin@example.com", true).await;
-    Role::Admin
-        .give(sql::pool(ctx), admin.id)
-        .await
-        .expect("given");
-    let res = request
-        .post("/login")
-        .form(&sign_in("admin@example.com", PASSWORD))
-        .await;
-    assert_eq!(res.status_code(), 303, "the password step");
-    let set = res.header("set-cookie");
-    let signin = set
-        .to_str()
-        .expect("a cookie")
-        .split(';')
-        .next()
-        .expect("the pair")
-        .to_string();
-    let res = request
-        .get("/login/code")
-        .wants_page()
-        .add_header("cookie", signin)
-        .await;
-    assert_eq!(res.status_code(), 200, "/login/code");
-    pages.push(("/login/code".to_string(), res.text()));
-    pages
-}
+use super::prepare_data::every_page;
 
 /// Every start tag's text in `body`, from its name to its `>`.
 fn start_tags(body: &str) -> impl Iterator<Item = &str> {
@@ -212,8 +157,8 @@ fn written_in_the_views() -> Vec<(String, Vec<String>)> {
 #[tokio::test]
 #[serial]
 async fn every_alpine_expression_is_one_the_csp_build_reads() {
-    request::<App, _, _>(|request, ctx| async move {
-        let pages = pages_with_alpine(&request, &ctx).await;
+    request::<App, _, _>(|_request, ctx| async move {
+        let pages = every_page(&ctx).await;
         let attributes: Vec<serde_json::Value> = pages
             .iter()
             .flat_map(|(page, body)| {
@@ -248,7 +193,7 @@ async fn every_alpine_expression_is_one_the_csp_build_reads() {
         assert!(
             missed.is_empty(),
             "views whose Alpine no page here renders; add their page to \
-             `pages_with_alpine`:\n{}",
+             `every_page` (prepare_data.rs):\n{}",
             missed.join("\n")
         );
     })

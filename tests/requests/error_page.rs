@@ -3,7 +3,7 @@ use axum::{Router, http::HeaderMap, routing::get};
 use loco_rs::{TestServer, controller::middleware::MiddlewareLayer, testing::prelude::*};
 use serial_test::serial;
 
-const BROWSER: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
+use super::prepare_data::WantsPage;
 
 fn content_type(headers: &HeaderMap) -> String {
     headers
@@ -18,7 +18,7 @@ fn content_type(headers: &HeaderMap) -> String {
 #[serial]
 async fn a_browser_gets_a_page_for_a_wrong_method() {
     request::<App, _, _>(|request, _ctx| async move {
-        let res = request.post("/").add_header("accept", BROWSER).await;
+        let res = request.post("/").wants_page().await;
 
         assert_eq!(res.status_code(), 405);
         assert!(
@@ -73,11 +73,11 @@ async fn a_posts_error_page_keeps_the_address() {
         .with_state(ctx.clone());
     let server = TestServer::new(router).expect("test server");
 
-    let posted = server.post("/boom").add_header("accept", BROWSER).await;
+    let posted = server.post("/boom").wants_page().await;
     assert_eq!(posted.status_code(), 500);
     assert_eq!(posted.header("hx-push-url"), "false");
 
-    let got = server.get("/boom").add_header("accept", BROWSER).await;
+    let got = server.get("/boom").wants_page().await;
     assert_eq!(got.status_code(), 500);
     assert!(
         got.maybe_header("hx-push-url").is_none(),
@@ -122,10 +122,7 @@ async fn an_api_keeps_its_json() {
         .with_state(ctx.clone());
     let server = TestServer::new(router).expect("test server");
 
-    let res = server
-        .get("/api/refuse")
-        .add_header("accept", BROWSER)
-        .await;
+    let res = server.get("/api/refuse").wants_page().await;
     assert_eq!(res.status_code(), 400);
     assert!(
         content_type(res.headers()).starts_with("application/json"),
@@ -153,7 +150,7 @@ async fn a_failing_handler_gives_a_browser_the_page() {
         .with_state(ctx.clone());
     let server = TestServer::new(router).expect("test server");
 
-    let page = server.get("/boom").add_header("accept", BROWSER).await;
+    let page = server.get("/boom").wants_page().await;
     assert_eq!(page.status_code(), 500);
     assert!(
         content_type(page.headers()).starts_with("text/html"),

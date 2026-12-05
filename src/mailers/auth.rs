@@ -10,7 +10,7 @@ use leptos::{prelude::IntoView, view};
 use loco_rs::prelude::*;
 
 use crate::{
-    app::stored,
+    app::stored_with,
     models::users,
     settings::Settings,
     views::{
@@ -29,7 +29,7 @@ impl AuthMailer {
     /// The sender, `settings.mail.from`. Without it Loco would send as
     /// `System <system@example.com>`, which most SMTP services refuse.
     fn sender(ctx: &AppContext) -> Result<String> {
-        Ok(stored::<Settings>(ctx)?.mail.from)
+        stored_with(ctx, |settings: &Settings| settings.mail.from.clone())
     }
 
     /// `path` as a mail's link: on `server.host` as configured, not Loco's

@@ -14,9 +14,7 @@ use axum::{Router, routing::get};
 use loco_rs::{TestServer, controller::middleware::MiddlewareLayer, testing::prelude::*};
 use serial_test::serial;
 
-use super::prepare_data::user;
-
-const BROWSER: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
+use super::prepare_data::{WantsPage, user};
 
 #[tokio::test]
 #[serial]
@@ -36,10 +34,7 @@ async fn an_admin_page_is_an_admins_alone() {
     let server = TestServer::new(router).expect("test server");
     let pool = sql::pool(&ctx);
 
-    let nobody = server
-        .get("/admin-only")
-        .add_header("accept", BROWSER)
-        .await;
+    let nobody = server.get("/admin-only").wants_page().await;
     assert_eq!(nobody.status_code(), 303);
     assert_eq!(nobody.header("location"), "/login");
 
@@ -50,7 +45,7 @@ async fn an_admin_page_is_an_admins_alone() {
         .expect("opened");
     let refused = server
         .get("/admin-only")
-        .add_header("accept", BROWSER)
+        .wants_page()
         .add_header("cookie", format!("session={secret}"))
         .await;
     assert_eq!(refused.status_code(), 403);
@@ -64,7 +59,7 @@ async fn an_admin_page_is_an_admins_alone() {
         .expect("opened");
     let page = server
         .get("/admin-only")
-        .add_header("accept", BROWSER)
+        .wants_page()
         .add_header("cookie", format!("session={secret}"))
         .await;
     assert_eq!(page.status_code(), 200);

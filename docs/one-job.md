@@ -85,6 +85,8 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A field's label. Guarded | `LABEL`; one after another field `format!("mt-6 {LABEL}")` | `src/views/layout.rs` |
 | A wait in words ("1 second"), and a wait in whole seconds, rounded up | `seconds`; `auth_events::seconds_left` | `src/views/layout.rs`, `src/models/auth_events.rs` |
 | Text escaped by hand (a title, the sitemap) | `escaped` | `src/views/layout.rs` |
+| A value the boot parked in the shared store: cloned out, or one field read where it lies on a request's path | `stored`, `stored_with` | `src/app.rs` |
+| Every page the app draws, for a check over all of them (an id twice, a click that flips, Alpine, the links) | `every_page`, over `page_server` | `tests/requests/prepare_data.rs` |
 | A fingerprint of files or the build (FNV-1a), never a secret's | `Fnv`, pulled into `build.rs` by its path | `src/fnv.rs` |
 | A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid`, `aria-describedby` and `autofocus` on that field, Alpine's `x-on:change=CLEARS` with `shown="invalid"`, as `ResetForm`, `RegisterForm` and the account's password | `src/views/layout.rs`, `src/views/reset.rs` |
 | A step just done, said above the form | `SaidLine` (`SAID`, `role="status"`), never the refusal's line, as the account page and the code's "a new code" | `src/views/layout.rs` |

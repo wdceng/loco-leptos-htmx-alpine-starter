@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM users WHERE avatar = ?) AS \"shown!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "shown!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0c471b124acf0281ea75e94cc039bdd4bf0c56fecf6c395533c40eca32b1cbcc"
+}

@@ -2,10 +2,141 @@
 //! pages are what the tests exercise, and Loco's JSON auth API that once
 //! made them is unmounted (src/app.rs).
 
-use app::models::users::{self, RegisterParams};
-use axum::http::HeaderValue;
-use loco_rs::app::AppContext;
+use std::{
+    net::SocketAddr,
+    sync::atomic::{AtomicU32, Ordering},
+};
+
+use app::{
+    app::App,
+    middleware::cross_site::CrossSite,
+    models::{
+        roles::Role,
+        users::{self, RegisterParams},
+    },
+    sql,
+};
+use axum::{
+    Router,
+    extract::{ConnectInfo, Request},
+    http::{HeaderValue, Method},
+    middleware::{Next, from_fn},
+};
+use loco_rs::{
+    TestServer,
+    app::{AppContext, Hooks},
+    controller::middleware::MiddlewareLayer,
+};
 use sea_orm::IntoActiveModel;
+
+/// The next visitor's address, one a request ([`page_server`]).
+static VISITOR: AtomicU32 = AtomicU32::new(1);
+
+/// Every route the app mounts, its placeholders filled (`{id}` as `1`),
+/// with its methods.
+pub fn routes(ctx: &AppContext) -> Vec<(String, Vec<Method>)> {
+    App::routes(ctx)
+        .collect()
+        .into_iter()
+        .map(|route| {
+            let uri = route
+                .uri
+                .split('/')
+                .map(|part| if part.starts_with('{') { "1" } else { part })
+                .collect::<Vec<_>>()
+                .join("/");
+            (uri, route.actions)
+        })
+        .collect()
+}
+
+/// The app's routes alone, without the site-wide middleware but the
+/// cross-site layer (its place in the stack: tests/requests/stack.rs),
+/// each request from a visitor of its own: the site's bucket would answer
+/// 429 before a walk over every page ends. The forms' own buckets stay,
+/// being the routes' (`rate_limit::auth_limited`).
+pub fn page_server(ctx: &AppContext) -> TestServer {
+    let mut router = Router::new();
+    for route in App::routes(ctx).collect() {
+        router = router.route(&route.uri, route.method);
+    }
+    let router = CrossSite.apply(router).expect("the cross-site layer");
+    let router =
+        router
+            .with_state(ctx.clone())
+            .layer(from_fn(|mut req: Request, next: Next| async move {
+                let [_, _, high, low] = VISITOR.fetch_add(1, Ordering::Relaxed).to_be_bytes();
+                req.extensions_mut()
+                    .insert(ConnectInfo(SocketAddr::from(([10, 9, high, low], 4321))));
+                next.run(req).await
+            }));
+    TestServer::new(router).expect("the test server")
+}
+
+/// Every page the app draws, `(where, body)`, the one list the page-wide
+/// checks read (an id twice, a click that flips, Alpine's expressions, the
+/// links): every GET route that answers a page, signed out and signed in
+/// as a member, a reset's and a verification's page with their token, and
+/// an admin's code step. Asked of [`page_server`].
+pub async fn every_page(ctx: &AppContext) -> Vec<(String, String)> {
+    let server = page_server(ctx);
+    let member = user(ctx, "every-page-member@example.com", true).await;
+    let cookie = session_cookie(&server, &member.email, "Firefox on a Mac").await;
+    let mut pages = Vec::new();
+    let is_page = |res: &axum_test::TestResponse| {
+        res.maybe_header("content-type").is_some_and(|kind| {
+            kind.to_str()
+                .is_ok_and(|kind| kind.starts_with("text/html"))
+        })
+    };
+    for (uri, methods) in routes(ctx) {
+        if !methods.contains(&Method::GET) {
+            continue;
+        }
+        for signed_in in [false, true] {
+            let mut ask = server.get(&uri).wants_page();
+            if signed_in {
+                ask = ask.add_header("cookie", cookie.clone());
+            }
+            let res = ask.await;
+            if is_page(&res) {
+                let who = if signed_in { "signed in" } else { "signed out" };
+                pages.push((format!("{uri} ({who})"), res.text()));
+            }
+        }
+    }
+    for uri in ["/reset?token=a-token", "/verify?token=a-token"] {
+        let res = server.get(uri).wants_page().await;
+        assert!(is_page(&res), "{uri}");
+        pages.push((uri.to_owned(), res.text()));
+    }
+    let admin = user(ctx, "every-page-admin@example.com", true).await;
+    Role::Admin
+        .give(sql::pool(ctx), admin.id)
+        .await
+        .expect("given");
+    let res = server
+        .post("/login")
+        .form(&sign_in(&admin.email, PASSWORD))
+        .await;
+    assert_eq!(res.status_code(), 303, "the password step");
+    let signin = res
+        .header("set-cookie")
+        .to_str()
+        .expect("a cookie")
+        .split(';')
+        .next()
+        .expect("the pair")
+        .to_owned();
+    let res = server
+        .get("/login/code")
+        .wants_page()
+        .add_header("cookie", signin)
+        .await;
+    assert!(is_page(&res), "the code step");
+    pages.push(("/login/code".to_owned(), res.text()));
+    pages
+}
 
 /// A request for a page, as a browser asks for one: `Accept: text/html`,
 /// which makes the site answer with a page, not the one line a script's

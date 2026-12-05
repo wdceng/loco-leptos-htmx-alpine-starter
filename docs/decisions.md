@@ -482,6 +482,12 @@ change of mind gets a new line, and the old one moves to
   address can't replace a live link or fill the inbox; with digests the
   live link can't be mailed again, so within the 30 minutes nothing goes.
   Links mailed before the deploy stop working.
+- 2026-12-05: **Indexes for the lookups that scanned a table**
+  (`m20261205_120000_lookup_indexes`): `users.avatar`, which every
+  avatar's save and an account's deletion ask inside the uploads' one
+  turn (`EXISTS`, the first match enough), and `sessions.user_id`,
+  `sign_ins.user_id`. The account page lists 20 browsers at most, this
+  one first, and says how many more.
 - 2026-12-05: **An upload has its own time limit,** 110 s on the
   server (`TimeLimit` in Loco's `timeout_request` place,
   `settings.uploads.upload_seconds`) and 115 s in the browser

@@ -56,6 +56,9 @@ pub const SESSION_HOURS: i64 = 12;
 /// How long a proof of the person holds in a session (the module doc).
 pub const PROVEN_MINUTES: i64 = 15;
 
+/// How many browsers the account page lists at most ([`Session::browsers`]).
+pub const BROWSERS_LISTED: i64 = 20;
+
 /// How often a session's last use is written: once in a while, not on
 /// every request.
 pub const SEEN_EVERY_MINUTES: i64 = 5;
@@ -184,23 +187,41 @@ impl Session {
         Ok(())
     }
 
-    /// The user's live sessions as their browsers, the last used first.
+    /// The user's live sessions as their browsers: the one `current` first,
+    /// then the last used, [`BROWSERS_LISTED`] at most; and how many there
+    /// are in all, for the page to say how many it leaves out. A sign-in
+    /// every half minute makes a long list in a day.
     ///
     /// # Errors
     /// The database could not be read.
-    pub async fn browsers(pool: &SqlitePool, user_id: i64) -> sqlx::Result<Vec<Browser>> {
+    pub async fn browsers(
+        pool: &SqlitePool,
+        user_id: i64,
+        current: i64,
+    ) -> sqlx::Result<(Vec<Browser>, i64)> {
         let now = Utc::now();
-        sqlx::query_as!(
+        let listed = sqlx::query_as!(
             Browser,
             r#"SELECT id, browser, created_at AS "created_at: DateTime<Utc>",
                  seen_at AS "seen_at: DateTime<Utc>"
                FROM sessions WHERE user_id = ? AND expires_at > ?
-               ORDER BY seen_at DESC, id DESC"#,
+               ORDER BY id = ? DESC, seen_at DESC, id DESC
+               LIMIT ?"#,
+            user_id,
+            now,
+            current,
+            BROWSERS_LISTED,
+        )
+        .fetch_all(pool)
+        .await?;
+        let all = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!: i64" FROM sessions WHERE user_id = ? AND expires_at > ?"#,
             user_id,
             now,
         )
-        .fetch_all(pool)
-        .await
+        .fetch_one(pool)
+        .await?;
+        Ok((listed, all))
     }
 
     /// The session closed: signing out.

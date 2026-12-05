@@ -541,6 +541,49 @@ async fn the_avatar_is_made_served_replaced_and_taken_away() {
     .await;
 }
 
+/// The same picture is one file, whoever sent it: one account replacing it,
+/// or deleted, leaves it for the other that still shows it.
+#[tokio::test]
+#[serial]
+async fn a_picture_two_accounts_show_stays_for_the_other() {
+    request::<App, _, _>(|request, ctx| async move {
+        const OTHER: &str = "other@example.com";
+        user(&ctx, EMAIL, true).await;
+        user(&ctx, OTHER, true).await;
+        let ana = session_cookie(&request, EMAIL, MAC).await;
+        let other = session_cookie(&request, OTHER, MAC).await;
+        let send = |cookie: String, picture: Vec<u8>| {
+            let (kind, body) = avatar_form(&picture);
+            request
+                .post("/account/avatar")
+                .add_header("cookie", cookie)
+                .bytes(body)
+                .content_type(&kind)
+        };
+        let shared = avatar_src(&send(ana.clone(), png(300, 300, 50)).await.text());
+        assert_eq!(
+            avatar_src(&send(other, png(300, 300, 50)).await.text()),
+            shared,
+            "one file for one picture"
+        );
+
+        // One replaces it: the other still shows it.
+        send(ana.clone(), png(300, 300, 150)).await;
+        assert_eq!(request.get(&shared).await.status_code(), 200);
+
+        // One shows it again, then is deleted: the other still shows it.
+        send(ana.clone(), png(300, 300, 50)).await;
+        let deleted = request
+            .post("/account/delete")
+            .add_header("cookie", ana)
+            .form(&serde_json::json!({}))
+            .await;
+        assert_eq!(deleted.status_code(), 303);
+        assert_eq!(request.get(&shared).await.status_code(), 200);
+    })
+    .await;
+}
+
 /// A body over the route's limit is told so, not "choose a picture": the
 /// multipart's error was once read as no field at all.
 #[tokio::test]

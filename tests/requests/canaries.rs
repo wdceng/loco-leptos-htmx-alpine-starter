@@ -5,78 +5,23 @@
 //! refuses another site's page (`CrossSite`, middleware/cross_site.rs).
 //!
 //! The routes are served without the site-wide middleware but the
-//! cross-site layer, each request from a visitor of its own ([`server`]):
-//! the site's bucket would answer 429 before the walk ends, and what is
-//! checked here is the handlers' own and the layer every route has.
-//! The forms' own buckets stay, being the routes' (`rate_limit::auth_limited`).
+//! cross-site layer, each request from a visitor of its own
+//! (`page_server`, prepare_data.rs): the site's bucket would answer 429
+//! before the walk ends, and what is checked here is the handlers' own and
+//! the layer every route has.
 
-use std::{
-    net::SocketAddr,
-    sync::atomic::{AtomicU32, Ordering},
-};
-
-use app::{app::App, controllers::account, middleware::cross_site::CrossSite};
-use axum::{
-    Router,
-    extract::{ConnectInfo, Request},
-    http::{Method, StatusCode},
-    middleware::{Next, from_fn},
-};
-use loco_rs::{
-    TestServer,
-    app::{AppContext, Hooks},
-    controller::middleware::MiddlewareLayer,
-    testing::prelude::*,
-};
+use app::{app::App, controllers::account};
+use axum::http::{Method, StatusCode};
+use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
-use super::prepare_data::{WantsPage, assert_unique_ids, session_cookie, user};
+use super::prepare_data::{
+    WantsPage, assert_unique_ids, every_page, page_server as server, routes, session_cookie, user,
+};
 
 /// The account pages anyone may open: the line after an account's
 /// deletion, whose session is gone with it.
 const OPEN: [&str; 1] = [account::DELETED];
-
-/// The next visitor's address, one a request.
-static VISITOR: AtomicU32 = AtomicU32::new(1);
-
-/// Every route the app mounts, its placeholders filled (`{id}` as `1`),
-/// with its methods.
-fn routes(ctx: &AppContext) -> Vec<(String, Vec<Method>)> {
-    App::routes(ctx)
-        .collect()
-        .into_iter()
-        .map(|route| {
-            let uri = route
-                .uri
-                .split('/')
-                .map(|part| if part.starts_with('{') { "1" } else { part })
-                .collect::<Vec<_>>()
-                .join("/");
-            (uri, route.actions)
-        })
-        .collect()
-}
-
-/// The app's routes alone, without the site-wide middleware but the
-/// cross-site layer (its place in the stack: tests/requests/stack.rs),
-/// each request from a visitor of its own (the module doc).
-fn server(ctx: &AppContext) -> TestServer {
-    let mut router = Router::new();
-    for route in App::routes(ctx).collect() {
-        router = router.route(&route.uri, route.method);
-    }
-    let router = CrossSite.apply(router).expect("the cross-site layer");
-    let router =
-        router
-            .with_state(ctx.clone())
-            .layer(from_fn(|mut req: Request, next: Next| async move {
-                let [_, _, high, low] = VISITOR.fetch_add(1, Ordering::Relaxed).to_be_bytes();
-                req.extensions_mut()
-                    .insert(ConnectInfo(SocketAddr::from(([10, 9, high, low], 4321))));
-                next.run(req).await
-            }));
-    TestServer::new(router).expect("the test server")
-}
 
 #[tokio::test]
 #[serial]
@@ -109,38 +54,19 @@ async fn every_account_page_asks_a_signed_in_person() {
     .await;
 }
 
-/// No page has an id twice, signed out and signed in: a second one makes a
-/// label, an `aria-labelledby` or a dialog's button find the first.
+/// No page has an id twice, signed out and signed in (`every_page`): a
+/// second one makes a label, an `aria-labelledby` or a dialog's button
+/// find the first.
 #[tokio::test]
 #[serial]
 async fn no_page_has_an_id_twice() {
-    request::<App, _, _>(|request, ctx| async move {
-        let email = user(&ctx, "ids@example.com", true).await.email;
-        let cookie = session_cookie(&request, &email, "Firefox on a Mac").await;
-        let server = server(&ctx);
-        let mut checked = 0;
-        for (uri, methods) in routes(&ctx) {
-            if !methods.contains(&Method::GET) {
-                continue;
-            }
-            for signed_in in [false, true] {
-                let mut ask = server.get(&uri).wants_page();
-                if signed_in {
-                    ask = ask.add_header("cookie", cookie.clone());
-                }
-                let res = ask.await;
-                let page = res.maybe_header("content-type").is_some_and(|kind| {
-                    kind.to_str()
-                        .is_ok_and(|kind| kind.starts_with("text/html"))
-                });
-                if page {
-                    assert_unique_ids(&res.text());
-                    checked += 1;
-                }
-            }
+    request::<App, _, _>(|_request, ctx| async move {
+        let pages = every_page(&ctx).await;
+        for (_, body) in &pages {
+            assert_unique_ids(body);
         }
         // Every page, not none.
-        assert!(checked >= 10, "only {checked} pages checked");
+        assert!(pages.len() >= 10, "only {} pages checked", pages.len());
     })
     .await;
 }

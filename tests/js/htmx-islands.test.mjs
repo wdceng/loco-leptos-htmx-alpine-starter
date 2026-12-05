@@ -44,7 +44,7 @@ class Element {
  * The script run on a page holding `islands`; `swap` sends htmx's
  * `htmx:after:swap`, `mutate` the observer's records, `hydrated` the
  * islands Leptos was asked to wake, `processed` what htmx processed.
- * @param {{ islands?: Element[], wasm?: boolean, readyState?: string }} [on]
+ * @param {{ islands?: Element[], wasm?: boolean, htmx?: boolean, readyState?: string }} [on]
  */
 const page = (on = {}) => {
   const islands = on.islands ?? [];
@@ -70,7 +70,10 @@ const page = (on = {}) => {
       observe() {}
     },
     window: {
-      htmx: { process: (/** @type {unknown} */ node) => processed.push(node) },
+      htmx:
+        on.htmx === false
+          ? undefined
+          : { process: (/** @type {unknown} */ node) => processed.push(node) },
       __hydrateIsland:
         on.wasm === false
           ? undefined
@@ -183,5 +186,17 @@ test("an island added later is woken", () => {
   const island = new Element({ island: true, connected: true });
   const { mutate, hydrated } = page({ islands: [island] });
   mutate([{ addedNodes: [island] }]);
+  assert.deepEqual(hydrated, [[island, "Island"]]);
+});
+
+test("where htmx was blocked, a link and an island added later throw nothing, the island woken", () => {
+  const link = new Element({ link: true, connected: true });
+  const island = new Element({ island: true, connected: true });
+  const { mutate, hydrated, processed } = page({
+    islands: [island],
+    htmx: false,
+  });
+  assert.doesNotThrow(() => mutate([{ addedNodes: [link, island] }]));
+  assert.deepEqual(processed, []);
   assert.deepEqual(hydrated, [[island, "Island"]]);
 });
