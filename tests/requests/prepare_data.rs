@@ -84,8 +84,10 @@ pub async fn every_page(ctx: &AppContext) -> Vec<(String, String)> {
     let cookie = session_cookie(&server, &member.email, "Firefox on a Mac").await;
     let mut pages = Vec::new();
     let is_page = |res: &axum_test::TestResponse| {
-        res.maybe_header("content-type")
-            .is_some_and(|kind| kind.to_str().is_ok_and(|kind| kind.starts_with("text/html")))
+        res.maybe_header("content-type").is_some_and(|kind| {
+            kind.to_str()
+                .is_ok_and(|kind| kind.starts_with("text/html"))
+        })
     };
     for (uri, methods) in routes(ctx) {
         if !methods.contains(&Method::GET) {

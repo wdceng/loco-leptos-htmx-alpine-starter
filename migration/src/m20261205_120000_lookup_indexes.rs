@@ -29,7 +29,11 @@ impl MigrationTrait for Migration {
 
     async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
         let db = m.get_connection();
-        for index in ["idx-users-avatar", "idx-sessions-user_id", "idx-sign_ins-user_id"] {
+        for index in [
+            "idx-users-avatar",
+            "idx-sessions-user_id",
+            "idx-sign_ins-user_id",
+        ] {
             db.execute_unprepared(&format!(r#"DROP INDEX "{index}""#))
                 .await?;
         }

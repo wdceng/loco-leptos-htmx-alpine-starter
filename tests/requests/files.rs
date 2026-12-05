@@ -32,7 +32,8 @@ const BURST: u32 = 3;
 #[serial]
 async fn a_file_is_cached_as_configured_and_its_bucket_refuses_uncached() {
     request::<App, _, _>(|_request, ctx| async move {
-        let folder = std::env::temp_dir().join(format!("starter-files-bucket-{}", std::process::id()));
+        let folder =
+            std::env::temp_dir().join(format!("starter-files-bucket-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("the folder");
         std::fs::write(folder.join("hello.txt"), "hello").expect("hello.txt");
 

@@ -333,7 +333,10 @@ mod tests {
             .expect("a picture")
             .to_rgb8();
         let side = made.width();
-        let (top, bottom) = (made.get_pixel(side / 2, 2), made.get_pixel(side / 2, side - 3));
+        let (top, bottom) = (
+            made.get_pixel(side / 2, 2),
+            made.get_pixel(side / 2, side - 3),
+        );
         assert!(top[0] > 200 && top[2] < 60, "red on top: {top:?}");
         assert!(bottom[2] > 200 && bottom[0] < 60, "blue below: {bottom:?}");
     }

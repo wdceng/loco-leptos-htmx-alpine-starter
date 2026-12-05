@@ -188,11 +188,7 @@ async fn every_link_in_the_mails_leads_somewhere() {
         for path in paths {
             // The part after `#` never reaches the server.
             let route = path.split('#').next().unwrap_or_default();
-            let status = request
-                .get(route)
-                .wants_page()
-                .await
-                .status_code();
+            let status = request.get(route).wants_page().await.status_code();
             assert_eq!(status, 200, "mail link {path} answers {status}");
         }
     })

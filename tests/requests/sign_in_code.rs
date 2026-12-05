@@ -260,7 +260,10 @@ async fn a_new_code_replaces_the_old_and_renews_the_cookie() {
             .form(&serde_json::json!({ "code": new }))
             .await;
         assert_eq!(right.status_code(), 303);
-        assert_eq!(Session::count(sql::pool(&ctx), id).await.expect("counted"), 1);
+        assert_eq!(
+            Session::count(sql::pool(&ctx), id).await.expect("counted"),
+            1
+        );
     })
     .await;
 }

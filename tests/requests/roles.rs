@@ -34,10 +34,7 @@ async fn an_admin_page_is_an_admins_alone() {
     let server = TestServer::new(router).expect("test server");
     let pool = sql::pool(&ctx);
 
-    let nobody = server
-        .get("/admin-only")
-        .wants_page()
-        .await;
+    let nobody = server.get("/admin-only").wants_page().await;
     assert_eq!(nobody.status_code(), 303);
     assert_eq!(nobody.header("location"), "/login");
 

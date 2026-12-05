@@ -122,10 +122,7 @@ async fn an_api_keeps_its_json() {
         .with_state(ctx.clone());
     let server = TestServer::new(router).expect("test server");
 
-    let res = server
-        .get("/api/refuse")
-        .wants_page()
-        .await;
+    let res = server.get("/api/refuse").wants_page().await;
     assert_eq!(res.status_code(), 400);
     assert!(
         content_type(res.headers()).starts_with("application/json"),

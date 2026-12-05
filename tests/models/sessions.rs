@@ -283,7 +283,10 @@ async fn a_long_list_of_browsers_is_cut_and_counted() {
     let (listed, all) = Session::browsers(pool, user.id, first.id)
         .await
         .expect("listed");
-    assert_eq!(listed.len(), usize::try_from(BROWSERS_LISTED).expect("small"));
+    assert_eq!(
+        listed.len(),
+        usize::try_from(BROWSERS_LISTED).expect("small")
+    );
     assert_eq!(all, BROWSERS_LISTED + 5);
     assert_eq!(listed[0].id, first.id, "this browser first");
 }
