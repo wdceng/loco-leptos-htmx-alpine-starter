@@ -2,9 +2,11 @@
 //!
 //! Applied with `route_layer`, so only matched routes count (pages, the
 //! JSON API, `/robots.txt`, the health endpoints). The router's fallback
-//! (`controllers::not_found`) serves the static files, which are never
-//! limited because a page loads several of them, and answers a miss, which
-//! has a bucket of its own with the same numbers ([`site_bucket`]).
+//! (`controllers::not_found`) serves the static files, behind a generous
+//! bucket of their own where deployed ([`files_bucket`],
+//! `settings.file_rate_limit`: a page loads several, so no person reaches
+//! it), and answers a miss, which has a bucket of its own with the same
+//! numbers as the routes ([`site_bucket`]).
 //!
 //! The visitor address comes from the same place Loco's `remote_ip`
 //! middleware is configured to read it, so the limiter and the `RemoteIP`
@@ -16,7 +18,8 @@
 //!
 //! Numbers live under `settings.rate_limit` in `config/<env>.yaml`
 //! (see `crate::settings`). Every bucket is built here, the same way:
-//! [`site_bucket`] for the routes and the misses, and [`auth_bucket`] for
+//! [`site_bucket`] for the routes and the misses, [`files_bucket`] for the
+//! files, and [`auth_bucket`] for
 //! the auth forms' stricter one (`settings.rate_limit.auth`), built in
 //! `after_context` and attached to each auth form's POST alone
 //! ([`auth_limited`]).

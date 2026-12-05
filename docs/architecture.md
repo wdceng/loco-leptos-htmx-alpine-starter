@@ -55,20 +55,21 @@ compiled but unmounted: sign-in is a cookie session through the pages.
 
 **Leptos (islands mode)** - Views are type-checked Rust components rendered
 to HTML on the server. Pages are static HTML by default. Only `#[island]`
-components hydrate, so the wasm holds just those, not the whole site. None ships, but
-the wiring is done (`islands` feature, `hydrate_islands()` in `src/lib.rs`,
-`<HydrationScripts options islands=true/>` in the shell), so your first
-island in `src/islands.rs` just works. Until then the bundle is only the
-loader.
+components hydrate, so the wasm holds just those, not the whole site: the
+template's `Navigation` on every page, with its dialogs, its shrink and its
+waiting line (`src/islands/`), and the lazy `IslandsCheck` on the home page
+(`islands` feature, `hydrate_islands()` in `src/lib.rs`,
+`<HydrationScripts options islands=true/>` in the shell).
 
 **Tailwind CSS v4** - Utility classes in `view!` macros. cargo-leptos runs
 the standalone Tailwind binary, so there's no Node or npm. Only classes you
 use reach the stylesheet, which sits next to the islands bundle. The look
 is Tailwind's own default: its font stack, its palette, its reset, so the
-template carries no one's brand. Four role tokens in `style/tailwind.css`
-(`primary`, `surface`, `ink`, `ink-muted`, `danger`) point at that palette. Views use
-only the tokens, never a scale step like `gray-600`, so a new look changes
-those four lines, not the views.
+template carries no one's brand. The role tokens in `style/tailwind.css`
+(`primary`, `surface`, `ink`, `ink-muted`, `danger`, `on-primary`,
+`on-danger`, `veil`) point at that palette. Views use only the tokens,
+never a scale step like `gray-600` (guarded), so a new look changes those
+lines, not the views.
 
 **Hashed asset names** - `LEPTOS_HASH_FILES=true cargo leptos build --release --split`
 names the bundle and stylesheet by content hash and writes `hash.txt`, which
@@ -229,7 +230,7 @@ Why both:
 
 Rules:
 
-- **`sqlx` stays at the version Sea-ORM uses** (0.9.0 with Sea-ORM 2.0.4).
+- **`sqlx` stays at the version Sea-ORM uses** (0.9.1 with Sea-ORM 2.0.4).
   A second `sqlx` would be a different `SqlitePool` type, so `src/sql.rs`
   stops compiling. After a Sea-ORM upgrade, `cargo tree -i sqlx` shows one
   version.
@@ -311,7 +312,7 @@ mapping.
 | Layer | Implementation | Provided by | Status |
 |-------|----------------|-------------|--------|
 | Security headers | `secure_headers` with the `github` preset and overrides, plus a per-page nonce CSP (below) | Loco + this project | on |
-| Request body limit | `limit_payload`, 64 KB everywhere. API calls are a few hundred bytes, Loco's default is 2 MB. A bigger body gets a 413 before any handler parses it | Loco | on |
+| Request body limit | `limit_payload`, 64 KB on every route but the avatar's upload, whose own `DefaultBodyLimit` takes 10 MB. API calls are a few hundred bytes, Loco's default is 2 MB. A bigger body gets a 413 before any handler parses it | Loco | on |
 | Request timeout | `timeout_request`, 15 s everywhere, an upload its own 110 s (`TimeLimit`, `src/middleware/timeout.rs`, in Loco's place under its name and config; the upload form waits 115 s in the browser). A hung handler gets a 408 instead of holding a connection. Under the reference CDN's 125 s origin limit (Cloudflare's 524 page, 2026-12-05) | This template, on Loco's | on |
 | Panic isolation | `catch_panic` middleware | Loco | on (Loco default) |
 | Static files, ETag | The app's own fallback, inside the whole middleware stack, plus Loco's `etag` | Loco + this project | on |
@@ -322,11 +323,12 @@ mapping.
 
 Not used:
 
-- `cors`: no cross-origin callers.
+- `cors`: no cross-origin callers; `/up` sends its own
+  `Access-Control-Allow-Origin: *` (the app's start page, below).
 - `static` and `fallback`: Loco's file serving and welcome page. `src/app.rs`
   takes both out and puts the app's own fallback first.
 - `powered_by`: Loco's `X-Powered-By` middleware turns itself off when
-  `server.ident` is `""`, as in all five configs.
+  `server.ident` is `""`, as in all six configs.
 
 ### HTTP Security Headers
 
@@ -369,9 +371,9 @@ scripts from any https origin and inline styles.
 Development and test add the `cargo leptos watch` websocket to the page
 CSP's `connect-src`. Staging and production are identical.
 
-**The config canary**: `tests/config.rs` loads all five configs and pins,
+**The config canary**: `tests/config.rs` loads all six configs and pins,
 per environment, the headers, fallback CSP, timeout, body limit, rate limit,
-cache policy and page CSP shape.
+cache policy and the whole page CSP.
 
 ## Environments
 
@@ -392,13 +394,14 @@ deploy's job: each environment has its own
 `.example` beside it (the one place every key is explained),
 git-ignored, uploaded by every deploy as a root-only `secrets.env` that
 systemd loads before it drops to the service user. Mail links use `server.host`
-as written, with no bind port added (locally the port is part of it), so the
-unit also sets `HOST` to the public origin.
+as written, with no bind port added (locally the port is part of it):
+`server.host` in `config/<env>.yaml` is the public origin, an optional
+`HOST=` in the unit overriding it.
 
-The server has two Cargo profiles in `Cargo.toml`. `release` is for
-production, fully optimised with fat LTO. `staging` inherits it but links
-with thin LTO in parallel, builds incrementally and keeps line tables, so
-`pretty_backtrace` prints function names. The browser half always uses
+The server has two Cargo profiles in `Cargo.toml`. `release` is for staging
+and production, fully optimised with fat LTO. `dev-server` inherits it for
+the dev server alone, linking with thin LTO in parallel and building
+incrementally, stripped as release is. The browser half always uses
 `wasm-release`.
 
 ## Nightly Restart
@@ -468,7 +471,7 @@ the CLI for `loco new`, which is done.
   web manifest use. Change them with `style/tailwind.css`.
 - No `style=` attributes: the CSP is `style-src 'self'`, and the request
   test fails on one. With `default-src 'none'`, a new resource kind (video,
-  iframe, worker) needs its own directive in all five configs before it
+  iframe, worker) needs its own directive in all six configs before it
   loads.
 - The document shell is `shell` in `src/views/layout.rs`. Pages fill only
   `<main>`. Per-page values travel in `PageMeta`. `APP_NAME` there is the

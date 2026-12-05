@@ -89,8 +89,8 @@ src-tauri/linux.sh
 | Moves between pages, without a reload | htmx 4 | 4.0.2, its preload and alpine-compat extensions 4.0.2 |
 | Small page state, like a menu | Alpine, its CSP build | 3.17.5 |
 | Styling | Tailwind v4, its default look | v4, the one cargo-leptos downloads, unpinned |
-| The app's own queries | SQLx `query!`, checked at compile time | 0.9.0 |
-| The app on desktops and phones | Tauri 2 | 2.12.5 |
+| The app's own queries | SQLx `query!`, checked at compile time | 0.9.1 |
+| The app on desktops and phones | Tauri 2 | 2.12.7 |
 | The build | cargo-leptos | 0.3.12 or newer |
 | The language | Rust | 1.94 or newer |
 
@@ -157,6 +157,13 @@ cargo leptos watch --split -- start
 ```
 
 ## Tests
+
+Once, the Node packages the Alpine test reads (Node 24+,
+`docs/prerequisites.md`):
+
+```sh
+npm ci
+```
 
 All, the usual way: faster than `cargo test`, the same tests:
 

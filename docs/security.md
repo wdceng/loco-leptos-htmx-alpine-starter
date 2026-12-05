@@ -12,7 +12,7 @@ updates it in the same commit.
 | Threat | Defence | Where | Test |
 |---|---|---|---|
 | Script injection (XSS) | Leptos escapes every value; a CSP with a nonce per page, no `'unsafe-inline'`, no `'unsafe-eval'` | `src/render.rs`, `config/*.yaml` | `tests/config.rs`, `tests/requests/security_headers.rs` |
-| Script gadgets (injected HTML turned into code by a library that reads attributes) | htmx without `hx-on`, Alpine's CSP build only, so no attribute is ever `eval`ed; no project JavaScript but the one glue file; the libraries vendored byte for byte from npm, checked before they came in | `src/views/layout.rs`, `public/vendor/` | `tests/config.rs`, `src/paths.rs` |
+| Script gadgets (injected HTML turned into code by a library that reads attributes) | htmx without `hx-on`, Alpine's CSP build only, so no attribute is ever `eval`ed; no project JavaScript but the two helpers in `public/js/`; the libraries vendored byte for byte from npm, checked before they came in | `src/views/layout.rs`, `public/vendor/` | `tests/config.rs`, `src/paths.rs` |
 | SQL injection | `query!` and Sea-ORM, parameters only | `src/sql.rs`, `src/models/` | the compiler, `.sqlx/` |
 | Clickjacking | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | `config/*.yaml` | `tests/config.rs` |
 | Downgrade, sniffing | HSTS with preload, `nosniff` | `config/*.yaml` | `tests/config.rs` |
@@ -100,9 +100,9 @@ configs, the app, the dependencies.
   mail.** A real account, or a new one, costs a database write and a
   queued mail; an unknown or taken one costs neither. The mail itself is
   sent in the background.
-- **Two ignored advisories.** The `rsa` timing issue (no RSA key exists
-  here) and unmaintained compile-time crates. Re-check when loco-rs or
-  Leptos changes them.
+- **One ignored advisory.** `paste`, an unmaintained compile-time crate
+  Leptos brings (`.cargo/audit.toml`); nothing of it reaches the binary or
+  the bundle. Re-check after each Leptos upgrade.
 - **An API key per account, unused.** Loco's starter mints one at
   registration (`lo-<uuid>`); no route takes it. An app that offers API
   keys stores them hashed and lets a user replace one.
@@ -165,8 +165,10 @@ Each of these brings its own risks. The template has none of them yet.
   NIST's full advice. An outbound call and a dependency: the app's choice.
 - **A slowdown per account** for valuable accounts: a growing delay after
   failures, never a hard lock.
-- **Uploads:** size and type limits, files stored outside the site folder,
-  served with `Content-Disposition`.
+- **More kinds of upload** than the avatar: size and type limits, files
+  stored outside the site folder, served with `Content-Disposition`. The
+  avatar needs none: the server makes the JPEG it serves, under its hash's
+  name, with `nosniff` and `Cross-Origin-Resource-Policy`.
 - **Payments, health or other sensitive data:** their own rules apply; a
   pen test before going live.
 

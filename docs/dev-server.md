@@ -379,6 +379,7 @@ WantedBy=multi-user.target
   `nightly_restart.hour` (03:00 UTC as shipped) and the unit brings it
   back. The journal shows `nightly restart scheduled for 03:00 UTC` at
   boot.
+- **Secrets never go in the unit.** Anyone on the box can read unit files.
 - **The lines from `StateDirectoryMode` on keep the service to what it
   needs.** Its database readable by its own user alone (three units share
   the box), no capabilities, an ordinary service's system calls and
@@ -677,5 +678,7 @@ Then the check above, and each site through Caddy ("Caddy's hardening").
 ssh <server> -t "systemctl stop app-dev && cd /srv/app/dev && { pkill -f '^/srv/app/dev/app ' || true; } && set -a && . ./secrets.env && set +a && LOCO_ENV=dev-server BINDING=127.0.0.1 PORT=5152 LEPTOS_OUTPUT_NAME=app LEPTOS_SITE_ROOT=site LEPTOS_SITE_PKG_DIR=pkg LEPTOS_ENV=PROD DATABASE_URL=sqlite:///var/lib/app-dev/app_dev-server.sqlite?mode=rwc nohup runuser -u app-dev -- /srv/app/dev/app start > /srv/app/dev/app.log 2>&1 & sleep 1; tail -f /srv/app/dev/app.log"
 ```
 
-**Always `pkill -f '^/full/path '`.** A bare `pkill app` also kills
-staging and production.
+- **Always `pkill -f '^/full/path '`.** A bare `pkill app` also kills
+  staging and production.
+- At the nightly restart hour the app exits and stays down. Fine for a
+  short session; `systemctl start app-dev` when done.

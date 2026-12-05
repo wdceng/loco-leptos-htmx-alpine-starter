@@ -2,9 +2,11 @@
 
 It's all Rust to build and run, no Node.js. Tailwind, wasm-bindgen and
 wasm-opt are standalone binaries that cargo-leptos downloads on first use.
-Node 24+ runs two checks only: the lint of the stylesheet and of
-`public/js/` (`npm install` once, then `npm run lint`) and `src-tauri/links.sh`, which reads the app's page
-with Node's WebSocket.
+Node 24+ runs the checks: the suite itself, whose Alpine test parses every
+expression with Alpine's own CSP build (`tests/js/alpine.mjs`), the lint of
+the stylesheet and of `public/js/` (`npm run lint`), and
+`src-tauri/links.sh`, which reads the app's page with Node's WebSocket.
+`npm ci` once, before `cargo test`.
 
 Install commands are each tool's own. Your package manager works too.
 
@@ -31,7 +33,7 @@ Install commands are each tool's own. Your package manager works too.
 | 2.6 | **cargo-nextest** | One process per test (`cargo nextest run`). `.config/nextest.toml` keeps app-booting tests on one thread | `cargo install --locked cargo-nextest` |
 | 2.7 | **cargo-sweep** | Clears old native, wasm32 and Linux builds out of `target/` | `cargo install --locked cargo-sweep` |
 | 2.8 | **sea-orm-cli** | Only for `cargo loco db entities`, which regenerates `src/models/_entities/`. `cargo loco doctor` flags it if missing | `cargo install --locked sea-orm-cli` |
-| 2.9 | **sqlx-cli** | `cargo sqlx prepare` refreshes the `.sqlx/` query cache after a migration or a new query (`development.md`). Same version as the `sqlx` crate, 0.9.0 | `cargo install --locked sqlx-cli@0.9.0 --no-default-features --features sqlite` |
+| 2.9 | **sqlx-cli** | `cargo sqlx prepare` refreshes the `.sqlx/` query cache after a migration or a new query (`development.md`). 0.9.0, beside the 0.9.1 crate: the cache it writes the crate reads, as every build since 2026-12-01 has; its own move waits for a tools' round | `cargo install --locked sqlx-cli@0.9.0 --no-default-features --features sqlite` |
 | 2.10 | **cargo-llvm-cov** | Each file's test coverage (`cargo llvm-cov nextest --summary-only`) | `rustup component add llvm-tools-preview && cargo install --locked cargo-llvm-cov` |
 | 2.11 | **cargo-cache** | Shows and trims `~/.cargo`'s downloads (`cargo cache --autoclean`) | `cargo install --locked cargo-cache` |
 

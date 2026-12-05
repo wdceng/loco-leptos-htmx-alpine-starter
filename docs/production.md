@@ -237,7 +237,8 @@ ssh <server> "runuser -u app-prod -- sqlite3 /var/lib/app-prod/app_production.sq
 
 | `LOCO_ENV` | Where           | Bind             | URL                        |
 | ---------- | --------------- | ---------------- | -------------------------- |
-| staging    | `/srv/app/stg`  | `127.0.0.1:5151` | `https://staging.<domain>` |
+| dev-server | `/srv/app/dev`  | `127.0.0.1:5152` | `https://dev.<domain>`     |
+| staging    | `/srv/app/stg`  | `127.0.0.1:5151` | `https://stg.<domain>`     |
 | production | `/srv/app/prod` | `127.0.0.1:5150` | `https://<domain>`         |
 
 ## Environment variables
@@ -987,7 +988,7 @@ ssh <server> -t "systemctl stop app-prod && cd /srv/app/prod && { pkill -f '^/sr
 ```
 
 - **Always `pkill -f '^/full/path '`.** A bare `pkill app` also kills
-  staging.
+  staging and the dev server.
 - At the nightly restart hour the app exits and stays down. Fine for a
   short session; `systemctl start app-prod` when done.
 

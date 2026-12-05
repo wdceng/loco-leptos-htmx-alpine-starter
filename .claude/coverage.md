@@ -20,7 +20,7 @@ The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari 
 
 ## Parts
 
-- The islands: `src/islands.rs`, `src/islands/` (`dialogs.rs`, `shrink.rs`).
+- The islands: `src/islands.rs`, `src/islands/` (`dialogs.rs`, `shrink.rs`, `waiting.rs`).
 - The views: `src/views/`, the mails in `src/views/mail.rs`.
 - The stylesheet: `style/tailwind.css`.
 - The hand-written JS: `public/js/`, its unit tests in `tests/js/` (`npm test`); the app's start page `src-tauri/offline/index.html`.

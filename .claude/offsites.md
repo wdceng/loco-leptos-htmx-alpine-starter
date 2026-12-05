@@ -9,7 +9,7 @@ The template's environments, as its deploy docs set them up; the box's address, 
 | Environment | Unit | Port | Directory | Database | Host | Live |
 |---|---|---|---|---|---|---|
 | dev-server | `app-dev` | 5152 | `/srv/app/dev` | `/var/lib/app-dev/app_dev-server.sqlite` | `dev.<domain>` | no |
-| staging | `app-stg` | 5151 | `/srv/app/stg` | `/var/lib/app-stg/app_staging.sqlite` | `staging.<domain>` | no |
+| staging | `app-stg` | 5151 | `/srv/app/stg` | `/var/lib/app-stg/app_staging.sqlite` | `stg.<domain>` | no |
 | production | `app-prod` | 5150 | `/srv/app/prod` | `/var/lib/app-prod/app_production.sqlite` | `<domain>` | no |
 
 ## Stores

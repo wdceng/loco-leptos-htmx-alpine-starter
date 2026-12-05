@@ -828,7 +828,8 @@ carries no `x-ratelimit-*`:
 curl -i http://localhost:5150/robots.txt
 ```
 
-`200`: assets are never limited:
+`200`: assets are never limited locally (deployed, a generous bucket of
+their own, `settings.file_rate_limit`):
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5150/pkg/app.css
