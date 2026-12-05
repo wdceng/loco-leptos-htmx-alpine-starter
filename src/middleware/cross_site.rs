@@ -15,12 +15,14 @@
 
 use axum::{
     Router,
-    extract::{MatchedPath, Request},
+    extract::Request,
     middleware::{Next, from_fn},
     response::Response,
 };
 use loco_rs::{Result, app::AppContext, controller::middleware::MiddlewareLayer};
 use tower_http::csrf::{CsrfLayer, ProtectionError};
+
+use crate::middleware::request_log::logged_path;
 
 /// The layer, its place in the stack src/app.rs's: inside `error_page`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -45,10 +47,7 @@ impl MiddlewareLayer for CrossSite {
 
 /// A refusal logged once, by the route's pattern and why.
 async fn logged(req: Request, next: Next) -> Response {
-    let route = req
-        .extensions()
-        .get::<MatchedPath>()
-        .map_or_else(String::new, |path| path.as_str().to_owned());
+    let route = logged_path(&req).to_owned();
     let res = next.run(req).await;
     if let Some(refused) = res.extensions().get::<ProtectionError>() {
         tracing::info!(route, why = %refused, "cross-site post refused");

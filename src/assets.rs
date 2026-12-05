@@ -29,6 +29,8 @@ use std::path::{Path, PathBuf};
 use leptos::config::LeptosOptions;
 use loco_rs::{Error, Result, environment::Environment};
 
+use crate::fnv::Fnv;
+
 /// Resolved, request-independent asset paths.
 #[derive(Clone, Debug)]
 pub struct Assets {
@@ -121,7 +123,8 @@ pub fn detect(options: &mut LeptosOptions, env: &Environment) -> Result<Assets> 
     })
 }
 
-/// The build's name: an FNV-1a hash, as `build.rs` versions files with, of
+/// The build's name: an FNV-1a hash (src/fnv.rs, as `build.rs` versions
+/// files with), of
 /// what a page loads: the bundle's, the script's and the stylesheet's
 /// hashes (`hashes`, the hash file; empty in a dev build, whose watch loop
 /// reloads the page itself) and every file under `public/` at its versioned
@@ -129,21 +132,13 @@ pub fn detect(options: &mut LeptosOptions, env: &Environment) -> Result<Assets> 
 /// changes none of them keeps the name, so a server-only deploy makes no
 /// open tab load its next page whole.
 fn build_id(hashes: &str, files: &[(&str, &str)]) -> String {
-    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0000_0100_0000_01b3;
-    let mut hash = OFFSET;
-    let mut feed = |bytes: &[u8]| {
-        for byte in bytes {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(PRIME);
-        }
-    };
-    feed(hashes.as_bytes());
+    let mut fnv = Fnv::new();
+    fnv.feed(hashes.as_bytes());
     for (_, address) in files {
-        feed(b"\n");
-        feed(address.as_bytes());
+        fnv.feed(b"\n");
+        fnv.feed(address.as_bytes());
     }
-    format!("{hash:016x}")
+    format!("{:016x}", fnv.finish())
 }
 
 /// What the main script imports in place of the split loader when it was

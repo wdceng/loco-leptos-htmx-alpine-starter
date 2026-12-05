@@ -153,7 +153,7 @@ fn CodeField(wrong: bool) -> impl IntoView {
 #[component]
 pub fn SignedIn(name: String) -> impl IntoView {
     view! {
-        <h1 class=TITLE>"You're signed in"</h1>
+        <h1 class=TITLE>{pages::SIGNED_IN}</h1>
         <p class=LEAD>{format!("As {name}.")}</p>
         <BusyForm action=LOGOUT class="">
             <button type="submit" class=BUTTON>

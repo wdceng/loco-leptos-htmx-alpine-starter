@@ -1,6 +1,7 @@
 use loco_rs::{config::WorkerMode, prelude::*};
 
 use crate::{
+    controllers::{forgot, verify},
     mailers::auth::AuthMailer,
     models::{
         _entities::users,
@@ -18,7 +19,7 @@ impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: "Create a new user with email and name, and an optional role (member or admin). Without a password (the first admin's way) it prints a one-time link to set one, valid 30 minutes, and sends no mail; with one, it sends the welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:admin@example.com name:\"Jane Doe\" role:admin\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\"".to_string(),
+            detail: format!("Create a new user with email and name, and an optional role (member or admin). Without a password (the first admin's way) it prints a one-time link to set one, valid {RESET_TOKEN_EXPIRATION_MIN} minutes, and sends no mail; with one, it sends the welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:admin@example.com name:\"Jane Doe\" role:admin\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\""),
         }
     }
     async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
@@ -134,7 +135,8 @@ fn said(ctx: &AppContext, user: &users::Model, role: Role, token: Option<&str>) 
     ];
     if let Some(token) = token {
         lines.push(format!(
-            "   Set the password with this link, valid {RESET_TOKEN_EXPIRATION_MIN} minutes, once (a new one from /forgot):"
+            "   Set the password with this link, valid {RESET_TOKEN_EXPIRATION_MIN} minutes, once (a new one from {}):",
+            forgot::PATH
         ));
         lines.push(format!("   {}", AuthMailer::reset_link(ctx, token)));
     }
@@ -167,7 +169,8 @@ async fn welcomed(ctx: &AppContext, user: users::Model, user_pid: &str) -> Resul
             "could not send welcome email"
         );
         Error::string(&format!(
-            "The account was made, but its welcome email failed ({err}): send it again from /verify"
+            "The account was made, but its welcome email failed ({err}): send it again from {}",
+            verify::PATH
         ))
     })?;
     Ok(user)

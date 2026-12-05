@@ -81,7 +81,11 @@ async fn page(
     req: Request,
 ) -> Result<Response> {
     if link.token.is_empty() {
-        return render_private_page(&ctx, req, meta(), StatusCode::OK, || {
+        let meta = PageMeta {
+            title: pages::RESEND_WELCOME.into(),
+            ..meta()
+        };
+        return render_private_page(&ctx, req, meta, StatusCode::OK, || {
             view! { <ResendForm /> }
         })
         .await;

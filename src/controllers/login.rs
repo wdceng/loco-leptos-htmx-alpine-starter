@@ -37,7 +37,7 @@ use crate::{
     render::render_private_page,
     sql,
     views::{
-        layout::{LANG, PageMeta},
+        layout::{LANG, PageMeta, seconds},
         login::{CodeForm, CodeProblem, LoginForm, SignedIn},
         pages,
     },
@@ -86,6 +86,7 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
         Some(signed) => {
             let name = signed.user.name;
             let meta = PageMeta {
+                title: pages::SIGNED_IN.into(),
                 signed_in: true,
                 ..meta()
             };
@@ -230,11 +231,13 @@ async fn show_code(
 }
 
 /// What the code's page says while the account waits after wrong codes.
-fn wait_line(seconds: i64) -> CodeProblem {
-    let unit = if seconds == 1 { "second" } else { "seconds" };
-    CodeProblem::NotNow(format!(
-        "Too many wrong codes. Try again in {seconds} {unit}."
-    ))
+fn wait_line(left: i64) -> CodeProblem {
+    CodeProblem::NotNow(format!("Too many wrong codes. Try again in {}.", in_words(left)))
+}
+
+/// A wait's whole seconds in words ([`seconds`]), at least one.
+fn in_words(left: i64) -> String {
+    seconds(u64::try_from(left).unwrap_or(0).max(1))
 }
 
 /// The seconds the account of `sign_in` waits before a code is checked or
@@ -376,9 +379,9 @@ async fn code_again(State(ctx): State<AppContext>, parts: Parts) -> Result<Respo
         cookies::store(&mut res, &SignIn::cookie(&secret, cookies::secure(&ctx)))?;
         return Ok(res);
     }
-    let wait = sign_in.code_wait().unwrap_or(1);
+    let wait = in_words(sign_in.code_wait().unwrap_or(1));
     let problem = Some(CodeProblem::NotNow(format!(
-        "You can ask for a new code in {wait} seconds."
+        "You can ask for a new code in {wait}."
     )));
     let mailed = sign_in.code_mailed();
     show_code(&ctx, req, StatusCode::OK, problem, None, mailed).await

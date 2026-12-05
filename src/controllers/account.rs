@@ -238,7 +238,7 @@ async fn replace_avatar(
     jpeg: &[u8],
 ) -> Result<()> {
     let name = uploads::keep(folder, jpeg).await.map_err(Error::wrap)?;
-    let before = match avatars::set(pool, user_id, Some(&name)).await {
+    let before = match avatars::set(pool, user_id, &name).await {
         Ok(before) => before,
         Err(e) => {
             forget_unused(pool, folder, &name).await?;
@@ -385,7 +385,7 @@ async fn delete(
 #[debug_handler]
 async fn deleted(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
-        title: "Account deleted".into(),
+        title: pages::ACCOUNT_DELETED.into(),
         signed_in: false,
         ..meta()
     };

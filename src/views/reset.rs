@@ -7,7 +7,10 @@ use leptos::prelude::*;
 use crate::{
     controllers::reset::PATH,
     models::users::{PASSWORD_MAX, PASSWORD_MIN, RESET_TOKEN_EXPIRATION_MIN},
-    views::layout::{BUTTON, BusyForm, CLEARS, FIELD, LABEL, LEAD, Notice, ProblemLine, TITLE},
+    views::{
+        layout::{BUTTON, BusyForm, CLEARS, FIELD, LABEL, LEAD, Notice, ProblemLine, TITLE},
+        pages,
+    },
 };
 
 /// The `id` of the line saying why the password was refused.
@@ -31,7 +34,7 @@ const PASSWORD_PROBLEM: &str = "password-problem";
 pub fn ResetForm(token: String, problem: Option<String>) -> impl IntoView {
     let refused = problem.is_some();
     view! {
-        <h1 class=TITLE>"Choose a new password"</h1>
+        <h1 class=TITLE>{pages::NEW_PASSWORD}</h1>
         <p class=LEAD>
             {format!("{PASSWORD_MIN} to {PASSWORD_MAX} characters. Any characters work.")}
         </p>

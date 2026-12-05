@@ -149,8 +149,9 @@ async fn the_reset_page_changes_the_password_once() {
         );
         // Refused: the title says so first, the field is marked and points
         // at its line.
+        let title = format!("<title>Error: {} | ", app::views::pages::NEW_PASSWORD);
         for wanted in [
-            "<title>Error: Reset your password | ",
+            title.as_str(),
             r#"id="password-problem" role="alert""#,
             r#"aria-invalid="true""#,
             r#"aria-describedby="password-problem""#,

@@ -154,6 +154,17 @@ fn no_mail_names_loco() {
     );
 }
 
+/// A request's line in the log names its route by `logged_path`: the
+/// cross-site layer read the pattern itself until 2026-12-05.
+#[test]
+fn a_route_is_logged_one_way() {
+    assert_one_home(
+        "MatchedPath",
+        &["middleware/request_log.rs"],
+        "`logged_path` (src/middleware/request_log.rs)",
+    );
+}
+
 /// A field's label is `LABEL`: its look was written out in thirteen labels
 /// until 2026-12-05. No code line outside views/layout.rs spells it.
 #[test]
@@ -738,6 +749,10 @@ fn every_avatar_file_change_is_in_the_turn() {
 fn every_pages_name_is_its_constant() {
     for name in [
         pages::SIGN_IN_CODE,
+        pages::SIGNED_IN,
+        pages::RESEND_WELCOME,
+        pages::ACCOUNT_DELETED,
+        pages::NOT_FOUND_SAYS,
         pages::FORGOT_PASSWORD,
         pages::VERIFY_EMAIL,
         pages::ACCOUNT,
@@ -751,6 +766,21 @@ fn every_pages_name_is_its_constant() {
             "`pages` (src/views/pages.rs)",
         );
     }
+    // The password-changed mail's link says the words too, to `/forgot`,
+    // not this page.
+    assert_one_home(
+        &format!("\"{}\"", pages::NEW_PASSWORD),
+        &["views/pages.rs", "views/mail.rs"],
+        "`pages` (src/views/pages.rs)",
+    );
+    // A page's title is a `pages` constant: four pages named themselves
+    // one way in the tab and another in the heading until 2026-12-05. The
+    // shell's own test names a title of its own.
+    assert_one_home(
+        "title: \"",
+        &["views/pages.rs", "views/layout.rs"],
+        "`pages` (src/views/pages.rs)",
+    );
 }
 
 /// The template is public and code is copied into it from other apps on

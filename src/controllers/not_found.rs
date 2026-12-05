@@ -47,7 +47,7 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 use crate::{
     middleware::rate_limit,
-    render::{accepts_html, render_page},
+    render::{accepts_html, render_private_page},
     views::{
         layout::{LANG, PageMeta},
         not_found::NotFoundPage,
@@ -68,7 +68,7 @@ async fn miss(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
         lang: LANG,
         title: pages::NOT_FOUND.into(),
-        description: "The page you asked for does not exist.".into(),
+        description: pages::NOT_FOUND_SAYS.into(),
         // The 404 status keeps it out of the index already; the tag says
         // so in the page too.
         robots: Some("noindex"),
@@ -76,11 +76,10 @@ async fn miss(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
         structured: None,
         signed_in: false,
     };
-    let mut res = render_page(&ctx, req, meta, || view! { <NotFoundPage/> }).await?;
-    *res.status_mut() = StatusCode::NOT_FOUND;
-    res.headers_mut()
-        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    Ok(res)
+    render_private_page(&ctx, req, meta, StatusCode::NOT_FOUND, || {
+        view! { <NotFoundPage/> }
+    })
+    .await
 }
 
 /// The miss handler behind its own bucket with the site-wide numbers

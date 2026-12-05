@@ -46,6 +46,24 @@ const PLACEHOLDERS: &[(&str, &str)] = &[
 /// files, robots.txt, the JSON API, the not-found line and the 429 page.
 const FALLBACK_CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
+/// A page's CSP, whole, as every deployed config and the browser tests'
+/// write it (`settings.security.content_security_policy`): a wider policy
+/// turns this red, not only a missing piece. `{connect}` is `'self'`, plus
+/// the watch loop's reload socket locally ([`page_csp`]).
+const PAGE_CSP: &str = "default-src 'none'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src {connect}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// [`PAGE_CSP`] for `env`: development and test reach the watch loop's
+/// reload socket too ([`reload_port`]).
+fn page_csp(env: &Environment) -> String {
+    let connect = if matches!(env, Environment::Development | Environment::Test) {
+        let port = reload_port();
+        format!("'self' ws://localhost:{port} ws://127.0.0.1:{port}")
+    } else {
+        "'self'".to_owned()
+    };
+    PAGE_CSP.replace("{connect}", &connect)
+}
+
 /// `get_env(name="VAR", default="fallback")` with the placeholder table in
 /// front of the process environment. Same semantics as Loco's otherwise.
 #[allow(clippy::needless_pass_by_value)]
@@ -440,6 +458,9 @@ fn every_environment_keeps_the_security_baseline(#[case] env: Environment) {
         serde_json::from_str(app::views::layout::UPLOAD_CONFIG).expect("JSON");
     assert_eq!(browser["timeout"], 115_000, "the upload form's own wait");
     let csp = &settings.security.content_security_policy;
+    // The whole policy: one for every deployed config and the browser
+    // tests', the reload socket added locally.
+    assert_eq!(*csp, page_csp(&env), "{env}: the page CSP");
     // Deny by default; every resource kind the page uses is listed on purpose.
     assert!(
         csp.starts_with("default-src 'none';"),
