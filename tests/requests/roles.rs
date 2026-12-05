@@ -14,9 +14,7 @@ use axum::{Router, routing::get};
 use loco_rs::{TestServer, controller::middleware::MiddlewareLayer, testing::prelude::*};
 use serial_test::serial;
 
-use super::prepare_data::user;
-
-const BROWSER: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
+use super::prepare_data::{WantsPage, user};
 
 #[tokio::test]
 #[serial]
@@ -27,7 +25,7 @@ async fn an_admin_page_is_an_admins_alone() {
     let ctx = boot.app_context;
     let router = Router::new().route(
         "/admin-only",
-        get(|Admin(signed): Admin| async move { format!("Hello, {}", signed.user.name) }),
+        get(|admin: Admin| async move { format!("Hello, {}", admin.signed().user.name) }),
     );
     let router = ErrorPages::from_context(&ctx)
         .apply(router)
@@ -36,20 +34,18 @@ async fn an_admin_page_is_an_admins_alone() {
     let server = TestServer::new(router).expect("test server");
     let pool = sql::pool(&ctx);
 
-    let nobody = server
-        .get("/admin-only")
-        .add_header("accept", BROWSER)
-        .await;
+    let nobody = server.get("/admin-only").wants_page().await;
     assert_eq!(nobody.status_code(), 303);
     assert_eq!(nobody.header("location"), "/login");
 
     let member = user(&ctx, "member@example.com", true).await;
-    let (secret, _) = Session::open(pool, member.id, "Firefox on a Mac")
+    let (secret, _) = Session::open(pool, &member, "Firefox on a Mac")
         .await
+        .expect("written")
         .expect("opened");
     let refused = server
         .get("/admin-only")
-        .add_header("accept", BROWSER)
+        .wants_page()
         .add_header("cookie", format!("session={secret}"))
         .await;
     assert_eq!(refused.status_code(), 403);
@@ -57,12 +53,13 @@ async fn an_admin_page_is_an_admins_alone() {
 
     let admin = user(&ctx, "admin@example.com", true).await;
     Role::Admin.give(pool, admin.id).await.expect("given");
-    let (secret, _) = Session::open(pool, admin.id, "Firefox on a Mac")
+    let (secret, _) = Session::open(pool, &admin, "Firefox on a Mac")
         .await
+        .expect("written")
         .expect("opened");
     let page = server
         .get("/admin-only")
-        .add_header("accept", BROWSER)
+        .wants_page()
         .add_header("cookie", format!("session={secret}"))
         .await;
     assert_eq!(page.status_code(), 200);

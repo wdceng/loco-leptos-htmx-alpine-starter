@@ -27,6 +27,7 @@ use crate::{
         error_page::ErrorPages,
         rate_limit::{self, RateLimit},
         request_log::RequestLog,
+        timeout::TimeLimit,
     },
     models::{_entities::users, auth_events, avatars::Avatars},
     settings::Settings,
@@ -173,6 +174,8 @@ impl Hooks for App {
         stack.delete("static");
         stack.delete("fallback");
         stack.replace("logger", Box::new(RequestLog::from_context(ctx)));
+        // Loco's time limit, with an upload's own (middleware/timeout.rs).
+        stack.replace("timeout_request", Box::new(TimeLimit::from_context(ctx)));
         stack.insert(0, Box::new(controllers::not_found::Site::from_context(ctx)));
         stack.insert_after("remote_ip", Box::new(RateLimit::from_context(ctx)));
         // After the timeout, so a 408 gets the page too; before
@@ -241,10 +244,27 @@ impl Hooks for App {
 /// # Errors
 /// It is not there: the app did not boot through `after_context`.
 pub fn stored<T: Clone + Send + Sync + 'static>(ctx: &AppContext) -> Result<T> {
-    ctx.shared_store.get().ok_or_else(|| {
-        Error::Message(format!(
-            "{} missing from the shared store (after_context did not run)",
-            std::any::type_name::<T>()
-        ))
-    })
+    ctx.shared_store.get().ok_or_else(missing::<T>)
+}
+
+/// What `read` takes from the value of [`stored`] where it lies, never
+/// cloning the whole: a request wants one field of `Settings`. The store's
+/// lock is let go before this returns, so never across an `.await`.
+///
+/// # Errors
+/// As [`stored`].
+pub fn stored_with<T: Send + Sync + 'static, R>(
+    ctx: &AppContext,
+    read: impl FnOnce(&T) -> R,
+) -> Result<R> {
+    let value = ctx.shared_store.get_ref::<T>().ok_or_else(missing::<T>)?;
+    Ok(read(&value))
+}
+
+/// The error of a value not in the store.
+fn missing<T>() -> Error {
+    Error::Message(format!(
+        "{} missing from the shared store (after_context did not run)",
+        std::any::type_name::<T>()
+    ))
 }

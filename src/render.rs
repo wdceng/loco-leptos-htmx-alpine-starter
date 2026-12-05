@@ -32,7 +32,7 @@ use leptos::{
 use loco_rs::prelude::*;
 
 use crate::{
-    app::stored,
+    app::{stored, stored_with},
     assets::Assets,
     islands,
     settings::{NONCE_PLACEHOLDER, Settings},
@@ -76,11 +76,13 @@ where
     V: IntoView + 'static,
 {
     let options: LeptosOptions = stored(ctx)?;
-    let settings: Settings = stored(ctx)?;
     let assets: Assets = stored(ctx)?;
 
     let nonce = Nonce::new();
-    let csp = csp_header(&settings.security.content_security_policy, &nonce)?;
+    // The policy read where it lies, never the whole settings cloned.
+    let csp = stored_with(ctx, |settings: &Settings| {
+        csp_header(&settings.security.content_security_policy, &nonce)
+    })??;
     let build = HeaderValue::from_str(&assets.build)
         .map_err(|e| Error::Message(format!("x-build header: {e}")))?;
 

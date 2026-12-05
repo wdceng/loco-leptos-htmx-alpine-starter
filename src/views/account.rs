@@ -15,9 +15,12 @@ use crate::{
     },
     uploads::{SHRINK_SIDE, SHRINK_UNDER},
     views::{
-        layout::{BUTTON, BusyForm, FIELD, LEAD, Notice, ProblemLine, SaidLine, TITLE},
+        layout::{
+            BUTTON, BusyForm, CLEARS, DANGER_BUTTON, FIELD, LABEL, LEAD, Notice, ProblemLine,
+            SaidLine, TITLE, UPLOAD_CONFIG,
+        },
         pages,
-        parts::{DANGER_BUTTON, Dialog, DialogCancel, opens},
+        parts::{Dialog, DialogCancel, opens},
     },
 };
 
@@ -50,14 +53,17 @@ pub enum Problem {
     Delete(String),
 }
 
-/// The user's browsers, the one this page was asked from marked.
+/// The user's browsers, the one this page was asked from marked, and how
+/// many there are in all.
 #[derive(Clone, Debug, Default)]
-pub struct Browsers(Vec<(Browser, bool)>);
+pub struct Browsers(Vec<(Browser, bool)>, usize);
 
 impl Browsers {
-    /// `listed`, the one whose session is `current` marked as this one.
+    /// `listed` of `all`, the one whose session is `current` marked as this
+    /// one.
     #[must_use]
-    pub fn of(listed: Vec<Browser>, current: i64) -> Self {
+    pub fn of(listed: Vec<Browser>, all: i64, current: i64) -> Self {
+        let all = usize::try_from(all).unwrap_or(0).max(listed.len());
         Self(
             listed
                 .into_iter()
@@ -66,6 +72,7 @@ impl Browsers {
                     (browser, here)
                 })
                 .collect(),
+            all,
         )
     }
 }
@@ -89,24 +96,22 @@ pub fn AccountPage(
     problem: Option<Problem>,
     said: Option<&'static str>,
 ) -> impl IntoView {
-    let avatar_problem = match &problem {
-        Some(Problem::Avatar(line)) => Some(line.clone()),
-        _ => None,
-    };
     let (current_refused, new_refused) = (
         matches!(problem, Some(Problem::Current(_))),
         matches!(problem, Some(Problem::New(_))),
     );
-    let password_problem = match &problem {
-        Some(Problem::Current(line) | Problem::New(line)) => Some(line.clone()),
-        _ => None,
-    };
-    let delete_problem = match &problem {
-        Some(Problem::Delete(line)) => Some(line.clone()),
-        _ => None,
+    // Each form's line, in one match: a new kind of problem fails the
+    // build here until it has its form.
+    let (avatar_problem, password_problem, delete_problem) = match problem {
+        None => (None, None, None),
+        Some(Problem::Avatar(line)) => (Some(line), None, None),
+        Some(Problem::Current(line) | Problem::New(line)) => (None, Some(line), None),
+        Some(Problem::Delete(line)) => (None, None, Some(line)),
     };
     let (avatar_refused, delete_refused) = (avatar_problem.is_some(), delete_problem.is_some());
-    let others = browsers.0.iter().filter(|(_, here)| !here).count();
+    // Every browser but this one, the listed and the left out.
+    let others = browsers.1.saturating_sub(1);
+    let left_out = browsers.1.saturating_sub(browsers.0.len());
     view! {
         <h1 class=TITLE>{pages::ACCOUNT}</h1>
         <p class=LEAD>{format!("{name}, {email}.")}</p>
@@ -129,8 +134,8 @@ pub fn AccountPage(
         // A photo shrunk in the browser before it goes (`data-shrink`, the
         // `shrink` in islands.rs), so a phone's photo doesn't go up whole
         // over mobile data; the server makes the avatar either way.
-        <BusyForm action=AVATAR class=FORM enctype="multipart/form-data">
-            <label for="avatar" class="block font-semibold">
+        <BusyForm action=AVATAR class=FORM enctype="multipart/form-data" config=UPLOAD_CONFIG>
+            <label for="avatar" class=LABEL>
                 "A photo, JPEG, PNG or WebP"
             </label>
             <input
@@ -141,6 +146,7 @@ pub fn AccountPage(
                 required
                 data-shrink=SHRINK_SIDE.to_string()
                 data-shrink-under=SHRINK_UNDER.to_string()
+                autofocus=avatar_refused
                 aria-invalid=avatar_refused.then_some("true")
                 aria-describedby=avatar_refused.then_some(AVATAR_PROBLEM)
                 class=FIELD
@@ -151,6 +157,17 @@ pub fn AccountPage(
         </BusyForm>
 
         <h2 class=HEADING>"Where you're signed in"</h2>
+        // Above the list, so a long one doesn't hide it.
+        {(others > 1)
+            .then(|| {
+                view! {
+                    <BusyForm action=CLOSE_OTHERS class=FORM>
+                        <button type="submit" class=BUTTON>
+                            "Sign out every other browser"
+                        </button>
+                    </BusyForm>
+                }
+            })}
         // A browser's button nearer its own lines than the next browser:
         // groups further apart than their lines.
         <ul class="mt-6 space-y-10">
@@ -200,14 +217,16 @@ pub fn AccountPage(
                 })
                 .collect_view()}
         </ul>
-        {(others > 1)
+        {(left_out > 0)
             .then(|| {
                 view! {
-                    <BusyForm action=CLOSE_OTHERS class=FORM>
-                        <button type="submit" class=BUTTON>
-                            "Sign out every other browser"
-                        </button>
-                    </BusyForm>
+                    <p class="mt-6 text-ink-muted">
+                        {if left_out == 1 {
+                            "And 1 more browser, used earlier.".to_string()
+                        } else {
+                            format!("And {left_out} more browsers, used earlier.")
+                        }}
+                    </p>
                 }
             })}
 
@@ -217,55 +236,91 @@ pub fn AccountPage(
                 "{PASSWORD_MIN} to {PASSWORD_MAX} characters. Every other browser is signed out.",
             )}
         </p>
-        <ProblemLine id=PASSWORD_PROBLEM problem=password_problem />
-        <BusyForm action=PASSWORD class=FORM>
-            <label for="current" class="block font-semibold">
-                "Current password"
-            </label>
-            <input
-                id="current"
-                name="current"
-                type="password"
-                autocomplete="current-password"
-                required
-                aria-invalid=current_refused.then_some("true")
-                aria-describedby=current_refused.then_some(PASSWORD_PROBLEM)
-                class=FIELD
-            />
-            <label for="password" class="mt-6 block font-semibold">
-                "New password"
-            </label>
-            <input
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="new-password"
-                required
-                minlength=PASSWORD_MIN
-                maxlength=PASSWORD_MAX
-                aria-invalid=new_refused.then_some("true")
-                aria-describedby=new_refused.then_some(PASSWORD_PROBLEM)
-                class=FIELD
-            />
-            <button type="submit" class=BUTTON>
-                "Save the new password"
-            </button>
-        </BusyForm>
+        // The refused field's mark and its line clear together as it
+        // passes the browser's own check, as the reset page's field does.
+        <div x-data=if current_refused || new_refused {
+            "{ invalid: true }"
+        } else {
+            "{ invalid: false }"
+        }>
+            <ProblemLine id=PASSWORD_PROBLEM problem=password_problem shown="invalid" />
+            <BusyForm action=PASSWORD class=FORM>
+                <label for="current" class=LABEL>
+                    "Current password"
+                </label>
+                <input
+                    id="current"
+                    name="current"
+                    type="password"
+                    autocomplete="current-password"
+                    autofocus=current_refused
+                    required
+                    aria-invalid=current_refused.then_some("true")
+                    aria-describedby=current_refused.then_some(PASSWORD_PROBLEM)
+                    x-on:change=current_refused.then_some(CLEARS)
+                    x-bind:aria-invalid=current_refused.then_some("invalid")
+                    class=FIELD
+                />
+                <label for="password" class=format!("mt-6 {LABEL}")>
+                    "New password"
+                </label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    autofocus=new_refused
+                    required
+                    minlength=PASSWORD_MIN
+                    maxlength=PASSWORD_MAX
+                    aria-invalid=new_refused.then_some("true")
+                    aria-describedby=new_refused.then_some(PASSWORD_PROBLEM)
+                    x-on:change=new_refused.then_some(CLEARS)
+                    x-bind:aria-invalid=new_refused.then_some("invalid")
+                    class=FIELD
+                />
+                <button type="submit" class=BUTTON>
+                    "Save the new password"
+                </button>
+            </BusyForm>
+        </div>
 
         <h2 class=HEADING>"Delete the account"</h2>
         <p class=LEAD>
             "Your account and everything signed in with it are gone, at once and for good."
         </p>
-        <ProblemLine id=DELETE_PROBLEM problem=delete_problem />
-        <button type="button" {..opens(DELETE_DIALOG)} class=DANGER_BUTTON>
-            "Delete my account"
-        </button>
-        <Dialog id=DELETE_DIALOG title="Delete your account?">
+        // Refused, the form stands on the page with its line and the focus
+        // in its field; a dialog drawn open would not be modal.
+        {if delete_refused {
+            view! {
+                <ProblemLine id=DELETE_PROBLEM problem=delete_problem />
+                <DeleteForm proven refused=true in_dialog=false />
+            }
+                .into_any()
+        } else {
+            view! {
+                <button type="button" {..opens(DELETE_DIALOG)} class=DANGER_BUTTON>
+                    "Delete my account"
+                </button>
+                <Dialog id=DELETE_DIALOG title="Delete your account?">
+                    <DeleteForm proven refused=false in_dialog=true />
+                </Dialog>
+            }
+                .into_any()
+        }}
+    }
+}
+
+/// The deletion's form: the password unless the session is `proven`, the
+/// field `refused` and focused after a refusal; Cancel `in_dialog` alone.
+#[component]
+fn DeleteForm(proven: bool, refused: bool, in_dialog: bool) -> impl IntoView {
+    view! {
         <BusyForm action=DELETE class=FORM>
             {(!proven)
                 .then(|| {
                     view! {
-                        <label for="delete-password" class="block font-semibold">
+                        <label for="delete-password" class=LABEL>
                             "Your password"
                         </label>
                         <input
@@ -273,9 +328,10 @@ pub fn AccountPage(
                             name="password"
                             type="password"
                             autocomplete="current-password"
+                            autofocus=refused
                             required
-                            aria-invalid=delete_refused.then_some("true")
-                            aria-describedby=delete_refused.then_some(DELETE_PROBLEM)
+                            aria-invalid=refused.then_some("true")
+                            aria-describedby=refused.then_some(DELETE_PROBLEM)
                             class=FIELD
                         />
                     }
@@ -294,10 +350,9 @@ pub fn AccountPage(
                 <button type="submit" class=DANGER_BUTTON>
                     "Delete it for good"
                 </button>
-                <DialogCancel target=DELETE_DIALOG />
+                {in_dialog.then(|| view! { <DialogCancel target=DELETE_DIALOG /> })}
             </div>
         </BusyForm>
-        </Dialog>
     }
 }
 
@@ -306,7 +361,7 @@ pub fn AccountPage(
 pub fn AccountDeleted() -> impl IntoView {
     view! {
         <Notice
-            heading="Your account is deleted"
+            heading=pages::ACCOUNT_DELETED
             lead="It and every browser signed in with it are gone."
         />
     }

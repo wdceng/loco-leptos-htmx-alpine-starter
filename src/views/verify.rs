@@ -12,7 +12,7 @@ use crate::{
     },
     models::users::EMAIL_VERIFICATION_EXPIRATION_HOURS,
     views::{
-        layout::{APP_NAME, BUTTON, BusyForm, FIELD, LEAD, NextSteps, Notice, TITLE},
+        layout::{APP_NAME, BUTTON, BusyForm, FIELD, LABEL, LEAD, NextSteps, Notice, TITLE},
         pages,
     },
 };
@@ -44,10 +44,10 @@ pub fn VerifyForm(token: String) -> impl IntoView {
 #[component]
 pub fn ResendForm() -> impl IntoView {
     view! {
-        <h1 class=TITLE>"Send the welcome mail again"</h1>
+        <h1 class=TITLE>{pages::RESEND_WELCOME}</h1>
         <p class=LEAD>"Its link verifies your email, so you can sign in."</p>
         <BusyForm action=RESEND>
-            <label for="email" class="block font-semibold">"Email"</label>
+            <label for="email" class=LABEL>"Email"</label>
             <input
                 id="email"
                 name="email"

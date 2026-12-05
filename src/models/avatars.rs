@@ -29,18 +29,15 @@ pub async fn of<'e>(
     )
 }
 
-/// The user whose row is `user_id` given the avatar `name`, or none: the
-/// one they had before. Read and written in one write, so two pictures
+/// The user whose row is `user_id` given the avatar `name`: the one they
+/// had before, if any. No avatar is taken away yet; that job gets its own
+/// way when it comes. Read and written in one write, so two pictures
 /// sent at once each hand back the one they replaced, and no file is left
 /// that nobody shows.
 ///
 /// # Errors
 /// The database refused the write.
-pub async fn set(
-    pool: &SqlitePool,
-    user_id: i64,
-    name: Option<&str>,
-) -> sqlx::Result<Option<String>> {
+pub async fn set(pool: &SqlitePool, user_id: i64, name: &str) -> sqlx::Result<Option<String>> {
     let mut tx = sql::write(pool).await?;
     let before = of(&mut *tx, user_id).await?;
     sqlx::query!("UPDATE users SET avatar = ? WHERE id = ?", name, user_id)
@@ -56,11 +53,12 @@ pub async fn set(
 /// # Errors
 /// The database could not be read.
 pub async fn in_use(pool: &SqlitePool, name: &str) -> sqlx::Result<bool> {
-    let count = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "count!: i64" FROM users WHERE avatar = ?"#,
+    // The first match is enough, found by `idx-users-avatar`.
+    let shown = sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM users WHERE avatar = ?) AS "shown!: bool""#,
         name
     )
     .fetch_one(pool)
     .await?;
-    Ok(count > 0)
+    Ok(shown)
 }

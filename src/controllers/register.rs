@@ -23,7 +23,7 @@ use serde::Deserialize;
 use crate::{
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
-    models::users::{self, RegisterParams, name_or_email_problem, password_problem},
+    models::users::{self, RegisterParams, sign_up_problem},
     render::render_private_page,
     views::{
         layout::{LANG, PageMeta},
@@ -77,9 +77,7 @@ async fn submit(
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    if let Some(problem) =
-        password_problem(&form.password).or_else(|| name_or_email_problem(&form.name, &form.email))
-    {
+    if let Some(problem) = sign_up_problem(&form.name, &form.email, &form.password) {
         let (name, email) = (form.name, form.email);
         return render_private_page(
             &ctx,
@@ -105,16 +103,21 @@ async fn submit(
     };
     match users::Model::create_with_password(&ctx.db, &params).await {
         Ok(user) => {
-            let user = user
+            let (user, token) = user
                 .into_active_model()
                 .set_email_verification_sent(&ctx.db)
                 .await?;
-            AuthMailer::send_welcome(&ctx, &user).await?;
+            AuthMailer::send_welcome(&ctx, &user, &token).await?;
             tracing::info!(pid = user.pid.to_string(), "signed up through the page");
         }
-        // Never the address: personal data, and a taken one is exactly
-        // what the answer keeps to itself.
-        Err(err) => tracing::info!(message = err.to_string(), "could not register user"),
+        // A taken address gets the same page: it is exactly what the
+        // answer keeps to itself, and the address stays out of the log.
+        Err(ModelError::EntityAlreadyExists) => {
+            tracing::info!("sign-up for a taken address");
+        }
+        // Anything else failed: a 500, which keeps the form to try again,
+        // never "check your mail" for a mail that won't come.
+        Err(e) => return Err(e.into()),
     }
     render_private_page(&ctx, req, meta(), StatusCode::OK, || {
         view! { <RegisterSent /> }

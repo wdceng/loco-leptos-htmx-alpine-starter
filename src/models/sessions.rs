@@ -27,8 +27,9 @@ use chrono::{DateTime, Duration, Utc};
 use sqlx::SqlitePool;
 
 use crate::{
-    cookies,
+    cookies, hashing,
     models::{
+        _entities::users,
         auth_events::{self, Event},
         sign_ins::SignIn,
     },
@@ -36,12 +37,13 @@ use crate::{
 };
 
 /// Where a new password came from, and so which sessions it ends
-/// ([`Session::after_new_password`]).
+/// ([`Session::set_password`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NewPassword {
-    /// Through the mailed link (`/reset`): every session ends.
-    Set,
-    /// On the account page, in session `kept`, which stays.
+pub enum NewPassword<'a> {
+    /// Through the mailed link (`/reset`), its `token` as the link carries
+    /// it, used up in the same write: every session ends.
+    Set { token: &'a str },
+    /// On the account page, in session `kept`, which stays and is proven.
     Changed { kept: i64 },
 }
 
@@ -53,6 +55,9 @@ pub const SESSION_HOURS: i64 = 12;
 
 /// How long a proof of the person holds in a session (the module doc).
 pub const PROVEN_MINUTES: i64 = 15;
+
+/// How many browsers the account page lists at most ([`Session::browsers`]).
+pub const BROWSERS_LISTED: i64 = 20;
 
 /// How often a session's last use is written: once in a while, not on
 /// every request.
@@ -82,18 +87,20 @@ pub struct Browser {
 }
 
 impl Session {
-    /// A session opened for the user whose row is `user_id`, in `browser`
-    /// ([`label_of`]): its secret, for the cookie, and its row, proven and
-    /// seen now. Sessions that ran out are swept on the way, so the table
-    /// never grows past what is live.
+    /// A session opened for `user`, in `browser` ([`label_of`]): its
+    /// secret, for the cookie, and its row, proven and seen now. None when
+    /// the account's password is no longer the one `user` was read with: a
+    /// new password since the check ended every session, and this one must
+    /// not open after it. Sessions that ran out are swept on the way, so the
+    /// table never grows past what is live.
     ///
     /// # Errors
     /// The database refused the write.
     pub async fn open(
         pool: &SqlitePool,
-        user_id: i64,
+        user: &users::Model,
         browser: &str,
-    ) -> sqlx::Result<(String, Self)> {
+    ) -> sqlx::Result<Option<(String, Self)>> {
         let secret = secret::fresh();
         let digest = secret::digest(&secret);
         let now = Utc::now();
@@ -105,20 +112,21 @@ impl Session {
         let session = sqlx::query_as!(
             Session,
             r#"INSERT INTO sessions (user_id, token_hash, expires_at, browser, seen_at, proven_at)
-               VALUES (?, ?, ?, ?, ?, ?)
+               SELECT id, ?, ?, ?, ?, ? FROM users WHERE id = ? AND password = ?
                RETURNING id AS "id!", user_id, expires_at AS "expires_at: DateTime<Utc>",
                  seen_at AS "seen_at: DateTime<Utc>", proven_at AS "proven_at: DateTime<Utc>""#,
-            user_id,
             digest,
             expires_at,
             browser,
             now,
             now,
+            user.id,
+            user.password,
         )
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok((secret, session))
+        Ok(session.map(|session| (secret, session)))
     }
 
     /// The live session whose secret is `secret`; none for a secret without
@@ -155,10 +163,10 @@ impl Session {
     ///
     /// # Errors
     /// The database refused the write.
-    pub async fn prove(pool: &SqlitePool, id: i64) -> sqlx::Result<()> {
+    pub async fn prove<'e>(db: impl sqlx::SqliteExecutor<'e>, id: i64) -> sqlx::Result<()> {
         let now = Utc::now();
         sqlx::query!("UPDATE sessions SET proven_at = ? WHERE id = ?", now, id)
-            .execute(pool)
+            .execute(db)
             .await?;
         Ok(())
     }
@@ -179,23 +187,41 @@ impl Session {
         Ok(())
     }
 
-    /// The user's live sessions as their browsers, the last used first.
+    /// The user's live sessions as their browsers: the one `current` first,
+    /// then the last used, [`BROWSERS_LISTED`] at most; and how many there
+    /// are in all, for the page to say how many it leaves out. A sign-in
+    /// every half minute makes a long list in a day.
     ///
     /// # Errors
     /// The database could not be read.
-    pub async fn browsers(pool: &SqlitePool, user_id: i64) -> sqlx::Result<Vec<Browser>> {
+    pub async fn browsers(
+        pool: &SqlitePool,
+        user_id: i64,
+        current: i64,
+    ) -> sqlx::Result<(Vec<Browser>, i64)> {
         let now = Utc::now();
-        sqlx::query_as!(
+        let listed = sqlx::query_as!(
             Browser,
             r#"SELECT id, browser, created_at AS "created_at: DateTime<Utc>",
                  seen_at AS "seen_at: DateTime<Utc>"
                FROM sessions WHERE user_id = ? AND expires_at > ?
-               ORDER BY seen_at DESC, id DESC"#,
+               ORDER BY id = ? DESC, seen_at DESC, id DESC
+               LIMIT ?"#,
+            user_id,
+            now,
+            current,
+            BROWSERS_LISTED,
+        )
+        .fetch_all(pool)
+        .await?;
+        let all = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!: i64" FROM sessions WHERE user_id = ? AND expires_at > ?"#,
             user_id,
             now,
         )
-        .fetch_all(pool)
-        .await
+        .fetch_one(pool)
+        .await?;
+        Ok((listed, all))
     }
 
     /// The session closed: signing out.
@@ -260,32 +286,71 @@ impl Session {
         Ok(())
     }
 
-    /// What a new password ends, in one write: whoever knew the old one
-    /// keeps no session and no sign-in waiting for its code, and the count
-    /// of wrong codes starts again (src/models/auth_events.rs). The one way
-    /// for both places a password is set.
+    /// `password` as the user's new one, hashed first, then in one write
+    /// with what it ends: any reset or magic link pending, every session
+    /// whoever knew the old one had and every sign-in waiting for its code;
+    /// the count of wrong codes starts again (src/models/auth_events.rs).
+    /// False when nothing was set: the link's token was used up meanwhile.
+    /// The one way a password is set, on every path.
     ///
     /// # Errors
-    /// The database refused the write.
-    pub async fn after_new_password(
+    /// The hash failed, or the database refused the write.
+    pub async fn set_password(
         pool: &SqlitePool,
         user_id: i64,
-        how: NewPassword,
-    ) -> sqlx::Result<()> {
+        password: &str,
+        how: NewPassword<'_>,
+    ) -> loco_rs::Result<bool> {
+        // Hashed before the write lock: it takes a while.
+        let hash = hashing::hash(password).await?;
+        Self::write_password(pool, user_id, &hash, how)
+            .await
+            .map_err(loco_rs::Error::wrap)
+    }
+
+    /// [`Session::set_password`]'s one write, its hash made.
+    async fn write_password(
+        pool: &SqlitePool,
+        user_id: i64,
+        hash: &str,
+        how: NewPassword<'_>,
+    ) -> sqlx::Result<bool> {
+        // The column keeps the token's digest (src/models/users.rs).
+        let token = match how {
+            NewPassword::Set { token } => Some(secret::digest(token)),
+            NewPassword::Changed { .. } => None,
+        };
         let mut tx = sql::write(pool).await?;
+        let set = sqlx::query!(
+            "UPDATE users SET password = ?, reset_token = NULL, reset_sent_at = NULL,
+               magic_link_token = NULL, magic_link_expiration = NULL
+             WHERE id = ? AND (? IS NULL OR reset_token = ?)",
+            hash,
+            user_id,
+            token,
+            token,
+        )
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        if set == 0 {
+            return Ok(false);
+        }
         let event = match how {
-            NewPassword::Set => {
+            NewPassword::Set { .. } => {
                 Self::close_all(&mut *tx, user_id).await?;
                 Event::PasswordSet
             }
             NewPassword::Changed { kept } => {
                 Self::close_others(&mut *tx, user_id, kept).await?;
+                Self::prove(&mut *tx, kept).await?;
                 Event::PasswordChanged
             }
         };
         SignIn::close_all(&mut *tx, user_id).await?;
         auth_events::record(&mut *tx, user_id, event).await?;
-        tx.commit().await
+        tx.commit().await?;
+        Ok(true)
     }
 
     /// How many sessions the user has: the tests' check that a change

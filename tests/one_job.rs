@@ -132,6 +132,142 @@ fn every_title_gets_the_apps_name_from_the_shell() {
     }
 }
 
+/// The mails name the app by `APP_NAME`: the welcome and reset mails said
+/// "Welcome to Loco!" and "The Loco Team", Loco's starter wording, until
+/// 2026-12-05. No code line of the mails' views or the mailers says Loco.
+#[test]
+fn no_mail_names_loco() {
+    let found: Vec<String> = files()
+        .into_iter()
+        .filter(|(relative, _)| relative == "views/mail.rs" || relative.starts_with("mailers/"))
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| line.contains("Loco"))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a mail names Loco, not APP_NAME:\n{}",
+        found.join("\n")
+    );
+}
+
+/// The boot says whether cookies go by their `__Host-` names: without the
+/// call a site served over HTTPS writes `__Host-session` and reads
+/// `session`, and nobody stays signed in. Every test runs on plain HTTP,
+/// so only this line catches the call gone (the review of 2026-12-05).
+#[test]
+fn the_boot_says_whether_cookies_go_by_their_host_names() {
+    let app = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
+        .expect("src/app.rs");
+    let boot = app
+        .split_once("async fn after_context")
+        .and_then(|(_, rest)| rest.split_once("\n    }\n"))
+        .map(|(body, _)| body)
+        .expect("src/app.rs: no `after_context`");
+    assert!(
+        code_lines(boot).any(|(_, line)| line.trim() == "cookies::serve_over_https(&ctx);"),
+        "`after_context` (src/app.rs) no longer calls `cookies::serve_over_https`"
+    );
+}
+
+/// A request's line in the log names its route by `logged_path`: the
+/// cross-site layer read the pattern itself until 2026-12-05.
+#[test]
+fn a_route_is_logged_one_way() {
+    assert_one_home(
+        "MatchedPath",
+        &["middleware/request_log.rs"],
+        "`logged_path` (src/middleware/request_log.rs)",
+    );
+}
+
+/// A field's label is `LABEL`: its look was written out in thirteen labels
+/// until 2026-12-05. No code line outside views/layout.rs spells it.
+#[test]
+fn a_label_looks_one_way() {
+    let found: Vec<String> = files()
+        .into_iter()
+        .filter(|(relative, _)| relative != "views/layout.rs")
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| line.contains("block font-semibold"))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a label's look outside LABEL:\n{}",
+        found.join("\n")
+    );
+}
+
+/// Colours by role alone (style/tailwind.css, docs/look.md): the buttons'
+/// `text-white`, the dialog's `gray-950/40` and the page's missing
+/// background were outside the roles until 2026-12-05. No code line in
+/// src/ names Tailwind's white, black or a palette step.
+#[test]
+fn colours_are_roles() {
+    const PALETTE: [&str; 22] = [
+        "slate", "gray", "zinc", "neutral", "stone", "red", "orange", "amber", "yellow", "lime",
+        "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia",
+        "pink", "rose",
+    ];
+    let off_role = |line: &str| {
+        line.split(|c: char| c.is_whitespace() || c == '"')
+            .any(|class| {
+                class.ends_with("-white")
+                    || class.ends_with("-black")
+                    || PALETTE.iter().any(|name| {
+                        class
+                            .split_once(&format!("-{name}-"))
+                            .is_some_and(|(_, step)| step.starts_with(|c: char| c.is_ascii_digit()))
+                    })
+            })
+    };
+    let found: Vec<String> = files()
+        .into_iter()
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| off_role(line))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a colour outside the roles:\n{}",
+        found.join("\n")
+    );
+}
+
+/// A password is set by `Session::set_password` alone, in one write with
+/// the sessions it ends: the reset page, the account page and the API each
+/// called Loco's `reset_password` and ended the sessions in a second write,
+/// the API not at all, until 2026-12-05. The method stays as Loco made it;
+/// no code line outside the users model calls it.
+#[test]
+fn a_password_is_set_in_one_place() {
+    let found: Vec<String> = files()
+        .into_iter()
+        .filter(|(relative, _)| relative != "models/users.rs")
+        .flat_map(|(relative, text)| {
+            code_lines(&text)
+                .filter(|(_, line)| line.contains(".reset_password("))
+                .map(|(number, line)| format!("src/{relative}:{number}: {}", line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "a password set outside Session::set_password:\n{}",
+        found.join("\n")
+    );
+}
+
 /// The site's language is `LANG`: eleven pages, the mails, the 429 page
 /// and the manifest each wrote `"en"` until 2026-12-01, so a site in
 /// another language had to find them all; `security.txt`'s
@@ -265,6 +401,20 @@ fn a_move_is_one_list_of_htmxs_request_attributes() {
         "{}'s request attributes and `OWN_REQUEST` (src/islands.rs)",
         htmx.display()
     );
+    // The glue's `HX`, what it processes when added later: the request
+    // attributes, plus a trigger, links (`a[href]`) and forms. It lacked
+    // `hx-query` until 2026-12-05.
+    let glue = read(&root.join("public/js/htmx-islands.js"));
+    let mut hx = glue
+        .split_once("const HX =")
+        .and_then(|(_, rest)| rest.split_once(';'))
+        .map(|(list, _)| bracketed(list))
+        .unwrap_or_else(|| panic!("public/js/htmx-islands.js: no `HX` list"));
+    hx.retain(|name| name != "hx-trigger" && name != "href");
+    assert_eq!(
+        hx, ours,
+        "public/js/htmx-islands.js's `HX` and `OWN_REQUEST` (src/islands.rs)"
+    );
 }
 
 /// Structured data is the shell's one block (`PageMeta::structured`), its
@@ -356,6 +506,13 @@ fn every_form_is_sent_in_the_one_sending_state() {
         "x-bind:disabled=\"sending\"",
         &[],
         "the form's `aria-busy` and the `busy:` variant, `BusyForm` (views/layout.rs)",
+    );
+    // A shrinking picture's hold, its one other use, marks the form for
+    // the same `busy:` look (2026-12-05).
+    assert_one_home(
+        "set_disabled(",
+        &["islands/shrink.rs"],
+        "the shrink's hold (islands/shrink.rs), its form marked for the `busy:` look",
     );
 }
 
@@ -611,6 +768,10 @@ fn every_avatar_file_change_is_in_the_turn() {
 fn every_pages_name_is_its_constant() {
     for name in [
         pages::SIGN_IN_CODE,
+        pages::SIGNED_IN,
+        pages::RESEND_WELCOME,
+        pages::ACCOUNT_DELETED,
+        pages::NOT_FOUND_SAYS,
         pages::FORGOT_PASSWORD,
         pages::VERIFY_EMAIL,
         pages::ACCOUNT,
@@ -624,6 +785,21 @@ fn every_pages_name_is_its_constant() {
             "`pages` (src/views/pages.rs)",
         );
     }
+    // The password-changed mail's link says the words too, to `/forgot`,
+    // not this page.
+    assert_one_home(
+        &format!("\"{}\"", pages::NEW_PASSWORD),
+        &["views/pages.rs", "views/mail.rs"],
+        "`pages` (src/views/pages.rs)",
+    );
+    // A page's title is a `pages` constant: four pages named themselves
+    // one way in the tab and another in the heading until 2026-12-05. The
+    // shell's own test names a title of its own.
+    assert_one_home(
+        "title: \"",
+        &["views/pages.rs", "views/layout.rs"],
+        "`pages` (src/views/pages.rs)",
+    );
 }
 
 /// The template is public and code is copied into it from other apps on

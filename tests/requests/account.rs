@@ -315,6 +315,32 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             .form(&serde_json::json!({ "password": "not-it" }))
             .await;
         assert_eq!(wrong.status_code(), 400);
+        let body = wrong.text();
+        assert!(body.contains("That isn't your current password."));
+        // Refused, the form stands on the page, its field focused: a
+        // dialog drawn open would not be modal.
+        assert!(!body.contains(r#"<dialog id="delete-account""#), "{body}");
+        let field = body
+            .split(r#"id="delete-password""#)
+            .nth(1)
+            .and_then(|rest| rest.split('>').next())
+            .expect("the password field on the page");
+        assert!(field.contains("autofocus"), "{field}");
+        assert!(field.contains(r#"aria-invalid="true""#), "{field}");
+        // None typed: the page drawn while the sign-in was fresh, posted
+        // after; the answer asks for it rather than calling it wrong.
+        let none = request
+            .post("/account/delete")
+            .add_header("cookie", here.clone())
+            .form(&serde_json::json!({}))
+            .await;
+        assert_eq!(none.status_code(), 400);
+        assert!(
+            none.text()
+                .contains("Type your password to delete the account."),
+            "{}",
+            none.text()
+        );
         assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_ok());
 
         // A second step waiting and a wrong code on the account: rows of
@@ -511,6 +537,49 @@ async fn the_avatar_is_made_served_replaced_and_taken_away() {
             404,
             "gone with the account"
         );
+    })
+    .await;
+}
+
+/// The same picture is one file, whoever sent it: one account replacing it,
+/// or deleted, leaves it for the other that still shows it.
+#[tokio::test]
+#[serial]
+async fn a_picture_two_accounts_show_stays_for_the_other() {
+    request::<App, _, _>(|request, ctx| async move {
+        const OTHER: &str = "other@example.com";
+        user(&ctx, EMAIL, true).await;
+        user(&ctx, OTHER, true).await;
+        let ana = session_cookie(&request, EMAIL, MAC).await;
+        let other = session_cookie(&request, OTHER, MAC).await;
+        let send = |cookie: String, picture: Vec<u8>| {
+            let (kind, body) = avatar_form(&picture);
+            request
+                .post("/account/avatar")
+                .add_header("cookie", cookie)
+                .bytes(body)
+                .content_type(&kind)
+        };
+        let shared = avatar_src(&send(ana.clone(), png(300, 300, 50)).await.text());
+        assert_eq!(
+            avatar_src(&send(other, png(300, 300, 50)).await.text()),
+            shared,
+            "one file for one picture"
+        );
+
+        // One replaces it: the other still shows it.
+        send(ana.clone(), png(300, 300, 150)).await;
+        assert_eq!(request.get(&shared).await.status_code(), 200);
+
+        // One shows it again, then is deleted: the other still shows it.
+        send(ana.clone(), png(300, 300, 50)).await;
+        let deleted = request
+            .post("/account/delete")
+            .add_header("cookie", ana)
+            .form(&serde_json::json!({}))
+            .await;
+        assert_eq!(deleted.status_code(), 303);
+        assert_eq!(request.get(&shared).await.status_code(), 200);
     })
     .await;
 }

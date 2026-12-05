@@ -46,6 +46,24 @@ const PLACEHOLDERS: &[(&str, &str)] = &[
 /// files, robots.txt, the JSON API, the not-found line and the 429 page.
 const FALLBACK_CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
+/// A page's CSP, whole, as every deployed config and the browser tests'
+/// write it (`settings.security.content_security_policy`): a wider policy
+/// turns this red, not only a missing piece. `{connect}` is `'self'`, plus
+/// the watch loop's reload socket locally ([`page_csp`]).
+const PAGE_CSP: &str = "default-src 'none'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src {connect}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// [`PAGE_CSP`] for `env`: development and test reach the watch loop's
+/// reload socket too ([`reload_port`]).
+fn page_csp(env: &Environment) -> String {
+    let connect = if matches!(env, Environment::Development | Environment::Test) {
+        let port = reload_port();
+        format!("'self' ws://localhost:{port} ws://127.0.0.1:{port}")
+    } else {
+        "'self'".to_owned()
+    };
+    PAGE_CSP.replace("{connect}", &connect)
+}
+
 /// `get_env(name="VAR", default="fallback")` with the placeholder table in
 /// front of the process environment. Same semantics as Loco's otherwise.
 #[allow(clippy::needless_pass_by_value)]
@@ -136,9 +154,10 @@ fn load(env: &Environment) -> Config {
 }
 
 /// The dev server is staging's twin. Rendered with the same placeholders,
-/// which stand in for everything the unit sets (`HOST`, `DATABASE_URL`,
-/// `UPLOADS_PATH`, `MAILER_*`), the two files are the same config; only the
-/// defaults behind those variables differ.
+/// which stand in for everything a deploy may set (`DATABASE_URL` in the
+/// unit, `MAILER_*` in its secrets, `HOST` and `UPLOADS_PATH` where one
+/// overrides the file's own default), the two files are the same config;
+/// only the defaults behind those variables differ.
 #[test]
 fn dev_server_is_staging_on_its_own_host() {
     let yaml = |env: &Environment| -> serde_yaml::Value {
@@ -430,7 +449,19 @@ fn every_environment_keeps_the_security_baseline(#[case] env: Environment) {
     let settings = Settings::from_config(&config)
         .unwrap_or_else(|e| panic!("{env}: settings block rejected: {e}"));
     assert!(settings.rate_limit.enable, "{env}: rate limiting disabled");
+    // An upload's own limit (src/middleware/timeout.rs): 110 s, under the
+    // upload form's 115 s in the browser.
+    assert_eq!(
+        settings.uploads.upload_seconds, 110,
+        "{env}: uploads.upload_seconds"
+    );
+    let browser: serde_json::Value =
+        serde_json::from_str(app::views::layout::UPLOAD_CONFIG).expect("JSON");
+    assert_eq!(browser["timeout"], 115_000, "the upload form's own wait");
     let csp = &settings.security.content_security_policy;
+    // The whole policy: one for every deployed config and the browser
+    // tests', the reload socket added locally.
+    assert_eq!(*csp, page_csp(&env), "{env}: the page CSP");
     // Deny by default; every resource kind the page uses is listed on purpose.
     assert!(
         csp.starts_with("default-src 'none';"),

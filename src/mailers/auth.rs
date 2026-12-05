@@ -10,7 +10,7 @@ use leptos::{prelude::IntoView, view};
 use loco_rs::prelude::*;
 
 use crate::{
-    app::stored,
+    app::stored_with,
     models::users,
     settings::Settings,
     views::{
@@ -29,7 +29,7 @@ impl AuthMailer {
     /// The sender, `settings.mail.from`. Without it Loco would send as
     /// `System <system@example.com>`, which most SMTP services refuse.
     fn sender(ctx: &AppContext) -> Result<String> {
-        Ok(stored::<Settings>(ctx)?.mail.from)
+        stored_with(ctx, |settings: &Settings| settings.mail.from.clone())
     }
 
     /// `path` as a mail's link: on `server.host` as configured, not Loco's
@@ -62,16 +62,14 @@ impl AuthMailer {
         .await
     }
 
-    /// Sending welcome email the the given user
+    /// Sending welcome email the the given user, with the verification
+    /// `token` `set_email_verification_sent` gave (the row keeps only its
+    /// digest).
     ///
     /// # Errors
     ///
     /// When email sending is failed
-    pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
-        let token = user
-            .email_verification_token
-            .as_deref()
-            .ok_or_else(|| Error::string("the user has no email verification token"))?;
+    pub async fn send_welcome(ctx: &AppContext, user: &users::Model, token: &str) -> Result<()> {
         // A page whose button verifies, not Loco's API route: a scanner
         // that opens the link verifies nothing there (controllers/verify.rs).
         let link = Self::link(
@@ -85,7 +83,7 @@ impl AuthMailer {
             // any address they give, and a subject is what an inbox shows.
             format!("Welcome to {APP_NAME}"),
             format!(
-                "Welcome {}, you can now log in.\nVerify your account with the link below:\n\n{link}\n\nIf you didn't sign up, please ignore this email.\n",
+                "Welcome {}. Verify your address with the link below, then sign in:\n\n{link}\n\nIf you didn't sign up, please ignore this email.\n",
                 user.name
             ),
             view! { <WelcomeMail name=user.name.clone() verify_link=link.clone() /> },
@@ -93,32 +91,28 @@ impl AuthMailer {
         .await
     }
 
-    /// The one-time link to `user`'s reset page, with the token
-    /// `set_forgot_password_sent` gave: the forgot mail's, and the first
-    /// admin's the command line prints (tasks/user_create.rs). A query, not
-    /// Loco's `#token`: the reset page is server-rendered and can't read
-    /// what follows `#` (controllers/reset.rs).
-    ///
-    /// # Errors
-    /// The user has no reset token.
-    pub fn reset_link(ctx: &AppContext, user: &users::Model) -> Result<String> {
-        let token = user
-            .reset_token
-            .as_deref()
-            .ok_or_else(|| Error::string("the user has no reset token"))?;
-        Ok(Self::link(
+    /// The one-time link to the reset page, with the `token`
+    /// `set_forgot_password_sent` gave (the row keeps only its digest): the
+    /// forgot mail's, and the first admin's the command line prints
+    /// (tasks/user_create.rs). A query, not Loco's `#token`: the reset page
+    /// is server-rendered and can't read what follows `#`
+    /// (controllers/reset.rs).
+    #[must_use]
+    pub fn reset_link(ctx: &AppContext, token: &str) -> String {
+        Self::link(
             ctx,
             &format!("{}?token={token}", crate::controllers::reset::PATH),
-        ))
+        )
     }
 
-    /// Sending forgot password email
+    /// Sending forgot password email, with the reset `token`
+    /// ([`Self::reset_link`]).
     ///
     /// # Errors
     ///
     /// When email sending is failed
-    pub async fn forgot_password(ctx: &AppContext, user: &users::Model) -> Result<()> {
-        let link = Self::reset_link(ctx, user)?;
+    pub async fn forgot_password(ctx: &AppContext, user: &users::Model, token: &str) -> Result<()> {
+        let link = Self::reset_link(ctx, token);
         Self::send(
             ctx,
             user,

@@ -1,7 +1,7 @@
 use app::{
     app::App,
     models::{
-        sessions::Session,
+        sessions::{BROWSERS_LISTED, NewPassword, Session},
         users::{self, RegisterParams},
     },
     secret, sql,
@@ -9,13 +9,14 @@ use app::{
 use chrono::{Duration, Utc};
 use loco_rs::{app::AppContext, testing::prelude::*};
 use serial_test::serial;
+use sqlx::SqlitePool;
 
 /// The browser every test session is opened in.
 const BROWSER: &str = "Firefox on a Mac";
 
-/// A user to open sessions for, by `email`: their row's id.
-async fn user(ctx: &AppContext, email: &str) -> i64 {
-    let user = users::Model::create_with_password(
+/// A user to open sessions for, by `email`: their row.
+async fn user(ctx: &AppContext, email: &str) -> users::Model {
+    users::Model::create_with_password(
         &ctx.db,
         &RegisterParams {
             email: email.into(),
@@ -24,8 +25,15 @@ async fn user(ctx: &AppContext, email: &str) -> i64 {
         },
     )
     .await
-    .expect("the user is created");
-    user.id
+    .expect("the user is created")
+}
+
+/// A session opened for `user` in `browser`: its secret and its row.
+async fn open(pool: &SqlitePool, user: &users::Model, browser: &str) -> (String, Session) {
+    Session::open(pool, user, browser)
+        .await
+        .expect("written")
+        .expect("opened")
 }
 
 #[tokio::test]
@@ -34,11 +42,11 @@ async fn an_open_session_is_found_by_its_secret_alone() {
     let boot = boot_test::<App>().await.expect("the app boots");
     let ctx = &boot.app_context;
     let pool = sql::pool(ctx);
-    let user_id = user(ctx, "open@example.com").await;
+    let user = user(ctx, "open@example.com").await;
 
-    let (secret, opened) = Session::open(pool, user_id, BROWSER).await.expect("opened");
+    let (secret, opened) = open(pool, &user, BROWSER).await;
     assert!(secret::is_secret(&secret));
-    assert_eq!(opened.user_id, user_id);
+    assert_eq!(opened.user_id, user.id);
     let found = Session::find(pool, &secret).await.expect("read");
     assert_eq!(found, Some(opened));
 
@@ -57,11 +65,11 @@ async fn the_row_holds_the_digest_not_the_secret() {
     let boot = boot_test::<App>().await.expect("the app boots");
     let ctx = &boot.app_context;
     let pool = sql::pool(ctx);
-    let user_id = user(ctx, "digest@example.com").await;
+    let user = user(ctx, "digest@example.com").await;
 
-    let (secret, _) = Session::open(pool, user_id, BROWSER).await.expect("opened");
+    let (secret, _) = open(pool, &user, BROWSER).await;
     let digest = secret::digest(&secret);
-    let kept = sqlx::query_scalar!("SELECT token_hash FROM sessions WHERE user_id = ?", user_id)
+    let kept = sqlx::query_scalar!("SELECT token_hash FROM sessions WHERE user_id = ?", user.id)
         .fetch_one(pool)
         .await
         .expect("the row");
@@ -77,9 +85,9 @@ async fn a_session_that_ran_out_is_not_found_and_swept() {
     let boot = boot_test::<App>().await.expect("the app boots");
     let ctx = &boot.app_context;
     let pool = sql::pool(ctx);
-    let user_id = user(ctx, "late@example.com").await;
+    let user = user(ctx, "late@example.com").await;
 
-    let (secret, opened) = Session::open(pool, user_id, BROWSER).await.expect("opened");
+    let (secret, opened) = open(pool, &user, BROWSER).await;
     let past = Utc::now() - Duration::minutes(1);
     sqlx::query!(
         "UPDATE sessions SET expires_at = ? WHERE id = ?",
@@ -91,14 +99,76 @@ async fn a_session_that_ran_out_is_not_found_and_swept() {
     .expect("moved into the past");
     assert_eq!(Session::find(pool, &secret).await.expect("read"), None);
 
-    Session::open(pool, user_id, BROWSER)
-        .await
-        .expect("opened again");
+    open(pool, &user, BROWSER).await;
     assert_eq!(
-        Session::count(pool, user_id).await.expect("counted"),
+        Session::count(pool, user.id).await.expect("counted"),
         1,
         "the run-out row is gone, the new one stays"
     );
+}
+
+/// A sign-in checked against the old password opens nothing once a new one
+/// is set: the new password ended every session, this one included.
+#[tokio::test]
+#[serial]
+async fn no_session_opens_after_a_new_password() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let checked = user(ctx, "outrun@example.com").await;
+    let (_, kept) = open(pool, &checked, BROWSER).await;
+
+    let how = NewPassword::Changed { kept: kept.id };
+    let set = Session::set_password(pool, checked.id, "a-new-password", how)
+        .await
+        .expect("set");
+    assert!(set);
+    let opened = Session::open(pool, &checked, BROWSER)
+        .await
+        .expect("written");
+    assert_eq!(opened, None, "the row read before the new password");
+    assert_eq!(Session::count(pool, checked.id).await.expect("counted"), 1);
+}
+
+/// A password through the mailed link uses its token up in the same write:
+/// a token that isn't the account's sets nothing and ends nothing; the
+/// right one ends every session and can't be used twice.
+#[tokio::test]
+#[serial]
+async fn a_reset_token_sets_one_password_once() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let user = user(ctx, "token@example.com").await;
+    open(pool, &user, BROWSER).await;
+    // The column keeps the token's digest.
+    let digest = secret::digest("the-token");
+    sqlx::query!(
+        "UPDATE users SET reset_token = ? WHERE id = ?",
+        digest,
+        user.id
+    )
+    .execute(pool)
+    .await
+    .expect("a token");
+
+    let wrong = NewPassword::Set { token: "not-it" };
+    let set = Session::set_password(pool, user.id, "a-new-password", wrong)
+        .await
+        .expect("asked");
+    assert!(!set, "not the account's token");
+    assert_eq!(Session::count(pool, user.id).await.expect("counted"), 1);
+
+    let right = NewPassword::Set { token: "the-token" };
+    let set = Session::set_password(pool, user.id, "a-new-password", right)
+        .await
+        .expect("set");
+    assert!(set);
+    assert_eq!(Session::count(pool, user.id).await.expect("counted"), 0);
+    let again = Session::set_password(pool, user.id, "another-password", right)
+        .await
+        .expect("asked");
+    assert!(!again, "the token used up");
 }
 
 #[tokio::test]
@@ -107,21 +177,19 @@ async fn closing_takes_one_session_or_all_of_them() {
     let boot = boot_test::<App>().await.expect("the app boots");
     let ctx = &boot.app_context;
     let pool = sql::pool(ctx);
-    let user_id = user(ctx, "close@example.com").await;
-    let other_id = user(ctx, "other@example.com").await;
+    let other = user(ctx, "other@example.com").await;
+    let user = user(ctx, "close@example.com").await;
 
-    let (first, opened) = Session::open(pool, user_id, BROWSER).await.expect("opened");
-    let (second, _) = Session::open(pool, user_id, BROWSER).await.expect("opened");
-    let (others, _) = Session::open(pool, other_id, BROWSER)
-        .await
-        .expect("opened");
+    let (first, opened) = open(pool, &user, BROWSER).await;
+    let (second, _) = open(pool, &user, BROWSER).await;
+    let (others, _) = open(pool, &other, BROWSER).await;
 
     Session::close(pool, opened.id).await.expect("closed");
     assert_eq!(Session::find(pool, &first).await.expect("read"), None);
     assert!(Session::find(pool, &second).await.expect("read").is_some());
 
-    Session::close_all(pool, user_id).await.expect("closed");
-    assert_eq!(Session::count(pool, user_id).await.expect("counted"), 0);
+    Session::close_all(pool, user.id).await.expect("closed");
+    assert_eq!(Session::count(pool, user.id).await.expect("counted"), 0);
     assert!(
         Session::find(pool, &others).await.expect("read").is_some(),
         "another user's session stays"
@@ -137,19 +205,13 @@ async fn the_browsers_are_listed_and_closed_one_by_one_or_but_one() {
     let boot = boot_test::<App>().await.expect("the app boots");
     let ctx = &boot.app_context;
     let pool = sql::pool(ctx);
-    let user_id = user(ctx, "browsers@example.com").await;
-    let other_id = user(ctx, "stranger@example.com").await;
+    let other = user(ctx, "stranger@example.com").await;
+    let user = user(ctx, "browsers@example.com").await;
 
-    let (_, mac) = Session::open(pool, user_id, BROWSER).await.expect("opened");
-    let (_, phone) = Session::open(pool, user_id, "Safari on an iPhone")
-        .await
-        .expect("opened");
-    let (_, laptop) = Session::open(pool, user_id, "Edge on Windows")
-        .await
-        .expect("opened");
-    let (_, stranger) = Session::open(pool, other_id, BROWSER)
-        .await
-        .expect("opened");
+    let (_, mac) = open(pool, &user, BROWSER).await;
+    let (_, phone) = open(pool, &user, "Safari on an iPhone").await;
+    let (_, laptop) = open(pool, &user, "Edge on Windows").await;
+    let (_, stranger) = open(pool, &other, BROWSER).await;
     let earlier = Utc::now() - Duration::hours(1);
     sqlx::query!(
         "UPDATE sessions SET seen_at = ? WHERE id = ?",
@@ -160,30 +222,73 @@ async fn the_browsers_are_listed_and_closed_one_by_one_or_but_one() {
     .await
     .expect("seen an hour ago");
 
-    let listed = Session::browsers(pool, user_id).await.expect("listed");
+    let (listed, all) = Session::browsers(pool, user.id, laptop.id)
+        .await
+        .expect("listed");
     let names: Vec<&str> = listed.iter().map(|b| b.browser.as_str()).collect();
     assert_eq!(names, ["Edge on Windows", "Safari on an iPhone", BROWSER]);
+    assert_eq!(all, 3);
+    // The browser asking first, though another was used after it.
+    let (listed, _) = Session::browsers(pool, user.id, mac.id)
+        .await
+        .expect("listed");
+    assert_eq!(listed[0].id, mac.id);
 
     assert!(
-        !Session::close_of(pool, user_id, stranger.id)
+        !Session::close_of(pool, user.id, stranger.id)
             .await
             .expect("asked"),
         "another user's session is not the user's to close"
     );
     assert!(
-        Session::close_of(pool, user_id, phone.id)
+        Session::close_of(pool, user.id, phone.id)
             .await
             .expect("closed")
     );
-    assert_eq!(Session::count(pool, user_id).await.expect("counted"), 2);
+    assert_eq!(Session::count(pool, user.id).await.expect("counted"), 2);
 
-    Session::close_others(pool, user_id, laptop.id)
+    Session::close_others(pool, user.id, laptop.id)
         .await
         .expect("closed");
-    let listed = Session::browsers(pool, user_id).await.expect("listed");
-    assert_eq!(listed.len(), 1);
+    let (listed, all) = Session::browsers(pool, user.id, laptop.id)
+        .await
+        .expect("listed");
+    assert_eq!((listed.len(), all), (1, 1));
     assert_eq!(listed[0].id, laptop.id);
-    assert_eq!(Session::count(pool, other_id).await.expect("counted"), 1);
+    assert_eq!(Session::count(pool, other.id).await.expect("counted"), 1);
+}
+
+/// The account page lists at most `BROWSERS_LISTED` browsers, this one
+/// among them however long ago it was used, and counts them all.
+#[tokio::test]
+#[serial]
+async fn a_long_list_of_browsers_is_cut_and_counted() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let user = user(ctx, "many@example.com").await;
+    let (_, first) = open(pool, &user, BROWSER).await;
+    let earlier = Utc::now() - Duration::hours(1);
+    sqlx::query!(
+        "UPDATE sessions SET seen_at = ? WHERE id = ?",
+        earlier,
+        first.id
+    )
+    .execute(pool)
+    .await
+    .expect("seen an hour ago");
+    for _ in 0..BROWSERS_LISTED + 4 {
+        open(pool, &user, "Safari on an iPhone").await;
+    }
+    let (listed, all) = Session::browsers(pool, user.id, first.id)
+        .await
+        .expect("listed");
+    assert_eq!(
+        listed.len(),
+        usize::try_from(BROWSERS_LISTED).expect("small")
+    );
+    assert_eq!(all, BROWSERS_LISTED + 5);
+    assert_eq!(listed[0].id, first.id, "this browser first");
 }
 
 /// A session is proven at its sign-in, for fifteen minutes; a password
@@ -194,9 +299,9 @@ async fn a_proof_holds_fifteen_minutes() {
     let boot = boot_test::<App>().await.expect("the app boots");
     let ctx = &boot.app_context;
     let pool = sql::pool(ctx);
-    let user_id = user(ctx, "proof@example.com").await;
+    let user = user(ctx, "proof@example.com").await;
 
-    let (secret, opened) = Session::open(pool, user_id, BROWSER).await.expect("opened");
+    let (secret, opened) = open(pool, &user, BROWSER).await;
     assert!(opened.proven(), "proven at the sign-in");
     let past = Utc::now() - Duration::minutes(16);
     sqlx::query!(

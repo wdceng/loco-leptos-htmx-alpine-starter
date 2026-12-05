@@ -12,7 +12,7 @@ updates it in the same commit.
 | Threat | Defence | Where | Test |
 |---|---|---|---|
 | Script injection (XSS) | Leptos escapes every value; a CSP with a nonce per page, no `'unsafe-inline'`, no `'unsafe-eval'` | `src/render.rs`, `config/*.yaml` | `tests/config.rs`, `tests/requests/security_headers.rs` |
-| Script gadgets (injected HTML turned into code by a library that reads attributes) | htmx without `hx-on`, Alpine's CSP build only, so no attribute is ever `eval`ed; no project JavaScript but the one glue file; the libraries vendored byte for byte from npm, checked before they came in | `src/views/layout.rs`, `public/vendor/` | `tests/config.rs`, `src/paths.rs` |
+| Script gadgets (injected HTML turned into code by a library that reads attributes) | htmx without `hx-on`, Alpine's CSP build only, so no attribute is ever `eval`ed; no project JavaScript but the two helpers in `public/js/`; the libraries vendored byte for byte from npm, checked before they came in | `src/views/layout.rs`, `public/vendor/` | `tests/config.rs`, `src/paths.rs` |
 | SQL injection | `query!` and Sea-ORM, parameters only | `src/sql.rs`, `src/models/` | the compiler, `.sqlx/` |
 | Clickjacking | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | `config/*.yaml` | `tests/config.rs` |
 | Downgrade, sniffing | HSTS with preload, `nosniff` | `config/*.yaml` | `tests/config.rs` |
@@ -23,15 +23,16 @@ updates it in the same commit.
 | One mailbox, two accounts | An address is stored and looked up lowercase, its domain in the ASCII form (UTS-46) that validator and lettre read it in, so a decomposed, full-width or punycode spelling of one domain is one account | `src/models/users.rs` | `tests/requests/register.rs`, `tests/requests/login.rs` |
 | Weak passwords | 8 to 128 characters, everywhere one is set | `src/models/users.rs` | `tests/requests/register.rs`, `reset.rs` |
 | Hashing as a denial of service | Argon2id off the async threads, four at once, each permit held until its hash ends, not its request | `src/hashing.rs` | `src/hashing.rs` |
-| A reset token leaking | Works once, for 30 minutes; its page sends `no-referrer` and `no-store`; the log names its route, never the token | `src/controllers/reset.rs`, `src/middleware/request_log.rs` | `tests/requests/reset.rs`, `src/middleware/request_log.rs` |
+| A reset token leaking | Works once, for 30 minutes, used up in the new password's own write; the row keeps its SHA-256, the verification token's too, so a copy of the database opens no link; its page sends `no-referrer` and `no-store`; the log names its route, never the token | `src/controllers/reset.rs`, `src/middleware/request_log.rs` | `tests/requests/reset.rs`, `src/middleware/request_log.rs` |
+| Whoever knows an address replacing its live link, or filling its inbox | A new reset or verification link at most once in 30 minutes an account (`LINK_MAIL_MINUTES`): the link mailed stays the one that works, and every post gets the same page | `src/models/users.rs`, `src/controllers/forgot.rs`, `src/controllers/verify.rs` | `tests/requests/forgot.rs`, `tests/requests/verify.rs` |
 | A token that can't be revoked | None: Loco's JWT API is unmounted, and no config carries a JWT key | `src/app.rs`, `config/*.yaml` | `tests/requests/not_found.rs`, `tests/config.rs` |
-| An admin's password stolen | A second step after the password: six digits by mail, no session until they're right; the code kept as its digest with the cookie's secret, so a copy of the database reads none; 10 minutes, 5 tries across new codes, a new one at most once a minute, the code never in the mail's subject; the wrong codes counted per account across sign-ins (`auth_events`), so a right password brings no fresh tries: after 5 the account waits before a code is checked or mailed, a second doubling to 5 minutes, and the person is mailed at the fifth; a new password (`Session::after_new_password`) or the account's deletion ends any sign-in waiting | `src/models/sign_ins.rs`, `src/models/auth_events.rs`, `src/controllers/login.rs` | `tests/requests/sign_in_code.rs` |
+| An admin's password stolen | A second step after the password: six digits by mail, no session until they're right; the code kept as its digest with the cookie's secret, so a copy of the database reads none; 10 minutes, 5 tries across new codes, a new one at most once a minute, the code never in the mail's subject; the wrong codes counted per account across sign-ins (`auth_events`), the wait, the try and its record in one write, so codes posted at once go one after another; a right password brings no fresh tries: after 5 the account waits before a code is checked or mailed, a second doubling to 5 minutes, and the person is mailed at the fifth; a new password (`Session::set_password`) or the account's deletion ends any sign-in waiting | `src/models/sign_ins.rs`, `src/models/auth_events.rs`, `src/controllers/login.rs` | `tests/requests/sign_in_code.rs` |
 | A member on an admin's page | The page takes `Admin`: nobody signed in goes to the sign-in, another role gets a 403; the role read from the database on every request, so a change holds at once; a sign-up is a member, an admin given from the command line alone, its password set through a printed one-time link (30 minutes, once), never typed on the command line | `src/controllers/signed.rs`, `src/models/roles.rs`, `src/tasks/user_create.rs` | `tests/requests/roles.rs`, `tests/tasks/user_create.rs`, `tests/requests/reset.rs` |
 | A session left open elsewhere, or taken from an unlocked computer | The account page lists every browser signed in, by its `User-Agent` and last use, each signed out on its own or all but this one; a new password needs the current one and signs out every other browser; deleting the account asks for the password once the last proof is older than 15 minutes (`Session::proven`) | `src/controllers/account.rs`, `src/models/sessions.rs` | `tests/requests/account.rs`, `tests/models/sessions.rs` |
 | A password changed by someone else | The person is mailed at every new password, from the account page or the reset link, with the browser named and a link to choose another (OWASP ASVS 4.0.3, 2.2.3) | `src/mailers/auth.rs`, `src/controllers/account.rs`, `src/controllers/reset.rs` | `tests/requests/account.rs`, `tests/requests/reset.rs` |
-| A stolen session | A row per sign-in, closed at sign-out and by a new password; 12 hours; the row keeps the secret's SHA-256, so a copy of the database signs nobody in; the cookie `HttpOnly`, `SameSite=Lax`, `Secure` and `__Host-` over HTTPS; the page that names who is signed in `no-store` | `src/models/sessions.rs`, `src/cookies.rs`, `src/secret.rs`, `src/controllers/login.rs` | `tests/models/sessions.rs`, `tests/requests/login.rs`, `tests/requests/reset.rs` |
+| A stolen session | A row per sign-in, closed at sign-out and by a new password, in the new password's own write; a sign-in checked against the old password opens none after it; 12 hours; the row keeps the secret's SHA-256, so a copy of the database signs nobody in; the cookie `HttpOnly`, `SameSite=Lax`, `Secure` and `__Host-` over HTTPS; the page that names who is signed in `no-store` | `src/models/sessions.rs`, `src/cookies.rs`, `src/secret.rs`, `src/controllers/login.rs` | `tests/models/sessions.rs`, `tests/requests/login.rs`, `tests/requests/reset.rs` |
 | Another site's page posting our forms (CSRF) | One layer on every route, tower-http's `CsrfLayer` (`CrossSite`), refuses a post the browser says came from another site (`Sec-Fetch-Site`), or, from an old browser without it, whose `Origin` is not our host, with a 403 before the handler or its body is read, the site's error page for a browser; the cookie isn't sent with another site's post (`SameSite=Lax`) | `src/middleware/cross_site.rs` | `tests/requests/cross_site.rs`, `canaries.rs` (every POST), `stack.rs`, `login.rs`, `register.rs`, `forgot.rs`, `reset.rs`, `verify.rs` |
-| Big or slow requests | 64 KB body limit, 15 s timeout | `config/*.yaml` | `tests/config.rs`, `e2e/tests/limits.rs` |
+| Big or slow requests | 64 KB body limit, 15 s timeout; the avatar's upload its own 10 MB and 110 s | `config/*.yaml`, `src/middleware/timeout.rs` | `tests/config.rs`, `e2e/tests/limits.rs` |
 | A file uploaded to hurt the server | Only the avatar's route takes more than 64 KB, 10 MB at most, on the auth bucket; decoding is the check, a JPEG, PNG or WebP at most 6000 pixels a side, refused from its header where it would take more than about 144 MB decoded (a 16-bit picture), off the async threads, four uploads read and made at once, the rest waiting before their bodies are read (about 1.2 GB at the peak; four slow senders can hold every place until the timeout); one avatar's save, or an account's deletion with its file, at a time and in a task of its own, so two saves never take each other's file; only the JPEG the server made is kept, named by its hash, so no name a visitor sends reaches the disk; only such names are served | `src/uploads.rs`, `src/controllers/account.rs`, `src/controllers/uploads.rs` | `src/uploads.rs`, `tests/requests/account.rs` |
 | Bypassing the CDN | Firewall to Cloudflare only, the origin key, dropped from Caddy's log | `production.md`, "Caddy's log" in the three deploy docs | by hand |
 | The box itself | SSH from one address, by key alone, three tries, no forwarding; the kernel drops faked senders and ICMP redirects and hides its addresses; one-time jobs off; the journal 30 days and at most 1 GB | `production.md`, "Firewall", "The box", "Log retention" | by hand (`journalctl -u ssh`, `sysctl`) |
@@ -99,9 +100,9 @@ configs, the app, the dependencies.
   mail.** A real account, or a new one, costs a database write and a
   queued mail; an unknown or taken one costs neither. The mail itself is
   sent in the background.
-- **Two ignored advisories.** The `rsa` timing issue (no RSA key exists
-  here) and unmaintained compile-time crates. Re-check when loco-rs or
-  Leptos changes them.
+- **One ignored advisory.** `paste`, an unmaintained compile-time crate
+  Leptos brings (`.cargo/audit.toml`); nothing of it reaches the binary or
+  the bundle. Re-check after each Leptos upgrade.
 - **An API key per account, unused.** Loco's starter mints one at
   registration (`lo-<uuid>`); no route takes it. An app that offers API
   keys stores them hashed and lets a user replace one.
@@ -164,8 +165,10 @@ Each of these brings its own risks. The template has none of them yet.
   NIST's full advice. An outbound call and a dependency: the app's choice.
 - **A slowdown per account** for valuable accounts: a growing delay after
   failures, never a hard lock.
-- **Uploads:** size and type limits, files stored outside the site folder,
-  served with `Content-Disposition`.
+- **More kinds of upload** than the avatar: size and type limits, files
+  stored outside the site folder, served with `Content-Disposition`. The
+  avatar needs none: the server makes the JPEG it serves, under its hash's
+  name, with `nosniff` and `Cross-Origin-Resource-Policy`.
 - **Payments, health or other sensitive data:** their own rules apply; a
   pen test before going live.
 

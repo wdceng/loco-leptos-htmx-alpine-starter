@@ -13,7 +13,7 @@ use app::app::App;
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
-use super::prepare_data::WantsPage;
+use super::prepare_data::{WantsPage, every_page};
 
 /// The click handlers in `body` that flip a state on an element that sends
 /// a request: each start tag's `x-on:click`, an assignment whose value
@@ -50,14 +50,16 @@ fn flips_on_a_request(body: &str) -> Vec<String> {
 #[tokio::test]
 #[serial]
 async fn no_click_that_asks_for_a_page_flips_alpines_state() {
-    request::<App, _, _>(|request, _ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
+        // Every page (`every_page`), and the one no route draws: the miss.
+        let mut pages = every_page(&ctx).await;
+        let miss = request.get("/no-such-page").wants_page().await.text();
+        pages.push(("/no-such-page".to_owned(), miss));
         let mut found = Vec::new();
-        for path in ["/", "/reset?token=x", "/verify?token=x", "/no-such-page"] {
-            let res = request.get(path).wants_page().await;
-            let body = res.text();
+        for (path, body) in &pages {
             assert!(body.contains("<main"), "{path}: not a page");
             found.extend(
-                flips_on_a_request(&body)
+                flips_on_a_request(body)
                     .into_iter()
                     .map(|tag| format!("{path}: <{tag}")),
             );

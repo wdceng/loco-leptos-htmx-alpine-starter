@@ -1,7 +1,8 @@
 # Loco configuration file documentation
 #
 # This is the production environment. It differs from development in one
-# deliberate way: anything that is a secret or an address takes no default.
+# deliberate way: a secret takes no default, and an address's default is
+# the template's, which the boot refuses (`example.com`, deploy_checks.rs).
 # `get_env(name="X")` with no `default` fails at startup if `X` is unset, which
 # is what you want — a production app that silently falls back to a development
 # secret or a localhost database is worse than one that refuses to boot.
@@ -60,7 +61,9 @@ server:
     # Cancels a request that has not produced response headers in time and
     # answers 408, so a hung handler cannot hold a connection open forever.
     # Milliseconds. Sized to the slowest legitimate path (a mail send) with
-    # margin, far below a CDN's origin limit (Cloudflare: 100 s).
+    # margin; an upload has its own, settings.uploads.upload_seconds
+    # (src/middleware/timeout.rs). Below a CDN's origin limit (Cloudflare:
+    # 125 s).
     timeout_request:
       enable: true
       timeout: 15000

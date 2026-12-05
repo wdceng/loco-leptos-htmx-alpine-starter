@@ -7,7 +7,7 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 use super::{
-    mails::{assert_from_the_configured_sender, html_part, subject},
+    mails::{assert_from_the_configured_sender, html_part, mailed_token, subject},
     prepare_data::{CSP, signs_in, without_nonce},
 };
 
@@ -55,7 +55,13 @@ async fn the_form_makes_an_account_and_mails_its_link() {
             .expect("the account");
         assert_eq!(user.name, "loco");
         assert!(user.email_verified_at.is_none(), "not verified yet");
-        let token = user.email_verification_token.expect("a verification token");
+        let token = mailed_token(&ctx, "/verify");
+        // The row keeps the token's digest, never the token: a copy of the
+        // database opens no link.
+        assert_eq!(
+            user.email_verification_token,
+            Some(app::secret::digest(&token))
+        );
         assert!(
             !signs_in(&request, email, "12341234").await,
             "unverified, no sign-in"
@@ -110,10 +116,10 @@ async fn passwords_outside_8_to_128_characters_are_refused() {
 #[serial]
 async fn a_bad_name_or_email_is_refused_with_its_reason() {
     request::<App, _, _>(|request, ctx| async move {
-        for (name, email, reason) in [
-            ("a".repeat(101), "long@example.com", "Name must be"),
-            ("a".to_owned(), "short@example.com", "Name must be"),
-            ("loco".to_owned(), "not-an-email", "invalid email"),
+        for (name, email, reason, field) in [
+            ("a".repeat(101), "long@example.com", "Name must be", "name"),
+            ("a".to_owned(), "short@example.com", "Name must be", "name"),
+            ("loco".to_owned(), "not-an-email", "invalid email", "email"),
         ] {
             let res = request
                 .post("/register")
@@ -128,6 +134,26 @@ async fn a_bad_name_or_email_is_refused_with_its_reason() {
                 &format!(r#"value="{email}""#),
             ] {
                 assert!(body.contains(wanted), "{email}: {wanted}: {body}");
+            }
+            // The refused field alone is marked, points at the line and
+            // has the focus.
+            for id in ["name", "email", "password"] {
+                let input = body
+                    .split(&format!(r#"id="{id}""#))
+                    .nth(1)
+                    .and_then(|rest| rest.split('>').next())
+                    .unwrap_or_else(|| panic!("{email}: no {id} field: {body}"));
+                for mark in [
+                    "autofocus",
+                    r#"aria-invalid="true""#,
+                    r#"aria-describedby="sign-up-problem""#,
+                ] {
+                    assert_eq!(
+                        input.contains(mark),
+                        id == field,
+                        "{email}: {id}: {mark}: {input}"
+                    );
+                }
             }
             assert!(
                 users::Model::find_by_email(&ctx.db, email).await.is_err(),

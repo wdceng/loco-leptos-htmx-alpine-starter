@@ -34,7 +34,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A page's heading and the line under it. Guarded | `TITLE`, `LEAD` | `src/views/layout.rs` |
 | A page's name: its title, its heading and a link to it. A button's words stay the button's. Guarded | `pages` (`SIGN_IN`, `SIGN_IN_CODE`, `SIGN_UP`, `FORGOT_PASSWORD`, `VERIFY_EMAIL`, `ACCOUNT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `PARTS`) | `src/views/pages.rs` |
 | A page that only tells something: heading, one line, the way home (not found, errors, 429, the reset and verify links' answers, "check your mail"). Guarded | `Notice`; an error's words `wording` | `src/views/layout.rs`, `src/views/error.rs` |
-| A dialog over the page, and the step it asks; its Cancel; a step beside a form, never a new tab (`no_page_opens_a_new_tab`) | `Dialog`, `DialogCancel`, opened and closed only by `opens` and `closes` (a modal `<dialog>`, its buttons' command taken over by `Navigation`'s `dialogs`; guarded by `every_dialog_opens_by_the_one_command`), `DANGER_BUTTON`, `QUIET_BUTTON`, as the account's deletion | `src/views/parts.rs`, `src/islands/dialogs.rs` |
+| A dialog over the page, and the step it asks; its Cancel; a step beside a form, never a new tab (`no_page_opens_a_new_tab`) | `Dialog`, `DialogCancel`, opened and closed only by `opens` and `closes` (a modal `<dialog>`, its buttons' command taken over by `Navigation`'s `dialogs`; guarded by `every_dialog_opens_by_the_one_command`), `DANGER_BUTTON`, `QUIET_BUTTON` (`src/views/layout.rs`, `BUTTON`'s shape), as the account's deletion | `src/views/parts.rs`, `src/islands/dialogs.rs` |
 | A part folded under its heading | `Fold` (`<details>`) | `src/views/parts.rs` |
 | A count beside what it counts | `Badge` | `src/views/parts.rs` |
 | What floats over what: every `z-` | the scale in `docs/look.md` | `docs/look.md` |
@@ -56,7 +56,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A sign-in's end, a session opened and its cookie handed over, after the password or its code | `open_session` | `src/controllers/login.rs` |
 | A second step after the password: the mailed code, its tries and a new one | `SignIn` (`sign_ins`, the `signin` cookie), `CodeForm`, `AuthMailer::sign_in_code` | `src/models/sign_ins.rs`, `src/controllers/login.rs`, `src/views/login.rs` |
 | What happened at the sign-in, and the account's wait after wrong codes; the person told at the fifth | `auth_events` (`record`, `code_waiting`, `code_failures`, `purge` at start), `AuthMailer::code_failures` | `src/models/auth_events.rs`, `src/controllers/login.rs` |
-| What a new password ends: the other sessions, a sign-in waiting for its code, the count of wrong codes | `Session::after_new_password` (`NewPassword::Set` from the mail's link, `Changed` on the account page) | `src/models/sessions.rs` |
+| A new password, in one write with what it ends: the link's token, the other sessions, a sign-in waiting for its code, the count of wrong codes. Guarded | `Session::set_password` (`NewPassword::Set` from the mail's link, `Changed` on the account page) | `src/models/sessions.rs` |
 | The person told their password changed: the account page's or the reset link's | `AuthMailer::password_changed`, `PasswordChangedMail` | `src/mailers/auth.rs`, `src/views/mail.rs` |
 | A code drawn, two digests compared | `secret::drawn`, `secret::same` | `src/secret.rs` |
 | What a user may do; a page for one role. Another role's request is a 403, the error page's | `Role` (`users.role`, read by SQLx); the extractor `Admin`, one an app adds a role | `src/models/roles.rs`, `src/controllers/signed.rs` |
@@ -69,7 +69,9 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | An email address as it is stored and looked up: lowercase, its domain in ASCII (UTS-46). Guarded | `normalized_email` | `src/models/users.rs` |
 | A name in one Unicode form (NFC), so a letter pasted decomposed is stored as the one typed. Guarded | `composed` | `src/models/users.rs` |
 | A request's line in the log: its route's pattern or its path, never a query | `RequestLog`, `logged_path` | `src/middleware/request_log.rs` |
+| A request's time limit, an upload's its own; the upload form's wait in the browser | `TimeLimit`, `is_upload`; `UPLOAD_CONFIG` on `BusyForm`'s `config` | `src/middleware/timeout.rs`, `src/views/layout.rs` |
 | Hash or check a password | `hashing::hash`, `verify`, `verify_dummy` | `src/hashing.rs` |
+| A sign-in's password check: the account, or none after the same work; a database error is an error, never "no account" | `users::Model::find_by_password` | `src/models/users.rs` |
 | A public page search and AI assistants should know about: `/llms.txt` and `/sitemap.xml` read it | a line in `PUBLIC_PAGES` | `src/controllers/public_pages.rs` |
 | A page's structured data: one JSON-LD block in the head, escaped. Guarded | `PageMeta::structured`, `json_ld` | `src/views/layout.rs` |
 | An address on this site, absolute from `server.host`: a page's, a mail's link, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `security.txt`. Guarded | `absolute` (`Address::absolute` on a page) | `src/views/layout.rs` |
@@ -80,7 +82,13 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 |---|---|---|
 | A colour in a view | the role tokens `primary`, `surface`, `ink`, `ink-muted`, `danger`, never a scale step | `style/tailwind.css` |
 | A text field, and its refused look. Guarded | `FIELD`, red from its own `aria-invalid` | `src/views/layout.rs` |
-| A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid` and `aria-describedby` on that field, Alpine's `x-on:change` as `ResetForm` | `src/views/layout.rs`, `src/views/reset.rs` |
+| A field's label. Guarded | `LABEL`; one after another field `format!("mt-6 {LABEL}")` | `src/views/layout.rs` |
+| A wait in words ("1 second"), and a wait in whole seconds, rounded up | `seconds`; `auth_events::seconds_left` | `src/views/layout.rs`, `src/models/auth_events.rs` |
+| Text escaped by hand (a title, the sitemap) | `escaped` | `src/views/layout.rs` |
+| A value the boot parked in the shared store: cloned out, or one field read where it lies on a request's path | `stored`, `stored_with` | `src/app.rs` |
+| Every page the app draws, for a check over all of them (an id twice, a click that flips, Alpine, the links) | `every_page`, over `page_server` | `tests/requests/prepare_data.rs` |
+| A fingerprint of files or the build (FNV-1a), never a secret's | `Fnv`, pulled into `build.rs` by its path | `src/fnv.rs` |
+| A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid`, `aria-describedby` and `autofocus` on that field, Alpine's `x-on:change=CLEARS` with `shown="invalid"`, as `ResetForm`, `RegisterForm` and the account's password | `src/views/layout.rs`, `src/views/reset.rs` |
 | A step just done, said above the form | `SaidLine` (`SAID`, `role="status"`), never the refusal's line, as the account page and the code's "a new code" | `src/views/layout.rs` |
 | A grid's columns. Guarded | `grid-cols-N` or `minmax(0,1fr)`, never a plain `1fr` | `tests/one_job.rs` |
 | A colour where CSS can't reach (`theme-color`, the manifest). The Android app reads the `theme-color` tag for its status bar, never a copy of its own. Each the hex of its role in `style/tailwind.css`; guarded, the pair changed together | `SURFACE_HEX`, `BRAND_HEX` | `src/views/layout.rs` |

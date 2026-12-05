@@ -18,8 +18,8 @@ on this stack keeps its own (2026-10-10, 2026-10-23).
 | One at a time, whatever the number of requests | `tokio::sync::Mutex` | an avatar's file and row swapped in turn (`TURN`, `uploads::in_turn`) |
 | Writes that belong together | one `sql::write` transaction (`BEGIN IMMEDIATE`) | every write of the app's own (`src/sql.rs`) |
 | Work that runs beside the server from its start | `tokio::spawn` | the nightly restart (`maintenance.rs`), the rate limiter's sweep (`rate_limit.rs`), the SMTP login check (`deploy_checks.rs`) |
-| Work that must finish whatever happens to the request | `tokio::spawn` with `.instrument(tracing::Span::current())` | none yet: the mails go through Loco's mailer, in its background mode (below) |
-| Anything outside the process | `tokio::time::timeout` | every request 15 s (`config/*.yaml`, `timeout_request`); a mail: none of ours yet, lettre's own 60 s (a gap, below) |
+| Work that must finish whatever happens to the request | `tokio::spawn` with `.instrument(tracing::Span::current())` | `uploads::in_turn`: an avatar's file and row, an account's deletion with its file; the mails go through Loco's mailer, in its background mode (below) |
+| Anything outside the process | `tokio::time::timeout` | every request 15 s (`config/*.yaml`, `timeout_request`), an upload 110 s (`settings.uploads.upload_seconds`, `src/middleware/timeout.rs`); a mail: none of ours yet, lettre's own 60 s (a gap, below) |
 | The first of several to finish | `tokio::select!` | none yet; a `timeout` where one side is a clock |
 | A data-parallel loop over a big slice | `rayon`, only inside `spawn_blocking` | none: not a dependency |
 

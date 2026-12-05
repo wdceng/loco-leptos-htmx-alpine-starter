@@ -9,9 +9,13 @@ use app::{
         auth_events::{self, Event},
         roles::Role,
         sessions::Session,
+        sign_ins::CODE_MINUTES,
     },
     sql,
 };
+use std::future::IntoFuture;
+
+use chrono::{Duration, Utc};
 use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use serial_test::serial;
 
@@ -201,6 +205,106 @@ async fn a_new_code_waits_a_minute_and_nobody_waiting_goes_to_the_password() {
     .await;
 }
 
+/// A new code after the minute: mailed, the old one refused with the tries
+/// kept across the codes, the new one opening the session, and the
+/// `signin` cookie renewed with it, lasting as long as the new code.
+#[tokio::test]
+#[serial]
+async fn a_new_code_replaces_the_old_and_renews_the_cookie() {
+    request::<App, _, _>(|request, ctx| async move {
+        let id = admin(&ctx).await;
+        let waiting = password_step(&request).await;
+        let old = last_code(&ctx);
+        // One try spent on the first code: the tries go on across codes.
+        let wrong = request
+            .post("/login/code")
+            .add_header("cookie", waiting.clone())
+            .form(&serde_json::json!({ "code": "000000" }))
+            .await;
+        assert!(wrong.text().contains("4 tries left"), "{}", wrong.text());
+        // The minute's wait over: the code sent two minutes ago.
+        let sent = Utc::now() - Duration::minutes(2);
+        sqlx::query("UPDATE sign_ins SET code_sent_at = ?, expires_at = ?")
+            .bind(sent)
+            .bind(sent + Duration::minutes(CODE_MINUTES))
+            .execute(sql::pool(&ctx))
+            .await
+            .expect("moved back");
+        let again = request
+            .post("/login/code/again")
+            .add_header("cookie", waiting.clone())
+            .await;
+        assert_eq!(again.status_code(), 200);
+        assert!(
+            again.text().contains("A new code is on its way"),
+            "{}",
+            again.text()
+        );
+        let set = again.header("set-cookie");
+        let set = set.to_str().expect("a cookie");
+        assert_eq!(signin_cookie(set), waiting, "the same secret");
+        assert!(set.contains("Max-Age=600"), "{set}");
+        assert_eq!(mails(&ctx).0, 2, "the first code, then the new one");
+        let new = last_code(&ctx);
+        if new != old {
+            let stale = request
+                .post("/login/code")
+                .add_header("cookie", waiting.clone())
+                .form(&serde_json::json!({ "code": old }))
+                .await;
+            assert!(stale.text().contains("3 tries left"), "{}", stale.text());
+        }
+        let right = request
+            .post("/login/code")
+            .add_header("cookie", waiting)
+            .form(&serde_json::json!({ "code": new }))
+            .await;
+        assert_eq!(right.status_code(), 303);
+        assert_eq!(
+            Session::count(sql::pool(&ctx), id).await.expect("counted"),
+            1
+        );
+    })
+    .await;
+}
+
+/// A sign-in opened within the wait after wrong codes mailed no code; once
+/// the wait is over, asking for one says a code is on its way, not a new
+/// one replacing another.
+#[tokio::test]
+#[serial]
+async fn the_first_code_after_the_wait_is_said_as_the_first() {
+    request::<App, _, _>(|request, ctx| async move {
+        let id = admin(&ctx).await;
+        let pool = sql::pool(&ctx);
+        for _ in 0..auth_events::FREE_TRIES {
+            auth_events::record(pool, id, Event::CodeWrong)
+                .await
+                .expect("recorded");
+        }
+        let waiting = password_step(&request).await;
+        assert_eq!(mails(&ctx).0, 0, "no code within the wait");
+        // The wait over: the wrong codes an hour ago.
+        sqlx::query("UPDATE auth_events SET at = ?")
+            .bind(Utc::now() - Duration::hours(1))
+            .execute(pool)
+            .await
+            .expect("moved back");
+        let again = request
+            .post("/login/code/again")
+            .add_header("cookie", waiting)
+            .await;
+        assert_eq!(again.status_code(), 200);
+        assert!(
+            again.text().contains("A code is on its way."),
+            "{}",
+            again.text()
+        );
+        assert_eq!(mails(&ctx).0, 1, "the code");
+    })
+    .await;
+}
+
 /// How many mails went, and the subject of the last.
 fn mails(ctx: &AppContext) -> (usize, String) {
     let deliveries = ctx.mailer.as_ref().expect("stub mailer").deliveries();
@@ -211,6 +315,47 @@ fn mails(ctx: &AppContext) -> (usize, String) {
         .unwrap_or_default()
         .to_string();
     (deliveries.count, subject)
+}
+
+/// Wrong codes posted at once go one after another: the fifth in a row is
+/// counted and told once, and the ones after it meet the wait it starts,
+/// unchecked.
+#[tokio::test]
+#[serial]
+async fn wrong_codes_posted_at_once_meet_the_wait_and_the_fifth_is_told_once() {
+    request::<App, _, _>(|request, ctx| async move {
+        let id = admin(&ctx).await;
+        for _ in 1..auth_events::FREE_TRIES {
+            auth_events::record(sql::pool(&ctx), id, Event::CodeWrong)
+                .await
+                .expect("recorded");
+        }
+        let waiting = password_step(&request).await;
+        let post = || {
+            request
+                .post("/login/code")
+                .add_header("cookie", waiting.clone())
+                .form(&serde_json::json!({ "code": "000000" }))
+                .into_future()
+        };
+        let (a, b, c) = tokio::join!(post(), post(), post());
+        let waited = [&a, &b, &c]
+            .iter()
+            .filter(|res| res.text().contains("Too many wrong codes. Try again in"))
+            .count();
+        assert_eq!(waited, 2, "all but the first meet the wait");
+        assert_eq!(
+            auth_events::code_failures(sql::pool(&ctx), id)
+                .await
+                .expect("counted"),
+            auth_events::FREE_TRIES,
+            "one counted"
+        );
+        let (sent, subject) = mails(&ctx);
+        assert_eq!(sent, 2, "the code, then one wrong codes' mail");
+        assert!(subject.contains("Wrong sign-in codes"), "{subject}");
+    })
+    .await;
 }
 
 /// Five wrong codes and the person is told by mail; the wrong codes count

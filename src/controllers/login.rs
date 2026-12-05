@@ -24,7 +24,7 @@ use serde::Deserialize;
 
 use crate::{
     controllers::signed::signed_in,
-    cookies, hashing,
+    cookies,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::{
@@ -37,7 +37,7 @@ use crate::{
     render::render_private_page,
     sql,
     views::{
-        layout::{LANG, PageMeta},
+        layout::{LANG, PageMeta, seconds},
         login::{CodeForm, CodeProblem, LoginForm, SignedIn},
         pages,
     },
@@ -86,6 +86,7 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
         Some(signed) => {
             let name = signed.user.name;
             let meta = PageMeta {
+                title: pages::SIGNED_IN.into(),
                 signed_in: true,
                 ..meta()
             };
@@ -111,18 +112,8 @@ async fn submit(
     parts: Parts,
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
-    let user = users::Model::find_by_email(&ctx.db, &form.email).await.ok();
-    let valid = match &user {
-        Some(user) => user.verify_password(&form.password).await,
-        None => {
-            hashing::verify_dummy(&form.password).await;
-            false
-        }
-    };
-    let Some(user) = user
-        .filter(|_| valid)
-        .filter(|user| user.email_verified_at.is_some())
-    else {
+    let user = users::Model::find_by_password(&ctx.db, &form.email, &form.password).await?;
+    let Some(user) = user.filter(|user| user.email_verified_at.is_some()) else {
         // Which of the three it was stays out of the log: the address is
         // personal data, and the count is what matters.
         tracing::info!("sign-in refused");
@@ -170,9 +161,17 @@ async fn open_session(
     headers: &HeaderMap,
 ) -> Result<Response> {
     let pool = sql::pool(ctx);
-    let (secret, _) = Session::open(pool, user.id, &label_of(headers))
+    let opened = Session::open(pool, user, &label_of(headers))
         .await
         .map_err(Error::wrap)?;
+    // A new password since the check: the password step again.
+    let Some((secret, _)) = opened else {
+        tracing::info!(
+            pid = user.pid.to_string(),
+            "sign-in outrun by a new password"
+        );
+        return to_password(ctx);
+    };
     auth_events::record(pool, user.id, Event::SignedIn)
         .await
         .map_err(Error::wrap)?;
@@ -232,11 +231,16 @@ async fn show_code(
 }
 
 /// What the code's page says while the account waits after wrong codes.
-fn wait_line(seconds: i64) -> CodeProblem {
-    let unit = if seconds == 1 { "second" } else { "seconds" };
+fn wait_line(left: i64) -> CodeProblem {
     CodeProblem::NotNow(format!(
-        "Too many wrong codes. Try again in {seconds} {unit}."
+        "Too many wrong codes. Try again in {}.",
+        in_words(left)
     ))
+}
+
+/// A wait's whole seconds in words ([`seconds`]), at least one.
+fn in_words(left: i64) -> String {
+    seconds(u64::try_from(left).unwrap_or(0).max(1))
 }
 
 /// The seconds the account of `sign_in` waits before a code is checked or
@@ -287,13 +291,6 @@ async fn code_submit(
     let Some((secret, sign_in)) = waiting(&ctx, &parts.headers).await? else {
         return to_password(&ctx);
     };
-    if let Some(seconds) = code_wait(&ctx, &sign_in).await? {
-        tracing::info!(seconds, "sign-in code within the wait");
-        let req = Request::from_parts(parts, Body::empty());
-        let problem = Some(wait_line(seconds));
-        let mailed = sign_in.code_mailed();
-        return show_code(&ctx, req, StatusCode::BAD_REQUEST, problem, None, mailed).await;
-    }
     let pool = sql::pool(&ctx);
     let user = user_of(&ctx, &sign_in).await?;
     match sign_in
@@ -301,17 +298,23 @@ async fn code_submit(
         .await
         .map_err(Error::wrap)?
     {
+        Checked::Waiting(seconds) => {
+            tracing::info!(seconds, "sign-in code within the wait");
+            let req = Request::from_parts(parts, Body::empty());
+            let problem = Some(wait_line(seconds));
+            let mailed = sign_in.code_mailed();
+            show_code(&ctx, req, StatusCode::BAD_REQUEST, problem, None, mailed).await
+        }
         Checked::Right => {
             sign_in.close(pool).await.map_err(Error::wrap)?;
             let mut res = open_session(&ctx, &user, &parts.headers).await?;
             cookies::store(&mut res, &SignIn::cookie_deleted(cookies::secure(&ctx)))?;
             Ok(res)
         }
-        Checked::Wrong { left } => {
-            auth_events::record(pool, user.id, Event::CodeWrong)
-                .await
-                .map_err(Error::wrap)?;
-            tell_of_failures(&ctx, &user, &parts.headers).await?;
+        Checked::Wrong { left, tell } => {
+            if tell {
+                tell_of_failures(&ctx, &user, &parts.headers).await?;
+            }
             let req = Request::from_parts(parts, Body::empty());
             let problem = format!(
                 "That code isn't right. {left} {} left.",
@@ -320,12 +323,10 @@ async fn code_submit(
             let problem = Some(CodeProblem::Wrong(problem));
             show_code(&ctx, req, StatusCode::BAD_REQUEST, problem, None, true).await
         }
-        Checked::Spent => {
-            auth_events::record(pool, user.id, Event::CodeSpent)
-                .await
-                .map_err(Error::wrap)?;
-            tell_of_failures(&ctx, &user, &parts.headers).await?;
-            sign_in.close(pool).await.map_err(Error::wrap)?;
+        Checked::Spent { tell } => {
+            if tell {
+                tell_of_failures(&ctx, &user, &parts.headers).await?;
+            }
             tracing::info!("sign-in code tries spent");
             to_password(&ctx)
         }
@@ -333,25 +334,21 @@ async fn code_submit(
 }
 
 /// The person told by mail at the [`auth_events::FREE_TRIES`]th wrong code
-/// in a row, once a streak: a second step failing after a right password
-/// means the password is known (OWASP). The browser named in the mail.
+/// in a row, once a streak (`SignIn::check` says which post it was): a
+/// second step failing after a right password means the password is known
+/// (OWASP). The browser named in the mail.
 async fn tell_of_failures(
     ctx: &AppContext,
     user: &users::Model,
     headers: &HeaderMap,
 ) -> Result<()> {
-    let failures = auth_events::code_failures(sql::pool(ctx), user.id)
-        .await
-        .map_err(Error::wrap)?;
-    if failures == auth_events::FREE_TRIES {
-        tracing::info!(
-            pid = user.pid.to_string(),
-            failures,
-            "wrong sign-in codes, the person told"
-        );
-        AuthMailer::code_failures(ctx, user, failures, &label_of(headers)).await?;
-    }
-    Ok(())
+    let failures = auth_events::FREE_TRIES;
+    tracing::info!(
+        pid = user.pid.to_string(),
+        failures,
+        "wrong sign-in codes, the person told"
+    );
+    AuthMailer::code_failures(ctx, user, failures, &label_of(headers)).await
 }
 
 /// `POST /login/code/again`: a new code mailed, unless the account waits
@@ -379,11 +376,15 @@ async fn code_again(State(ctx): State<AppContext>, parts: Parts) -> Result<Respo
         } else {
             "A code is on its way."
         };
-        return show_code(&ctx, req, StatusCode::OK, None, Some(said), true).await;
+        // The cookie's time renewed with the code's, or it would end before
+        // the new code does.
+        let mut res = show_code(&ctx, req, StatusCode::OK, None, Some(said), true).await?;
+        cookies::store(&mut res, &SignIn::cookie(&secret, cookies::secure(&ctx)))?;
+        return Ok(res);
     }
-    let wait = sign_in.code_wait().unwrap_or(1);
+    let wait = in_words(sign_in.code_wait().unwrap_or(1));
     let problem = Some(CodeProblem::NotNow(format!(
-        "You can ask for a new code in {wait} seconds."
+        "You can ask for a new code in {wait}."
     )));
     let mailed = sign_in.code_mailed();
     show_code(&ctx, req, StatusCode::OK, problem, None, mailed).await

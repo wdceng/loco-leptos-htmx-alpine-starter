@@ -4,6 +4,11 @@ Tailwind's defaults, the colour roles in `style/tailwind.css`, and the
 parts in `src/views/parts.rs`. Read before adding anything that floats
 or covers.
 
+- **Colours by role alone:** `primary`, `surface` (the page behind
+  everything), `ink`, `ink-muted`, `danger`, and `on-primary`,
+  `on-danger` for text on those fills, `veil` behind a dialog. Never a
+  scale step (`gray-950`) or `white` in a view.
+
 ## What floats over what
 
 One scale, lowest first. Every `z-` in the code is one of these.
@@ -26,8 +31,8 @@ One scale, lowest first. Every `z-` in the code is one of these.
 | Part | Component | Notes |
 |---|---|---|
 | A dialog over the page | `Dialog`, `DialogCancel`, opened by `opens` | A modal `<dialog>`: the page under it inert, the focus on Cancel; Escape, a press outside and Cancel close it |
-| The main button of a step that can't be undone | `DANGER_BUTTON` | `BUTTON`'s shape in the danger colour |
-| A button that leaves without doing the step | `QUIET_BUTTON` | A dialog's Cancel |
+| The main button of a step that can't be undone | `DANGER_BUTTON` (`src/views/layout.rs`) | `BUTTON`'s shape in the danger colour, all three buttons from one shape |
+| A button that leaves without doing the step | `QUIET_BUTTON` (`src/views/layout.rs`) | A dialog's Cancel |
 | A part folded under its heading | `Fold` | The native `<details>` |
 | A count beside what it counts | `Badge` | The number to the eye, the number and its words to a screen reader |
 

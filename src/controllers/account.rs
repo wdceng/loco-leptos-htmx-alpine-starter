@@ -69,6 +69,10 @@ pub const DELETED: &str = "/account/deleted";
 /// What is said when the password given isn't the account's.
 const WRONG_PASSWORD: &str = "That isn't your current password.";
 
+/// What is said when the delete was posted with no password, its session's
+/// proof run out since the page was drawn.
+const TYPE_PASSWORD: &str = "Type your password to delete the account.";
+
 /// The address that signs out the browser of session `id`.
 #[must_use]
 pub fn close_one(id: i64) -> String {
@@ -115,12 +119,10 @@ async fn answer(
     said: Option<&'static str>,
 ) -> Result<Response> {
     let pool = sql::pool(ctx);
-    let browsers = Browsers::of(
-        Session::browsers(pool, signed.user.id)
-            .await
-            .map_err(Error::wrap)?,
-        signed.session.id,
-    );
+    let (listed, all) = Session::browsers(pool, signed.user.id, signed.session.id)
+        .await
+        .map_err(Error::wrap)?;
+    let browsers = Browsers::of(listed, all, signed.session.id);
     let avatar = avatars::of(pool, signed.user.id)
         .await
         .map_err(Error::wrap)?
@@ -180,8 +182,8 @@ async fn avatar(
             refused.and(Err("Choose a picture first."))
         }
     };
-    let jpeg = match made {
-        Ok(jpeg) => jpeg,
+    let made = match made {
+        Ok(made) => made,
         Err(reason) => {
             let problem = Problem::Avatar(reason.to_string());
             return answer(
@@ -197,7 +199,7 @@ async fn avatar(
     };
     let Avatars(folder) = stored(&ctx)?;
     let (pool, user_id) = (sql::pool(&ctx).clone(), signed.user.id);
-    uploads::in_turn(async move { replace_avatar(&pool, &folder, user_id, &jpeg).await }).await??;
+    uploads::in_turn(async move { replace_avatar(&pool, &folder, user_id, &made).await }).await??;
     tracing::info!(pid = signed.user.pid.to_string(), "avatar changed");
     let said = "Your picture is changed.";
     answer(&ctx, req, signed, StatusCode::OK, None, Some(said)).await
@@ -223,7 +225,7 @@ async fn avatar_field(form: &mut Multipart) -> std::result::Result<Vec<u8>, &'st
     Ok(upload)
 }
 
-/// `jpeg` kept and made `user_id`'s avatar, the one it replaced taken away
+/// `avatar` kept and made `user_id`'s, the one it replaced taken away
 /// once nobody shows it. Run in the uploads' turn (`uploads::in_turn`). The
 /// file kept goes too where no row names it after all: the write refused,
 /// or the account deleted meanwhile.
@@ -231,20 +233,21 @@ async fn replace_avatar(
     pool: &SqlitePool,
     folder: &std::path::Path,
     user_id: i64,
-    jpeg: &[u8],
+    avatar: &uploads::Avatar,
 ) -> Result<()> {
-    let name = uploads::keep(folder, jpeg).await.map_err(Error::wrap)?;
-    let before = match avatars::set(pool, user_id, Some(&name)).await {
+    uploads::keep(folder, avatar).await.map_err(Error::wrap)?;
+    let name = &avatar.name;
+    let before = match avatars::set(pool, user_id, name).await {
         Ok(before) => before,
         Err(e) => {
-            forget_unused(pool, folder, &name).await?;
+            forget_unused(pool, folder, name).await?;
             return Err(Error::wrap(e));
         }
     };
-    if let Some(before) = before.filter(|before| *before != name) {
+    if let Some(before) = before.filter(|before| before != name) {
         forget_unused(pool, folder, &before).await?;
     }
-    forget_unused(pool, folder, &name).await
+    forget_unused(pool, folder, name).await
 }
 
 /// The avatar `name` taken away from `folder` once no user shows it. Run in
@@ -313,20 +316,10 @@ async fn password(
         )
         .await;
     }
-    let pool = sql::pool(&ctx);
-    let user = signed
-        .user
-        .clone()
-        .into_active_model()
-        .reset_password(&ctx.db, &form.password)
-        .await?;
+    let user = signed.user.clone();
     let kept = signed.session.id;
-    Session::after_new_password(pool, user.id, sessions::NewPassword::Changed { kept })
-        .await
-        .map_err(Error::wrap)?;
-    Session::prove(pool, signed.session.id)
-        .await
-        .map_err(Error::wrap)?;
+    let how = sessions::NewPassword::Changed { kept };
+    Session::set_password(sql::pool(&ctx), user.id, &form.password, how).await?;
     signed.session.proven_at = chrono::Utc::now();
     tracing::info!(
         pid = user.pid.to_string(),
@@ -351,7 +344,13 @@ async fn delete(
 ) -> Result<Response> {
     if !signed.session.proven() && !signed.user.verify_password(&form.password).await {
         let req = Request::from_parts(parts, Body::empty());
-        let problem = Problem::Delete(WRONG_PASSWORD.to_string());
+        // None typed: the dialog was drawn while the session was proven,
+        // and its minutes ran out before the post.
+        let problem = Problem::Delete(if form.password.is_empty() {
+            TYPE_PASSWORD.to_string()
+        } else {
+            WRONG_PASSWORD.to_string()
+        });
         return answer(
             &ctx,
             req,
@@ -385,7 +384,7 @@ async fn delete(
 #[debug_handler]
 async fn deleted(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
     let meta = PageMeta {
-        title: "Account deleted".into(),
+        title: pages::ACCOUNT_DELETED.into(),
         signed_in: false,
         ..meta()
     };

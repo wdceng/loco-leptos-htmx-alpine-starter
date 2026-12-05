@@ -47,6 +47,13 @@ use crate::{
 /// loading bar is the stylesheet's, on htmx's request class ([`PAGE_LOADING`]).
 pub const HTMX_CONFIG: &str = r#"{"includeIndicatorCSS":false,"noSwap":[204,304,"4xx","5xx"],"extensions":"alpine-compat,preload","preload":{"autoBoost":false},"history":true,"morphSkip":"[hx-morph-skip], leptos-island","transitions":false,"defaultSettleDelay":0}"#;
 
+/// An upload's form's own wait in the browser, its `hx-config`
+/// ([`BusyForm`]'s `config`), 115 s in place of htmx's 60: the one request
+/// that may take long, a picture from a phone on mobile data, has 110 s on
+/// the server (middleware/timeout.rs), which answers first. As an islands
+/// app on this stack does it.
+pub const UPLOAD_CONFIG: &str = r#"{"timeout":115000}"#;
+
 /// The bar across the top of the screen while a move waits, by its id:
 /// drawn by the stylesheet alone (style/tailwind.css names the id itself).
 const PAGE_LOADING: &str = "page-loading";
@@ -87,11 +94,24 @@ fn region_attributes() -> Vec<AnyAttribute> {
     .collect()
 }
 
-/// `text` escaped for a `<title>`, which the shell writes as raw content
-/// (`inner_html`): the parser ends a title at `</title>` and decodes
-/// character references in it, so `&`, `<` and `>` are written as
-/// references and show exactly as typed.
-fn title_text(text: &str) -> String {
+/// A wait in words: "1 second", "2 seconds". The one way a page says one:
+/// the 429 page's, the sign-in code's.
+#[must_use]
+pub fn seconds(n: u64) -> String {
+    if n == 1 {
+        "1 second".into()
+    } else {
+        format!("{n} seconds")
+    }
+}
+
+/// Text as HTML and XML write it: `&` and the brackets as entities. The
+/// one escape for text written by hand: the sitemap's, and a `<title>`'s,
+/// which the shell writes as raw content (`inner_html`): the parser ends a
+/// title at `</title>` and decodes character references in it, so the text
+/// shows exactly as typed.
+#[must_use]
+pub fn escaped(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -154,13 +174,17 @@ pub const BRAND_HEX: &str = "#155dfc";
 pub const COLUMN: &str = "mx-auto max-w-3xl pl-[max(1.5rem,var(--safe-area-left))] pr-[max(1.5rem,var(--safe-area-right))]";
 
 /// The <body> classes, shared with the 429 page.
-pub const BODY: &str = "min-h-dvh text-ink";
+pub const BODY: &str = "min-h-dvh bg-surface text-ink";
 
 /// A page's heading, its `<h1>`.
 pub const TITLE: &str = "text-4xl font-bold tracking-tight";
 
 /// The line under a page's heading.
 pub const LEAD: &str = "mt-4 text-lg text-ink-muted";
+
+/// A field's label, over it. A label after another field adds its margin
+/// (`format!("mt-6 {LABEL}")`).
+pub const LABEL: &str = "block font-semibold";
 
 /// A text field, and its one refused look: red from its own
 /// `aria-invalid`, which the server sets on a refused field and Alpine as
@@ -175,6 +199,12 @@ pub const PROBLEM: &str = "font-semibold text-danger";
 /// The line saying what was just done, above the form: read out politely,
 /// never in the refusal's red.
 pub const SAID: &str = "mt-6 font-semibold";
+
+/// Alpine's check of a refused field as the visitor leaves it changed, its
+/// `x-on:change`: the field's `invalid` follows the browser's own check, so
+/// its mark (`x-bind:aria-invalid="invalid"`) and its [`ProblemLine`]
+/// (`shown="invalid"`) go together once it passes.
+pub const CLEARS: &str = "invalid = !$el.checkValidity()";
 
 /// The line saying why a form was refused ([`PROBLEM`]), an alert: its
 /// refused field is `aria-invalid` and points at `id` (`aria-describedby`).
@@ -214,7 +244,8 @@ pub fn SaidLine(said: Option<&'static str>) -> impl IntoView {
 /// the `busy:` look after 200 ms, so a fast answer never shows it. Never
 /// `disabled`, which drops the button's name and value from the post.
 /// Alpine's CSP build takes one expression per attribute. `class` its
-/// place on the page; `enctype` for a file; `described_by` a line about
+/// place on the page; `enctype` for a file; `config` htmx's settings for
+/// its request ([`UPLOAD_CONFIG`] for a file); `described_by` a line about
 /// the whole form.
 ///
 /// A failure a second try may cure (a timeout, the rate limit, the
@@ -227,6 +258,7 @@ pub fn BusyForm(
     #[prop(into)] action: String,
     #[prop(default = "mt-8 max-w-sm")] class: &'static str,
     #[prop(optional)] enctype: Option<&'static str>,
+    #[prop(optional)] config: Option<&'static str>,
     #[prop(optional_no_strip)] described_by: Option<&'static str>,
     children: Children,
 ) -> impl IntoView {
@@ -235,6 +267,7 @@ pub fn BusyForm(
             method="post"
             action=action
             enctype=enctype
+            hx-config=config
             class=class
             aria-describedby=described_by
             hx-sync="this:drop"
@@ -272,11 +305,38 @@ const KEEP_FORM: &str = "swap:none push:false";
 /// Alpine's expression, so no `'` in it.
 const NOT_SENT: &str = "It did not go through. Please try again.";
 
-/// A form's submit button: a finger's height (`min-h-11`), and while htmx
-/// sends the form (`aria-busy` on the form, through Alpine) the `busy:`
-/// look after 200 ms, so a fast answer never shows it. Never `disabled`,
-/// which drops the button's name and value from the post.
-pub const BUTTON: &str = "mt-6 min-h-11 rounded-md bg-primary px-4 py-2 font-semibold text-white transition-opacity busy:pointer-events-none busy:opacity-60 busy:delay-200";
+/// Every button's shape: a finger's height (`min-h-11`). A macro, so the
+/// buttons below are whole literals the stylesheet's scan reads.
+macro_rules! button_shape {
+    () => {
+        "mt-6 min-h-11 rounded-md px-4 py-2 font-semibold"
+    };
+}
+
+/// A submit button's busy look: while htmx sends the form (`aria-busy` on
+/// the form, through Alpine) after 200 ms, so a fast answer never shows it.
+macro_rules! busy_look {
+    () => {
+        "transition-opacity busy:pointer-events-none busy:opacity-60 busy:delay-200"
+    };
+}
+
+/// A form's submit button, with the busy look. Never `disabled`, which
+/// drops the button's name and value from the post.
+pub const BUTTON: &str = concat!(
+    button_shape!(),
+    " bg-primary text-on-primary ",
+    busy_look!()
+);
+
+/// The main button of a step that can't be undone: [`BUTTON`] in the
+/// danger colour, its busy look too.
+pub const DANGER_BUTTON: &str =
+    concat!(button_shape!(), " bg-danger text-on-danger ", busy_look!());
+
+/// A button beside a form's main one that leaves without doing it: a
+/// dialog's "Cancel". The main button's shape, its outline alone.
+pub const QUIET_BUTTON: &str = concat!(button_shape!(), " border border-ink-muted text-ink");
 
 /// A link standing on its own line, the next step from a page: the way
 /// home under a notice, the sign-in page's ways to sign up or start over.
@@ -526,7 +586,7 @@ pub fn shell(
                 // view: a title holds characters alone, so the marker a dev
                 // build's erased view leaves after its content (`<!>`)
                 // showed in every tab, and htmx copies it on every swap.
-                <title inner_html=title_text(&title)></title>
+                <title inner_html=escaped(&title)></title>
                 {description.clone().map(|content| view! { <meta name="description" content=content/> })}
                 {meta.robots.map(|content| view! { <meta name="robots" content=content/> })}
                 {page_head}
@@ -615,11 +675,17 @@ pub fn shell(
             // then too (style/tailwind.css). Not inherited, so the body's
             // own requests alone.
             <body class=BODY hx-indicator=format!("#{PAGE_LOADING}")>
+                // What a move needs beyond htmx, for the whole visit: outside
+                // the region, so a move never replaces it (src/islands.rs).
+                // First in the body: Leptos wakes islands in the page's
+                // order, waiting on each lazy one's chunk, so one in the
+                // region would hold it back. It draws nothing.
+                <Navigation/>
                 // First focusable element: keyboard and screen-reader users
                 // jump past the navigation. Invisible until it has focus.
                 <a
                     href="#content"
-                    class="sr-only focus:not-sr-only focus:absolute focus:left-[max(1rem,var(--safe-area-left))] focus:top-[calc(1rem+var(--safe-area-top))] focus:z-20 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-white"
+                    class="sr-only focus:not-sr-only focus:absolute focus:left-[max(1rem,var(--safe-area-left))] focus:top-[calc(1rem+var(--safe-area-top))] focus:z-20 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
                 >
                     "Skip to content"
                 </a>
@@ -677,9 +743,6 @@ pub fn shell(
                 </p>
                 // The bar while a move waits, drawn by the stylesheet alone.
                 <div id=PAGE_LOADING></div>
-                // What a move needs beyond htmx, for the whole visit: outside
-                // the region, so a move never replaces it (src/islands.rs).
-                <Navigation/>
                 // The head's address for a move (`moved_head`).
                 {moved}
             </body>
@@ -743,10 +806,17 @@ mod tests {
 
     #[test]
     fn a_title_shows_exactly_as_written() {
-        assert_eq!(title_text("Reset · App"), "Reset · App");
+        assert_eq!(escaped("Reset · App"), "Reset · App");
         assert_eq!(
-            title_text("A & B </title><script>x</script>"),
+            escaped("A & B </title><script>x</script>"),
             "A &amp; B &lt;/title&gt;&lt;script&gt;x&lt;/script&gt;"
         );
+    }
+
+    #[test]
+    fn seconds_take_the_right_number() {
+        assert_eq!(seconds(1), "1 second");
+        assert_eq!(seconds(2), "2 seconds");
+        assert_eq!(seconds(21), "21 seconds");
     }
 }

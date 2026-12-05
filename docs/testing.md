@@ -524,7 +524,8 @@ Some lanes, side by side:
 E2E_LANES="android chrome" e2e/run.sh main
 ```
 
-The harness's own tests, no browser:
+The harness's own tests, no browser; every run's build runs them first
+(`e2e/lib/site.sh`, `build`), a failure stopping it:
 
 ```bash
 cargo test --manifest-path e2e/Cargo.toml --lib
@@ -827,7 +828,8 @@ carries no `x-ratelimit-*`:
 curl -i http://localhost:5150/robots.txt
 ```
 
-`200`: assets are never limited:
+`200`: assets are never limited locally (deployed, a generous bucket of
+their own, `settings.file_rate_limit`):
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5150/pkg/app.css

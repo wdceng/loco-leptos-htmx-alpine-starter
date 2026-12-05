@@ -12,9 +12,11 @@ use crate::{
     },
     models::sign_ins::CODE_MINUTES,
     views::{
-        layout::{BUTTON, BusyForm, FIELD, LEAD, NextSteps, ProblemLine, SaidLine, TITLE},
+        layout::{
+            BUTTON, BusyForm, FIELD, LABEL, LEAD, NextSteps, ProblemLine, QUIET_BUTTON, SaidLine,
+            TITLE,
+        },
         pages,
-        parts::QUIET_BUTTON,
     },
 };
 
@@ -34,7 +36,7 @@ pub fn LoginForm(email: String, problem: Option<String>) -> impl IntoView {
         <p class=LEAD>"With the email and password you signed up with."</p>
         <ProblemLine id=SIGN_IN_PROBLEM problem />
         <BusyForm action=PATH>
-            <label for="email" class="block font-semibold">"Email"</label>
+            <label for="email" class=LABEL>"Email"</label>
             <input
                 id="email"
                 name="email"
@@ -44,7 +46,7 @@ pub fn LoginForm(email: String, problem: Option<String>) -> impl IntoView {
                 value=email
                 class=FIELD
             />
-            <label for="password" class="mt-6 block font-semibold">"Password"</label>
+            <label for="password" class=format!("mt-6 {LABEL}")>"Password"</label>
             <input
                 id="password"
                 name="password"
@@ -126,7 +128,7 @@ pub fn CodeForm(
 fn CodeField(wrong: bool) -> impl IntoView {
     view! {
         <BusyForm action=CODE>
-            <label for="code" class="block font-semibold">"Code"</label>
+            <label for="code" class=LABEL>"Code"</label>
             <input
                 id="code"
                 name="code"
@@ -151,7 +153,7 @@ fn CodeField(wrong: bool) -> impl IntoView {
 #[component]
 pub fn SignedIn(name: String) -> impl IntoView {
     view! {
-        <h1 class=TITLE>"You're signed in"</h1>
+        <h1 class=TITLE>{pages::SIGNED_IN}</h1>
         <p class=LEAD>{format!("As {name}.")}</p>
         <BusyForm action=LOGOUT class="">
             <button type="submit" class=BUTTON>

@@ -14,8 +14,8 @@
 @source "../src/**/*.rs";
 
 /* Colours, named by role. Views use these names only, never a scale step
-   such as `gray-600`, so a new look means changing these five lines, not
-   the views. They point at Tailwind's default palette. `inline` makes the
+   such as `gray-600`, so a new look means changing these lines, not the
+   views. They point at Tailwind's default palette. `inline` makes the
    utilities use the target directly (text-ink -> var(--color-gray-900)).
    SURFACE_HEX and BRAND_HEX in src/views/layout.rs repeat `surface` and
    `primary` as hex for the theme-color tag and the web manifest; a test
@@ -26,6 +26,10 @@
   --color-ink: var(--color-gray-900); /* body text */
   --color-ink-muted: var(--color-gray-600); /* secondary text */
   --color-danger: var(--color-red-600); /* a refused field and its line */
+  --color-on-primary: var(--color-white); /* text on a primary fill */
+  --color-on-danger: var(--color-white); /* text on a danger fill */
+  /* the dim behind a dialog */
+  --color-veil: color-mix(in oklab, var(--color-gray-950) 40%, transparent);
 }
 
 /* The safe-area insets as lengths (`html`, below), so a change of them
@@ -109,9 +113,13 @@
    in the template goes through htmx. Written with `:is`, which carries the
    selector's weight, so a busy class wins over a button's own hover and
    transition classes. Not the disabled state: a disabled button drops its
-   name and value from the post. */
+   name and value from the post. A form whose picture shrinks
+   (`data-shrinking`, src/islands/shrink.rs) shows the same look. */
 @custom-variant busy {
-  &:is(form.htmx-request [type="submit"]) {
+  &:is(
+    form.htmx-request [type="submit"],
+    form[data-shrinking] [type="submit"]
+  ) {
     @slot;
   }
 }
@@ -271,6 +279,12 @@
     )
     #page-loading,
   #page-loading.htmx-request {
+    transition: opacity 0s 200ms;
+  }
+  /* A busy button too, still not for a fast answer (`busy:delay-200`,
+     which the rule above resets). */
+  form.htmx-request [type="submit"],
+  form[data-shrinking] [type="submit"] {
     transition: opacity 0s 200ms;
   }
 }

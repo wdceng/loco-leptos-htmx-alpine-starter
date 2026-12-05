@@ -1,8 +1,8 @@
 // For htmx 4 only (htmx 2 names its events differently: htmx:afterSwap).
 // Keeps Leptos islands alive in HTML htmx swaps in, and frees the ones it
-// takes out. The one hand-written
-// script in the template: plumbing, no page logic (CLAUDE.md, "Islands,
-// htmx and Alpine").
+// takes out. One of the template's two hand-written scripts (with
+// safe-area.js): plumbing, no page logic (CLAUDE.md, "Islands, htmx and
+// Alpine").
 
 // 1. Chrome 150 to 156 drop the comments Leptos hydrates by in
 //    parseHTMLUnsafe (https://github.com/bigskysoftware/htmx/issues/4147);
@@ -65,9 +65,10 @@ delete (
   //    while the page parses: a form would be set up before its fields
   //    are there, and htmx sets up the parsed page itself. Wake islands
   //    added later (the swap event may fire on a removed element), and
-  //    free the islands removed.
+  //    free the islands removed. htmx's request attributes (OWN_REQUEST in
+  //    src/islands.rs, tests/one_job.rs), then a trigger, links and forms.
   const HX =
-    "[hx-get],[hx-post],[hx-put],[hx-patch],[hx-delete],[hx-action],[hx-trigger],a[href],form";
+    "[hx-get],[hx-post],[hx-put],[hx-patch],[hx-delete],[hx-action],[hx-query],[hx-trigger],a[href],form";
   new MutationObserver((records) => {
     let islands = false;
     for (const record of records) {

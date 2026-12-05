@@ -29,6 +29,7 @@ use crate::{
     sql,
     views::{
         layout::{LANG, PageMeta},
+        pages,
         reset::{ResetDone, ResetExpired, ResetForm},
     },
 };
@@ -55,7 +56,7 @@ pub struct Submitted {
 fn meta() -> PageMeta {
     PageMeta {
         lang: LANG,
-        title: "Reset your password".into(),
+        title: pages::NEW_PASSWORD.into(),
         description: "Choose a new password for your account.".into(),
         // A page reached from a mail, never from a search.
         robots: Some("noindex"),
@@ -113,13 +114,19 @@ async fn submit(
         )
         .await;
     };
-    let user = user
-        .into_active_model()
-        .reset_password(&ctx.db, &form.password)
-        .await?;
-    Session::after_new_password(sql::pool(&ctx), user.id, NewPassword::Set)
-        .await
-        .map_err(Error::wrap)?;
+    // The token used up in the same write: of two posts of one link, the
+    // second finds it gone.
+    let how = NewPassword::Set { token: &form.token };
+    if !Session::set_password(sql::pool(&ctx), user.id, &form.password, how).await? {
+        return render_token_page(
+            &ctx,
+            req,
+            meta(),
+            StatusCode::BAD_REQUEST,
+            || view! { <ResetExpired /> },
+        )
+        .await;
+    }
     tracing::info!(
         pid = user.pid.to_string(),
         "password reset through the page"

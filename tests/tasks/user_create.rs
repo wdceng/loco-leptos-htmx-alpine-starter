@@ -162,9 +162,7 @@ async fn without_a_password_a_link_is_given_and_no_mail_sent() {
         ("name".to_string(), "First Admin".to_string()),
         ("role".to_string(), "admin".to_string()),
     ]);
-    run_task::<App>(ctx, Some(&"user:create".to_string()), &vars)
-        .await
-        .expect("created");
+    let said = user_create::create(ctx, &vars).await.expect("created");
     let user = users::Model::find_by_email(&ctx.db, "first@example.com")
         .await
         .expect("made");
@@ -173,7 +171,14 @@ async fn without_a_password_a_link_is_given_and_no_mail_sent() {
         Role::Admin
     );
     assert!(user.email_verified_at.is_some(), "counted as verified");
-    let token = user.reset_token.clone().expect("a link's token");
+    // What the task prints: the link to this account's reset page, whose
+    // token the row keeps only as its digest.
+    let prefix = absolute(&ctx.config.server.host, "/reset?token=");
+    let token = said
+        .iter()
+        .find_map(|line| line.trim().strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("{prefix} in {said:?}"));
+    assert_eq!(user.reset_token, Some(app::secret::digest(token)));
     assert!(user.reset_sent_at.is_some());
     for guess in ["", "first@example.com", "First Admin", "securepassword"] {
         assert!(
@@ -183,13 +188,6 @@ async fn without_a_password_a_link_is_given_and_no_mail_sent() {
     }
     let deliveries = ctx.mailer.as_ref().expect("stub mailer").deliveries();
     assert_eq!(deliveries.count, 0, "no mail");
-    // What the task prints: the link to this account's reset page.
-    let said = user_create::said(ctx, &user, Role::Admin, true).expect("said");
-    let link = absolute(&ctx.config.server.host, &format!("/reset?token={token}"));
-    assert!(
-        said.iter().any(|line| line.trim() == link),
-        "{link} in {said:?}"
-    );
     assert!(
         run_task::<App>(ctx, Some(&"user:create".to_string()), &vars)
             .await

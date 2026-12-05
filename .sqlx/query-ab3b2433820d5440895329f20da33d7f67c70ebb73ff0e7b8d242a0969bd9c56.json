@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO sessions (user_id, token_hash, expires_at, browser, seen_at, proven_at)\n               VALUES (?, ?, ?, ?, ?, ?)\n               RETURNING id AS \"id!\", user_id, expires_at AS \"expires_at: DateTime<Utc>\",\n                 seen_at AS \"seen_at: DateTime<Utc>\", proven_at AS \"proven_at: DateTime<Utc>\"",
+  "query": "INSERT INTO sessions (user_id, token_hash, expires_at, browser, seen_at, proven_at)\n               SELECT id, ?, ?, ?, ?, ? FROM users WHERE id = ? AND password = ?\n               RETURNING id AS \"id!\", user_id, expires_at AS \"expires_at: DateTime<Utc>\",\n                 seen_at AS \"seen_at: DateTime<Utc>\", proven_at AS \"proven_at: DateTime<Utc>\"",
   "describe": {
     "columns": [
       {
@@ -60,7 +60,7 @@
       }
     ],
     "parameters": {
-      "Right": 6
+      "Right": 7
     },
     "nullable": [
       null,
@@ -70,5 +70,5 @@
       false
     ]
   },
-  "hash": "7923b507c3369286131d90f287fc9d5a4828b3b06d3c82c29b97b5f5e88af54c"
+  "hash": "ab3b2433820d5440895329f20da33d7f67c70ebb73ff0e7b8d242a0969bd9c56"
 }

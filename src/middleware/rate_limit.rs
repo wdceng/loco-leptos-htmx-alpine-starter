@@ -2,9 +2,11 @@
 //!
 //! Applied with `route_layer`, so only matched routes count (pages, the
 //! JSON API, `/robots.txt`, the health endpoints). The router's fallback
-//! (`controllers::not_found`) serves the static files, which are never
-//! limited because a page loads several of them, and answers a miss, which
-//! has a bucket of its own with the same numbers ([`site_bucket`]).
+//! (`controllers::not_found`) serves the static files, behind a generous
+//! bucket of their own where deployed ([`files_bucket`],
+//! `settings.file_rate_limit`: a page loads several, so no person reaches
+//! it), and answers a miss, which has a bucket of its own with the same
+//! numbers as the routes ([`site_bucket`]).
 //!
 //! The visitor address comes from the same place Loco's `remote_ip`
 //! middleware is configured to read it, so the limiter and the `RemoteIP`
@@ -16,7 +18,8 @@
 //!
 //! Numbers live under `settings.rate_limit` in `config/<env>.yaml`
 //! (see `crate::settings`). Every bucket is built here, the same way:
-//! [`site_bucket`] for the routes and the misses, and [`auth_bucket`] for
+//! [`site_bucket`] for the routes and the misses, [`files_bucket`] for the
+//! files, and [`auth_bucket`] for
 //! the auth forms' stricter one (`settings.rate_limit.auth`), built in
 //! `after_context` and attached to each auth form's POST alone
 //! ([`auth_limited`]).
@@ -59,7 +62,7 @@ use crate::{
     app::stored,
     assets::Assets,
     settings::{RateLimitSettings, Settings, is_local},
-    views::too_many_requests,
+    views::{layout::seconds, too_many_requests},
 };
 
 /// How often idle buckets are dropped from the limiter's map.
@@ -165,16 +168,6 @@ impl KeyExtractor for VisitorIp {
 #[must_use]
 pub fn page_for(stylesheet: &str) -> String {
     too_many_requests::document(stylesheet.to_owned())
-}
-
-/// A number of seconds in words: "1 second", "2 seconds".
-#[must_use]
-pub fn seconds(n: u64) -> String {
-    if n == 1 {
-        "1 second".into()
-    } else {
-        format!("{n} seconds")
-    }
 }
 
 /// `page` (from [`page_for`]) with the wait filled in, in words. The page
@@ -529,13 +522,6 @@ mod tests {
             "the hashed name, as resolved at boot:\n{page}"
         );
         assert!(!page.contains("{stylesheet}"));
-    }
-
-    #[test]
-    fn seconds_take_the_right_number() {
-        assert_eq!(seconds(1), "1 second");
-        assert_eq!(seconds(2), "2 seconds");
-        assert_eq!(seconds(21), "21 seconds");
     }
 
     #[tokio::test]

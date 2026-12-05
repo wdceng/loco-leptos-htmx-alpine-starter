@@ -81,7 +81,11 @@ async fn page(
     req: Request,
 ) -> Result<Response> {
     if link.token.is_empty() {
-        return render_private_page(&ctx, req, meta(), StatusCode::OK, || {
+        let meta = PageMeta {
+            title: pages::RESEND_WELCOME.into(),
+            ..meta()
+        };
+        return render_private_page(&ctx, req, meta, StatusCode::OK, || {
             view! { <ResendForm /> }
         })
         .await;
@@ -95,24 +99,31 @@ async fn page(
 
 /// `POST /verify/resend`: an account with the address and not verified yet
 /// gets the welcome mail again, with a fresh link that replaces the old
-/// one; every post gets the same page.
+/// one, unless one went within `LINK_MAIL_MINUTES`; every post gets the
+/// same page.
 async fn resend(
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Resend>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    let unverified = users::Model::find_by_email(&ctx.db, &form.email)
-        .await
-        .ok()
+    let unverified = users::Model::find_by_email_if_any(&ctx.db, &form.email)
+        .await?
         .filter(|user| user.email_verified_at.is_none());
     if let Some(user) = unverified {
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&ctx.db)
-            .await?;
-        AuthMailer::send_welcome(&ctx, &user).await?;
-        tracing::info!(pid = user.pid.to_string(), "verification mail sent again");
+        if users::Model::link_mailed_lately(user.email_verification_sent_at) {
+            tracing::info!(
+                pid = user.pid.to_string(),
+                "verification mail sent lately, none again"
+            );
+        } else {
+            let (user, token) = user
+                .into_active_model()
+                .set_email_verification_sent(&ctx.db)
+                .await?;
+            AuthMailer::send_welcome(&ctx, &user, &token).await?;
+            tracing::info!(pid = user.pid.to_string(), "verification mail sent again");
+        }
     }
     render_private_page(&ctx, req, meta(), StatusCode::OK, || {
         view! { <ResendSent /> }

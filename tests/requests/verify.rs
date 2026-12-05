@@ -17,11 +17,7 @@ async fn signed_up(request: &loco_rs::TestServer, ctx: &AppContext, email: &str)
         .post("/register")
         .form(&serde_json::json!({ "name": "new", "email": email, "password": PASSWORD }))
         .await;
-    users::Model::find_by_email(&ctx.db, email)
-        .await
-        .expect("registered")
-        .email_verification_token
-        .expect("a verification token")
+    super::mails::mailed_token(ctx, "/verify")
 }
 
 #[tokio::test]
@@ -142,6 +138,19 @@ async fn the_mail_comes_again_with_a_fresh_link() {
             assert!(body.contains(wanted), "{wanted}: {body}");
         }
 
+        // Within `users::LINK_MAIL_MINUTES` of the welcome mail: the same
+        // page, no mail, the link kept.
+        let soon = request
+            .post("/verify/resend")
+            .form(&serde_json::json!({ "email": email }))
+            .await;
+        assert!(soon.text().contains("Check your mail"));
+        assert_eq!(
+            ctx.mailer.as_ref().expect("stub mailer").deliveries().count,
+            1,
+            "the welcome mail alone"
+        );
+
         // The link's day is over (`users::EMAIL_VERIFICATION_EXPIRATION_HOURS`).
         let user = users::Model::find_by_email(&ctx.db, email)
             .await
@@ -169,16 +178,12 @@ async fn the_mail_comes_again_with_a_fresh_link() {
         assert_eq!(sent.header("hx-push-url"), "false");
         assert!(sent.text().contains("Check your mail"));
         assert_eq!(
-            ctx.mailer.expect("stub mailer").deliveries().count,
+            ctx.mailer.as_ref().expect("stub mailer").deliveries().count,
             2,
             "the welcome mail and the new one"
         );
 
-        let new_token = users::Model::find_by_email(&ctx.db, email)
-            .await
-            .expect("registered")
-            .email_verification_token
-            .expect("a new token");
+        let new_token = super::mails::mailed_token(&ctx, "/verify");
         assert_ne!(new_token, old_token);
         let fresh = request
             .post("/verify")

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, browser, created_at AS \"created_at: DateTime<Utc>\",\n                 seen_at AS \"seen_at: DateTime<Utc>\"\n               FROM sessions WHERE user_id = ? AND expires_at > ?\n               ORDER BY seen_at DESC, id DESC",
+  "query": "SELECT id, browser, created_at AS \"created_at: DateTime<Utc>\",\n                 seen_at AS \"seen_at: DateTime<Utc>\"\n               FROM sessions WHERE user_id = ? AND expires_at > ?\n               ORDER BY id = ? DESC, seen_at DESC, id DESC\n               LIMIT ?",
   "describe": {
     "columns": [
       {
@@ -49,7 +49,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 4
     },
     "nullable": [
       false,
@@ -58,5 +58,5 @@
       false
     ]
   },
-  "hash": "06654111beb2f92d094964871152774f8a622c4cbcc31a0d373a7d70aeb566f8"
+  "hash": "c2b928939d7db5dfa89ba5d815a8b0072ad8068e5150d855b36a4ddde4cc5ee7"
 }

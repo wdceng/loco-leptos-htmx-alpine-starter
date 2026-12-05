@@ -26,14 +26,14 @@ async fn the_printed_link_sets_the_first_admins_password() {
             ("name".to_string(), "First Admin".to_string()),
             ("role".to_string(), "admin".to_string()),
         ]);
-        loco_rs::boot::run_task::<App>(&ctx, Some(&"user:create".to_string()), &vars)
+        let said = app::tasks::user_create::create(&ctx, &vars)
             .await
             .expect("the first admin made");
-        let token = users::Model::find_by_email(&ctx.db, "first@example.com")
-            .await
-            .expect("made")
-            .reset_token
-            .expect("a link's token");
+        let token = said
+            .iter()
+            .find_map(|line| line.split("/reset?token=").nth(1))
+            .unwrap_or_else(|| panic!("a link in {said:?}"))
+            .trim();
         let page = request.get(&format!("/reset?token={token}")).await;
         assert_eq!(page.status_code(), 200);
         assert_eq!(page.header("cache-control"), "no-store");
@@ -149,8 +149,9 @@ async fn the_reset_page_changes_the_password_once() {
         );
         // Refused: the title says so first, the field is marked and points
         // at its line.
+        let title = format!("<title>Error: {} | ", app::views::pages::NEW_PASSWORD);
         for wanted in [
-            "<title>Error: Reset your password | ",
+            title.as_str(),
             r#"id="password-problem" role="alert""#,
             r#"aria-invalid="true""#,
             r#"aria-describedby="password-problem""#,
@@ -189,17 +190,13 @@ async fn the_reset_page_changes_the_password_once() {
 }
 
 /// The reset token of a user who asked for one on the `/forgot` page, by
-/// their email.
+/// their email: from the mail, as the row keeps only its digest.
 async fn reset_token(request: &loco_rs::TestServer, ctx: &AppContext, email: &str) -> String {
     request
         .post("/forgot")
         .form(&serde_json::json!({ "email": email }))
         .await;
-    users::Model::find_by_email(&ctx.db, email)
-        .await
-        .expect("the user")
-        .reset_token
-        .expect("a reset token")
+    super::mails::mailed_token(ctx, "/reset")
 }
 
 /// Whoever knew the old password keeps no session: the new one signs the
@@ -210,12 +207,12 @@ async fn a_new_password_signs_out_everywhere() {
     request::<App, _, _>(|request, ctx| async move {
         let user = user(&ctx, EMAIL, true).await;
         let pool = sql::pool(&ctx);
-        Session::open(pool, user.id, "Firefox on a Mac")
-            .await
-            .expect("opened");
-        Session::open(pool, user.id, "Safari on an iPhone")
-            .await
-            .expect("opened");
+        for browser in ["Firefox on a Mac", "Safari on an iPhone"] {
+            Session::open(pool, &user, browser)
+                .await
+                .expect("written")
+                .expect("opened");
+        }
         let token = reset_token(&request, &ctx, &user.email).await;
 
         let done = request
@@ -261,7 +258,11 @@ async fn another_sites_post_changes_no_password() {
         let kept = users::Model::find_by_email(&ctx.db, &user.email)
             .await
             .expect("the user");
-        assert_eq!(kept.reset_token, Some(token), "the link still unspent");
+        assert_eq!(
+            kept.reset_token,
+            Some(app::secret::digest(&token)),
+            "the link still unspent"
+        );
         assert!(kept.verify_password(PASSWORD).await, "the old password");
     })
     .await;

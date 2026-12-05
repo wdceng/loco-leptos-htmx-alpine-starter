@@ -56,6 +56,9 @@ build() {
   fi
   cargo leptos build --split
   cargo test --manifest-path e2e/Cargo.toml --no-run
+  # The harness's own unit tests (e2e/src), which no lane's filter takes:
+  # a broken harness stops the run before any lane starts.
+  cargo test --manifest-path e2e/Cargo.toml --lib
 }
 
 # Every port given free, or the run stops.
