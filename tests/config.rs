@@ -154,9 +154,10 @@ fn load(env: &Environment) -> Config {
 }
 
 /// The dev server is staging's twin. Rendered with the same placeholders,
-/// which stand in for everything the unit sets (`HOST`, `DATABASE_URL`,
-/// `UPLOADS_PATH`, `MAILER_*`), the two files are the same config; only the
-/// defaults behind those variables differ.
+/// which stand in for everything a deploy may set (`DATABASE_URL` in the
+/// unit, `MAILER_*` in its secrets, `HOST` and `UPLOADS_PATH` where one
+/// overrides the file's own default), the two files are the same config;
+/// only the defaults behind those variables differ.
 #[test]
 fn dev_server_is_staging_on_its_own_host() {
     let yaml = |env: &Environment| -> serde_yaml::Value {

@@ -45,7 +45,9 @@ server:
     # Cancels a request that has not produced response headers in time and
     # answers 408, so a hung handler cannot hold a connection open forever.
     # Milliseconds. Sized to the slowest legitimate path (a mail send) with
-    # margin, far below a CDN's origin limit (Cloudflare: 100 s).
+    # margin; an upload has its own, settings.uploads.upload_seconds
+    # (src/middleware/timeout.rs). Below a CDN's origin limit (Cloudflare:
+    # 125 s).
     timeout_request:
       enable: true
       timeout: 15000
