@@ -244,10 +244,27 @@ impl Hooks for App {
 /// # Errors
 /// It is not there: the app did not boot through `after_context`.
 pub fn stored<T: Clone + Send + Sync + 'static>(ctx: &AppContext) -> Result<T> {
-    ctx.shared_store.get().ok_or_else(|| {
-        Error::Message(format!(
-            "{} missing from the shared store (after_context did not run)",
-            std::any::type_name::<T>()
-        ))
-    })
+    ctx.shared_store.get().ok_or_else(missing::<T>)
+}
+
+/// What `read` takes from the value of [`stored`] where it lies, never
+/// cloning the whole: a request wants one field of `Settings`. The store's
+/// lock is let go before this returns, so never across an `.await`.
+///
+/// # Errors
+/// As [`stored`].
+pub fn stored_with<T: Send + Sync + 'static, R>(
+    ctx: &AppContext,
+    read: impl FnOnce(&T) -> R,
+) -> Result<R> {
+    let value = ctx.shared_store.get_ref::<T>().ok_or_else(missing::<T>)?;
+    Ok(read(&value))
+}
+
+/// The error of a value not in the store.
+fn missing<T>() -> Error {
+    Error::Message(format!(
+        "{} missing from the shared store (after_context did not run)",
+        std::any::type_name::<T>()
+    ))
 }

@@ -1,7 +1,7 @@
 use app::{
     app::App,
     models::{
-        sessions::{NewPassword, Session},
+        sessions::{BROWSERS_LISTED, NewPassword, Session},
         users::{self, RegisterParams},
     },
     secret, sql,
@@ -222,9 +222,17 @@ async fn the_browsers_are_listed_and_closed_one_by_one_or_but_one() {
     .await
     .expect("seen an hour ago");
 
-    let listed = Session::browsers(pool, user.id).await.expect("listed");
+    let (listed, all) = Session::browsers(pool, user.id, laptop.id)
+        .await
+        .expect("listed");
     let names: Vec<&str> = listed.iter().map(|b| b.browser.as_str()).collect();
     assert_eq!(names, ["Edge on Windows", "Safari on an iPhone", BROWSER]);
+    assert_eq!(all, 3);
+    // The browser asking first, though another was used after it.
+    let (listed, _) = Session::browsers(pool, user.id, mac.id)
+        .await
+        .expect("listed");
+    assert_eq!(listed[0].id, mac.id);
 
     assert!(
         !Session::close_of(pool, user.id, stranger.id)
@@ -242,10 +250,42 @@ async fn the_browsers_are_listed_and_closed_one_by_one_or_but_one() {
     Session::close_others(pool, user.id, laptop.id)
         .await
         .expect("closed");
-    let listed = Session::browsers(pool, user.id).await.expect("listed");
-    assert_eq!(listed.len(), 1);
+    let (listed, all) = Session::browsers(pool, user.id, laptop.id)
+        .await
+        .expect("listed");
+    assert_eq!((listed.len(), all), (1, 1));
     assert_eq!(listed[0].id, laptop.id);
     assert_eq!(Session::count(pool, other.id).await.expect("counted"), 1);
+}
+
+/// The account page lists at most `BROWSERS_LISTED` browsers, this one
+/// among them however long ago it was used, and counts them all.
+#[tokio::test]
+#[serial]
+async fn a_long_list_of_browsers_is_cut_and_counted() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let user = user(ctx, "many@example.com").await;
+    let (_, first) = open(pool, &user, BROWSER).await;
+    let earlier = Utc::now() - Duration::hours(1);
+    sqlx::query!(
+        "UPDATE sessions SET seen_at = ? WHERE id = ?",
+        earlier,
+        first.id
+    )
+    .execute(pool)
+    .await
+    .expect("seen an hour ago");
+    for _ in 0..BROWSERS_LISTED + 4 {
+        open(pool, &user, "Safari on an iPhone").await;
+    }
+    let (listed, all) = Session::browsers(pool, user.id, first.id)
+        .await
+        .expect("listed");
+    assert_eq!(listed.len(), usize::try_from(BROWSERS_LISTED).expect("small"));
+    assert_eq!(all, BROWSERS_LISTED + 5);
+    assert_eq!(listed[0].id, first.id, "this browser first");
 }
 
 /// A session is proven at its sign-in, for fifteen minutes; a password

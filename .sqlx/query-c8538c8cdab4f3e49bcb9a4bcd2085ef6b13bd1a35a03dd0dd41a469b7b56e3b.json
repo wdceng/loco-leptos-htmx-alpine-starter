@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT count(*) AS \"count!: i64\" FROM users WHERE avatar = ?",
+  "query": "SELECT count(*) AS \"count!: i64\" FROM sessions WHERE user_id = ? AND expires_at > ?",
   "describe": {
     "columns": [
       {
@@ -11,11 +11,11 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false
     ]
   },
-  "hash": "bbe6045ebbab63eb847965c127f4c30b966e49776f62413d1f41ac4c1e103887"
+  "hash": "c8538c8cdab4f3e49bcb9a4bcd2085ef6b13bd1a35a03dd0dd41a469b7b56e3b"
 }

@@ -182,18 +182,28 @@ impl Place {
     }
 }
 
-/// [`avatar`] on a blocking thread, the upload's [`Place`] going with its
-/// bytes: given back when the work ends, not when the request waiting for
-/// it does.
+/// An avatar made: its JPEG, and its file's name ([`name_of`]).
+#[derive(Debug)]
+pub struct Avatar {
+    pub jpeg: Vec<u8>,
+    pub name: String,
+}
+
+/// [`avatar`] and its name's hash on a blocking thread, none of it on the
+/// async threads, the upload's [`Place`] going with its bytes: given back
+/// when the work ends, not when the request waiting for it does.
 ///
 /// # Errors
 /// The blocking task was lost; a refusal is the inner `Err`.
 pub async fn make_avatar(
     place: Place,
     upload: Vec<u8>,
-) -> Result<std::result::Result<Vec<u8>, &'static str>> {
+) -> Result<std::result::Result<Avatar, &'static str>> {
     tokio::task::spawn_blocking(move || {
-        let made = avatar(&upload);
+        let made = avatar(&upload).map(|jpeg| {
+            let name = name_of(&jpeg);
+            Avatar { jpeg, name }
+        });
         drop((upload, place));
         made
     })
@@ -245,8 +255,8 @@ pub fn is_name(name: &str) -> bool {
     })
 }
 
-/// `jpeg` kept in `folder` by its name, unless it is there already: its
-/// name. Written under a name of its own first, then renamed, so a file by
+/// `avatar` kept in `folder` by its name, unless it is there already.
+/// Written under a name of its own first, then renamed, so a file by
 /// its hash is always whole: one cut short by a full disk or a crash would
 /// otherwise stay, found there the next time, and be cached for a year.
 /// Each write's own name ([`PARTS`]), so two sending the same picture at
@@ -254,16 +264,16 @@ pub fn is_name(name: &str) -> bool {
 ///
 /// # Errors
 /// The file can't be written.
-pub async fn keep(folder: &Path, jpeg: &[u8]) -> std::io::Result<String> {
-    let name = name_of(jpeg);
-    let path = folder.join(&name);
+pub async fn keep(folder: &Path, avatar: &Avatar) -> std::io::Result<()> {
+    let name = &avatar.name;
+    let path = folder.join(name);
     if !tokio::fs::try_exists(&path).await? {
         let number = PARTS.fetch_add(1, Ordering::Relaxed);
         let part = folder.join(format!(".{name}.{number}.part"));
-        tokio::fs::write(&part, jpeg).await?;
+        tokio::fs::write(&part, &avatar.jpeg).await?;
         tokio::fs::rename(&part, &path).await?;
     }
-    Ok(name)
+    Ok(())
 }
 
 /// The file `name` taken away from `folder`, gone already or not.
@@ -290,6 +300,42 @@ mod tests {
             .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
             .expect("a PNG");
         bytes
+    }
+
+    /// A picture turned upright by its EXIF, where no WASM turned it first:
+    /// red left of blue, marked Orientation 6 (to be turned a quarter
+    /// clockwise), is red over blue in the avatar.
+    #[test]
+    fn a_picture_is_turned_upright_by_its_exif() {
+        use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
+
+        let (width, height) = (40, 20);
+        let sideways = image::RgbImage::from_fn(width, height, |x, _| {
+            if x < width / 2 {
+                image::Rgb([255, 0, 0])
+            } else {
+                image::Rgb([0, 0, 255])
+            }
+        });
+        // A TIFF header, one entry: Orientation (0x0112), a SHORT, 6.
+        let exif = vec![
+            0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0,
+            0, 0,
+        ];
+        let mut bytes = Vec::new();
+        let mut encoder = PngEncoder::new(&mut bytes);
+        encoder.set_exif_metadata(exif).expect("EXIF in a PNG");
+        encoder
+            .write_image(sideways.as_raw(), width, height, ExtendedColorType::Rgb8)
+            .expect("a PNG");
+
+        let made = image::load_from_memory(&avatar(&bytes).expect("taken"))
+            .expect("a picture")
+            .to_rgb8();
+        let side = made.width();
+        let (top, bottom) = (made.get_pixel(side / 2, 2), made.get_pixel(side / 2, side - 3));
+        assert!(top[0] > 200 && top[2] < 60, "red on top: {top:?}");
+        assert!(bottom[2] > 200 && bottom[0] < 60, "blue below: {bottom:?}");
     }
 
     #[test]

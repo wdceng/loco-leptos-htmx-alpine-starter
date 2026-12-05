@@ -205,14 +205,23 @@ async fn a_new_code_waits_a_minute_and_nobody_waiting_goes_to_the_password() {
     .await;
 }
 
-/// A new code renews the `signin` cookie with it: the cookie lasts as long
-/// as the new code, not the first one.
+/// A new code after the minute: mailed, the old one refused with the tries
+/// kept across the codes, the new one opening the session, and the
+/// `signin` cookie renewed with it, lasting as long as the new code.
 #[tokio::test]
 #[serial]
-async fn a_new_code_renews_the_cookie() {
+async fn a_new_code_replaces_the_old_and_renews_the_cookie() {
     request::<App, _, _>(|request, ctx| async move {
-        admin(&ctx).await;
+        let id = admin(&ctx).await;
         let waiting = password_step(&request).await;
+        let old = last_code(&ctx);
+        // One try spent on the first code: the tries go on across codes.
+        let wrong = request
+            .post("/login/code")
+            .add_header("cookie", waiting.clone())
+            .form(&serde_json::json!({ "code": "000000" }))
+            .await;
+        assert!(wrong.text().contains("4 tries left"), "{}", wrong.text());
         // The minute's wait over: the code sent two minutes ago.
         let sent = Utc::now() - Duration::minutes(2);
         sqlx::query("UPDATE sign_ins SET code_sent_at = ?, expires_at = ?")
@@ -235,6 +244,60 @@ async fn a_new_code_renews_the_cookie() {
         let set = set.to_str().expect("a cookie");
         assert_eq!(signin_cookie(set), waiting, "the same secret");
         assert!(set.contains("Max-Age=600"), "{set}");
+        assert_eq!(mails(&ctx).0, 2, "the first code, then the new one");
+        let new = last_code(&ctx);
+        if new != old {
+            let stale = request
+                .post("/login/code")
+                .add_header("cookie", waiting.clone())
+                .form(&serde_json::json!({ "code": old }))
+                .await;
+            assert!(stale.text().contains("3 tries left"), "{}", stale.text());
+        }
+        let right = request
+            .post("/login/code")
+            .add_header("cookie", waiting)
+            .form(&serde_json::json!({ "code": new }))
+            .await;
+        assert_eq!(right.status_code(), 303);
+        assert_eq!(Session::count(sql::pool(&ctx), id).await.expect("counted"), 1);
+    })
+    .await;
+}
+
+/// A sign-in opened within the wait after wrong codes mailed no code; once
+/// the wait is over, asking for one says a code is on its way, not a new
+/// one replacing another.
+#[tokio::test]
+#[serial]
+async fn the_first_code_after_the_wait_is_said_as_the_first() {
+    request::<App, _, _>(|request, ctx| async move {
+        let id = admin(&ctx).await;
+        let pool = sql::pool(&ctx);
+        for _ in 0..auth_events::FREE_TRIES {
+            auth_events::record(pool, id, Event::CodeWrong)
+                .await
+                .expect("recorded");
+        }
+        let waiting = password_step(&request).await;
+        assert_eq!(mails(&ctx).0, 0, "no code within the wait");
+        // The wait over: the wrong codes an hour ago.
+        sqlx::query("UPDATE auth_events SET at = ?")
+            .bind(Utc::now() - Duration::hours(1))
+            .execute(pool)
+            .await
+            .expect("moved back");
+        let again = request
+            .post("/login/code/again")
+            .add_header("cookie", waiting)
+            .await;
+        assert_eq!(again.status_code(), 200);
+        assert!(
+            again.text().contains("A code is on its way."),
+            "{}",
+            again.text()
+        );
+        assert_eq!(mails(&ctx).0, 1, "the code");
     })
     .await;
 }

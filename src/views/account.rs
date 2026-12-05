@@ -53,14 +53,17 @@ pub enum Problem {
     Delete(String),
 }
 
-/// The user's browsers, the one this page was asked from marked.
+/// The user's browsers, the one this page was asked from marked, and how
+/// many there are in all.
 #[derive(Clone, Debug, Default)]
-pub struct Browsers(Vec<(Browser, bool)>);
+pub struct Browsers(Vec<(Browser, bool)>, usize);
 
 impl Browsers {
-    /// `listed`, the one whose session is `current` marked as this one.
+    /// `listed` of `all`, the one whose session is `current` marked as this
+    /// one.
     #[must_use]
-    pub fn of(listed: Vec<Browser>, current: i64) -> Self {
+    pub fn of(listed: Vec<Browser>, all: i64, current: i64) -> Self {
+        let all = usize::try_from(all).unwrap_or(0).max(listed.len());
         Self(
             listed
                 .into_iter()
@@ -69,6 +72,7 @@ impl Browsers {
                     (browser, here)
                 })
                 .collect(),
+            all,
         )
     }
 }
@@ -92,24 +96,22 @@ pub fn AccountPage(
     problem: Option<Problem>,
     said: Option<&'static str>,
 ) -> impl IntoView {
-    let avatar_problem = match &problem {
-        Some(Problem::Avatar(line)) => Some(line.clone()),
-        _ => None,
-    };
     let (current_refused, new_refused) = (
         matches!(problem, Some(Problem::Current(_))),
         matches!(problem, Some(Problem::New(_))),
     );
-    let password_problem = match &problem {
-        Some(Problem::Current(line) | Problem::New(line)) => Some(line.clone()),
-        _ => None,
-    };
-    let delete_problem = match &problem {
-        Some(Problem::Delete(line)) => Some(line.clone()),
-        _ => None,
+    // Each form's line, in one match: a new kind of problem fails the
+    // build here until it has its form.
+    let (avatar_problem, password_problem, delete_problem) = match problem {
+        None => (None, None, None),
+        Some(Problem::Avatar(line)) => (Some(line), None, None),
+        Some(Problem::Current(line) | Problem::New(line)) => (None, Some(line), None),
+        Some(Problem::Delete(line)) => (None, None, Some(line)),
     };
     let (avatar_refused, delete_refused) = (avatar_problem.is_some(), delete_problem.is_some());
-    let others = browsers.0.iter().filter(|(_, here)| !here).count();
+    // Every browser but this one, the listed and the left out.
+    let others = browsers.1.saturating_sub(1);
+    let left_out = browsers.1.saturating_sub(browsers.0.len());
     view! {
         <h1 class=TITLE>{pages::ACCOUNT}</h1>
         <p class=LEAD>{format!("{name}, {email}.")}</p>
@@ -155,6 +157,17 @@ pub fn AccountPage(
         </BusyForm>
 
         <h2 class=HEADING>"Where you're signed in"</h2>
+        // Above the list, so a long one doesn't hide it.
+        {(others > 1)
+            .then(|| {
+                view! {
+                    <BusyForm action=CLOSE_OTHERS class=FORM>
+                        <button type="submit" class=BUTTON>
+                            "Sign out every other browser"
+                        </button>
+                    </BusyForm>
+                }
+            })}
         // A browser's button nearer its own lines than the next browser:
         // groups further apart than their lines.
         <ul class="mt-6 space-y-10">
@@ -204,14 +217,16 @@ pub fn AccountPage(
                 })
                 .collect_view()}
         </ul>
-        {(others > 1)
+        {(left_out > 0)
             .then(|| {
                 view! {
-                    <BusyForm action=CLOSE_OTHERS class=FORM>
-                        <button type="submit" class=BUTTON>
-                            "Sign out every other browser"
-                        </button>
-                    </BusyForm>
+                    <p class="mt-6 text-ink-muted">
+                        {if left_out == 1 {
+                            "And 1 more browser, used earlier.".to_string()
+                        } else {
+                            format!("And {left_out} more browsers, used earlier.")
+                        }}
+                    </p>
                 }
             })}
 

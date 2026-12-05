@@ -8,7 +8,7 @@ use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use loco_rs::prelude::*;
 
 use crate::{
-    app::stored,
+    app::stored_with,
     settings::Settings,
     views::layout::{LANG, absolute},
 };
@@ -34,12 +34,13 @@ pub fn body_for(contact: &str, host: &str, now: DateTime<Utc>) -> String {
 
 #[debug_handler]
 async fn security_txt(State(ctx): State<AppContext>) -> Result<Response> {
-    let settings: Settings = stored(&ctx)?;
-    let body = body_for(
-        &settings.security.contact,
-        &ctx.config.server.host,
-        Utc::now(),
-    );
+    let body = stored_with(&ctx, |settings: &Settings| {
+        body_for(
+            &settings.security.contact,
+            &ctx.config.server.host,
+            Utc::now(),
+        )
+    })?;
     Ok(([(CONTENT_TYPE, "text/plain; charset=utf-8")], body).into_response())
 }
 

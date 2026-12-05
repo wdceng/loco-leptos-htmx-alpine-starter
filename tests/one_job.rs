@@ -154,6 +154,25 @@ fn no_mail_names_loco() {
     );
 }
 
+/// The boot says whether cookies go by their `__Host-` names: without the
+/// call a site served over HTTPS writes `__Host-session` and reads
+/// `session`, and nobody stays signed in. Every test runs on plain HTTP,
+/// so only this line catches the call gone (the review of 2026-12-05).
+#[test]
+fn the_boot_says_whether_cookies_go_by_their_host_names() {
+    let app = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
+        .expect("src/app.rs");
+    let boot = app
+        .split_once("async fn after_context")
+        .and_then(|(_, rest)| rest.split_once("\n    }\n"))
+        .map(|(body, _)| body)
+        .expect("src/app.rs: no `after_context`");
+    assert!(
+        code_lines(boot).any(|(_, line)| line.trim() == "cookies::serve_over_https(&ctx);"),
+        "`after_context` (src/app.rs) no longer calls `cookies::serve_over_https`"
+    );
+}
+
 /// A request's line in the log names its route by `logged_path`: the
 /// cross-site layer read the pattern itself until 2026-12-05.
 #[test]

@@ -47,7 +47,12 @@ fn named(name: &str, secure: bool) -> String {
 /// its `__Host-` name alone where the site is served over HTTPS.
 #[must_use]
 pub fn value(headers: &HeaderMap, name: &str) -> Option<String> {
-    let over_https = OVER_HTTPS.get().copied().unwrap_or(false);
+    read(headers, name, OVER_HTTPS.get().copied().unwrap_or(false))
+}
+
+/// [`value`] with the boot's word given: by the `__Host-` name alone
+/// `over_https`.
+fn read(headers: &HeaderMap, name: &str, over_https: bool) -> Option<String> {
     CookieJar::from_headers(headers)
         .get(&named(name, over_https))
         .map(|cookie| cookie.value().to_string())
@@ -86,7 +91,22 @@ pub fn store(res: &mut Response, cookie: &str) -> Result<()> {
 mod tests {
     use axum::http::{HeaderMap, HeaderValue, header::COOKIE};
 
-    use super::{named, set_cookie, value};
+    use super::{named, read, set_cookie, value};
+
+    /// Over HTTPS the `__Host-` name alone is read: a plain `session`,
+    /// which a sibling host could set, is never.
+    #[test]
+    fn over_https_only_the_host_name_is_read() {
+        let mut headers = HeaderMap::new();
+        headers.insert(COOKIE, HeaderValue::from_static("session=planted"));
+        assert_eq!(read(&headers, "session", true), None);
+        headers.insert(
+            COOKIE,
+            HeaderValue::from_static("session=planted; __Host-session=abc"),
+        );
+        assert_eq!(read(&headers, "session", true).as_deref(), Some("abc"));
+        assert_eq!(read(&headers, "session", false).as_deref(), Some("planted"));
+    }
 
     #[test]
     fn a_cookie_is_read_by_its_name() {

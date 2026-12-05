@@ -20,9 +20,10 @@ use loco_rs::testing::prelude::*;
 use regex::Regex;
 use serial_test::serial;
 
-use super::mails::unfolded;
-
-const BROWSER: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
+use super::{
+    mails::unfolded,
+    prepare_data::{WantsPage, every_page, page_server},
+};
 
 /// A file in `public/`, which cargo-leptos copies to the site root. A
 /// `?v=<hash>` (src/paths.rs) is part of the URL, not of the file name.
@@ -43,19 +44,25 @@ fn links(page: &str) -> Vec<String> {
 #[tokio::test]
 #[serial]
 async fn every_link_in_the_pages_leads_somewhere() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let pages = vec![
-            ("home", request.get("/").add_header("accept", BROWSER).await.text()),
+    request::<App, _, _>(|request, ctx| async move {
+        // Every page (`every_page`), and the three no route draws: the
+        // miss, the error page and the 429.
+        let mut pages = every_page(&ctx).await;
+        pages.extend([
             (
-                "not found",
-                request.get("/nope").add_header("accept", BROWSER).await.text(),
+                "not found".to_owned(),
+                request.get("/nope").wants_page().await.text(),
             ),
             (
-                "error page",
-                request.post("/").add_header("accept", BROWSER).await.text(),
+                "error page".to_owned(),
+                request.post("/").wants_page().await.text(),
             ),
-            ("429", rate_limit::page_for("/pkg/app.css")),
-        ];
+            ("429".to_owned(), rate_limit::page_for("/pkg/app.css")),
+        ]);
+        // Asked of the routes alone, each link once, so no bucket answers
+        // for them (`page_server`).
+        let server = page_server(&ctx);
+        let mut asked = std::collections::HashSet::new();
 
         let mut broken = Vec::new();
         for (name, page) in &pages {
@@ -79,13 +86,15 @@ async fn every_link_in_the_pages_leads_somewhere() {
                             "{name}: {link} is a public/ file linked without its version; use paths::assets ({expected})"
                         ));
                     }
-                } else {
-                    let status = request
+                } else if asked.insert(link.clone()) {
+                    // A redirect leads somewhere too: a page that wants a
+                    // sign-in sends a link asked signed out to it.
+                    let status = server
                         .get(&link)
-                        .add_header("accept", BROWSER)
+                        .wants_page()
                         .await
                         .status_code();
-                    if status != 200 {
+                    if !(status.is_success() || status.is_redirection()) {
                         broken.push(format!(
                             "{name}: {link} is neither a file in public/ nor a route (status {status})"
                         ));
@@ -181,7 +190,7 @@ async fn every_link_in_the_mails_leads_somewhere() {
             let route = path.split('#').next().unwrap_or_default();
             let status = request
                 .get(route)
-                .add_header("accept", BROWSER)
+                .wants_page()
                 .await
                 .status_code();
             assert_eq!(status, 200, "mail link {path} answers {status}");

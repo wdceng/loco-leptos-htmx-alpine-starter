@@ -148,27 +148,35 @@ async fn the_auth_forms_share_one_stricter_bucket() {
             }
         }
 
-        // The shared bucket is empty for every one of them: the 429 page,
-        // with the wait until its next token.
-        for (path, form) in &posts {
+        // The shared bucket is empty for every one of them, and for the
+        // other five posts on it, refused before anything is read, so
+        // nobody needs to be signed in: the code step, a new code, the
+        // account's password, picture and deletion (security.md). The 429
+        // page, with the auth bucket's wait, one token per 30 s, not the
+        // site-wide bucket's second.
+        let empty = serde_json::json!({});
+        let others = [
+            "/login/code",
+            "/login/code/again",
+            "/account/password",
+            "/account/avatar",
+            "/account/delete",
+        ]
+        .map(|path| (path, empty.clone()));
+        for (path, form) in posts.iter().chain(&others) {
             let res = request.post(path).form(form).await;
             assert_eq!(res.status_code(), 429, "{path}");
+            let wait = retry_after_secs(&res.header("retry-after"));
+            assert!(
+                (2..=31).contains(&wait),
+                "{path}: retry-after {wait} is not the auth bucket's wait"
+            );
+            assert_eq!(res.header("cache-control"), "no-store", "{path}");
+            assert!(res.text().contains("Too many requests"), "{path}");
         }
-        let (path, form) = &posts[0];
-        let res = request.post(path).form(form).await;
-        assert_eq!(res.status_code(), 429);
-        // The wait is the auth bucket's, one token per 30 s, not the
-        // site-wide bucket's second.
-        let wait = retry_after_secs(&res.header("retry-after"));
-        assert!(
-            (2..=31).contains(&wait),
-            "retry-after {wait} is not the auth bucket's wait"
-        );
-        assert_eq!(res.header("cache-control"), "no-store");
-        assert!(res.text().contains("Too many requests"));
 
-        // The site-wide bucket still has tokens (twenty, minus the fifteen
-        // auth posts and this one), so everything else still answers.
+        // The site-wide bucket still has a token (twenty, minus the
+        // nineteen auth posts), so everything else still answers.
         let res = request.get("/robots.txt").await;
         assert_eq!(res.status_code(), 200);
     })
