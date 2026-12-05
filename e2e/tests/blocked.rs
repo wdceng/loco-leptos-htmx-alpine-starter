@@ -135,8 +135,9 @@ fn awake(component: &str) -> String {
 
 /// The home page loaded with its lazy island's chunk refused, its loader's
 /// own file (`IslandsCheck`, a copy in the cache too): it stays asleep, and
-/// the shell's `Navigation` after it in the page still wakes (the vendored
-/// Leptos fix, Cargo.toml's [patch.crates-io]).
+/// the shell's `Navigation` still wakes (the vendored Leptos fix,
+/// Cargo.toml's [patch.crates-io]; `Navigation` first in the body since
+/// 2026-12-05).
 async fn home_without_the_islands_checks_chunk(page: &Page) -> WebDriverResult<()> {
     page.allow_errors();
     page.block(&["*/pkg/split_islands_check_loader_*"]).await?;

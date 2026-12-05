@@ -161,13 +161,17 @@ pub const BRAND_HEX: &str = "#155dfc";
 pub const COLUMN: &str = "mx-auto max-w-3xl pl-[max(1.5rem,var(--safe-area-left))] pr-[max(1.5rem,var(--safe-area-right))]";
 
 /// The <body> classes, shared with the 429 page.
-pub const BODY: &str = "min-h-dvh text-ink";
+pub const BODY: &str = "min-h-dvh bg-surface text-ink";
 
 /// A page's heading, its `<h1>`.
 pub const TITLE: &str = "text-4xl font-bold tracking-tight";
 
 /// The line under a page's heading.
 pub const LEAD: &str = "mt-4 text-lg text-ink-muted";
+
+/// A field's label, over it. A label after another field adds its margin
+/// (`format!("mt-6 {LABEL}")`).
+pub const LABEL: &str = "block font-semibold";
 
 /// A text field, and its one refused look: red from its own
 /// `aria-invalid`, which the server sets on a refused field and Alpine as
@@ -182,6 +186,12 @@ pub const PROBLEM: &str = "font-semibold text-danger";
 /// The line saying what was just done, above the form: read out politely,
 /// never in the refusal's red.
 pub const SAID: &str = "mt-6 font-semibold";
+
+/// Alpine's check of a refused field as the visitor leaves it changed, its
+/// `x-on:change`: the field's `invalid` follows the browser's own check, so
+/// its mark (`x-bind:aria-invalid="invalid"`) and its [`ProblemLine`]
+/// (`shown="invalid"`) go together once it passes.
+pub const CLEARS: &str = "invalid = !$el.checkValidity()";
 
 /// The line saying why a form was refused ([`PROBLEM`]), an alert: its
 /// refused field is `aria-invalid` and points at `id` (`aria-describedby`).
@@ -282,11 +292,38 @@ const KEEP_FORM: &str = "swap:none push:false";
 /// Alpine's expression, so no `'` in it.
 const NOT_SENT: &str = "It did not go through. Please try again.";
 
-/// A form's submit button: a finger's height (`min-h-11`), and while htmx
-/// sends the form (`aria-busy` on the form, through Alpine) the `busy:`
-/// look after 200 ms, so a fast answer never shows it. Never `disabled`,
-/// which drops the button's name and value from the post.
-pub const BUTTON: &str = "mt-6 min-h-11 rounded-md bg-primary px-4 py-2 font-semibold text-white transition-opacity busy:pointer-events-none busy:opacity-60 busy:delay-200";
+/// Every button's shape: a finger's height (`min-h-11`). A macro, so the
+/// buttons below are whole literals the stylesheet's scan reads.
+macro_rules! button_shape {
+    () => {
+        "mt-6 min-h-11 rounded-md px-4 py-2 font-semibold"
+    };
+}
+
+/// A submit button's busy look: while htmx sends the form (`aria-busy` on
+/// the form, through Alpine) after 200 ms, so a fast answer never shows it.
+macro_rules! busy_look {
+    () => {
+        "transition-opacity busy:pointer-events-none busy:opacity-60 busy:delay-200"
+    };
+}
+
+/// A form's submit button, with the busy look. Never `disabled`, which
+/// drops the button's name and value from the post.
+pub const BUTTON: &str = concat!(
+    button_shape!(),
+    " bg-primary text-on-primary ",
+    busy_look!()
+);
+
+/// The main button of a step that can't be undone: [`BUTTON`] in the
+/// danger colour, its busy look too.
+pub const DANGER_BUTTON: &str =
+    concat!(button_shape!(), " bg-danger text-on-danger ", busy_look!());
+
+/// A button beside a form's main one that leaves without doing it: a
+/// dialog's "Cancel". The main button's shape, its outline alone.
+pub const QUIET_BUTTON: &str = concat!(button_shape!(), " border border-ink-muted text-ink");
 
 /// A link standing on its own line, the next step from a page: the way
 /// home under a notice, the sign-in page's ways to sign up or start over.
@@ -625,11 +662,17 @@ pub fn shell(
             // then too (style/tailwind.css). Not inherited, so the body's
             // own requests alone.
             <body class=BODY hx-indicator=format!("#{PAGE_LOADING}")>
+                // What a move needs beyond htmx, for the whole visit: outside
+                // the region, so a move never replaces it (src/islands.rs).
+                // First in the body: Leptos wakes islands in the page's
+                // order, waiting on each lazy one's chunk, so one in the
+                // region would hold it back. It draws nothing.
+                <Navigation/>
                 // First focusable element: keyboard and screen-reader users
                 // jump past the navigation. Invisible until it has focus.
                 <a
                     href="#content"
-                    class="sr-only focus:not-sr-only focus:absolute focus:left-[max(1rem,var(--safe-area-left))] focus:top-[calc(1rem+var(--safe-area-top))] focus:z-20 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-white"
+                    class="sr-only focus:not-sr-only focus:absolute focus:left-[max(1rem,var(--safe-area-left))] focus:top-[calc(1rem+var(--safe-area-top))] focus:z-20 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
                 >
                     "Skip to content"
                 </a>
@@ -687,9 +730,6 @@ pub fn shell(
                 </p>
                 // The bar while a move waits, drawn by the stylesheet alone.
                 <div id=PAGE_LOADING></div>
-                // What a move needs beyond htmx, for the whole visit: outside
-                // the region, so a move never replaces it (src/islands.rs).
-                <Navigation/>
                 // The head's address for a move (`moved_head`).
                 {moved}
             </body>

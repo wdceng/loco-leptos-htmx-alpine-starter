@@ -406,7 +406,14 @@ async fn the_shell_moves_between_pages_in_place() {
             .find(r#"data-component="Navigation"#)
             .unwrap_or_else(|| panic!("no Navigation island:\n{body}"));
         let region_end = body.rfind("</footer></div>").expect("the region closes");
-        assert!(navigation > region_end, "Navigation is inside the region");
+        // First in the body, before the region and the skip link: Leptos
+        // wakes islands in the page's order, waiting on each lazy one.
+        let region_start = body.find(r#"<div id="page""#).expect("the region");
+        let skip = body.find(r##"href="#content""##).expect("the skip link");
+        assert!(
+            navigation < skip && skip < region_start,
+            "Navigation first in the body, then the skip link, then the region"
+        );
         // A failed move's line, hidden with its words, and the loading bar,
         // both outside the region, which a move replaces.
         let announce = body.find(r#"<p id="page-announce""#).expect("checked");
@@ -426,8 +433,8 @@ async fn the_shell_moves_between_pages_in_place() {
             .find(r#"<div id="page-loading"></div>"#)
             .unwrap_or_else(|| panic!("no loading bar:\n{body}"));
         assert!(
-            region_end < announce && announce < line && line < bar && bar < navigation,
-            "the line and the bar outside the region, before Navigation"
+            region_end < announce && announce < line && line < bar,
+            "the line and the bar outside the region, after it"
         );
         // Back's request, sent from <body>, shows the bar: its indicator.
         let body_tag = body

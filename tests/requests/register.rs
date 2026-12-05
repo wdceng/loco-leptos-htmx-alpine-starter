@@ -116,10 +116,10 @@ async fn passwords_outside_8_to_128_characters_are_refused() {
 #[serial]
 async fn a_bad_name_or_email_is_refused_with_its_reason() {
     request::<App, _, _>(|request, ctx| async move {
-        for (name, email, reason) in [
-            ("a".repeat(101), "long@example.com", "Name must be"),
-            ("a".to_owned(), "short@example.com", "Name must be"),
-            ("loco".to_owned(), "not-an-email", "invalid email"),
+        for (name, email, reason, field) in [
+            ("a".repeat(101), "long@example.com", "Name must be", "name"),
+            ("a".to_owned(), "short@example.com", "Name must be", "name"),
+            ("loco".to_owned(), "not-an-email", "invalid email", "email"),
         ] {
             let res = request
                 .post("/register")
@@ -134,6 +134,26 @@ async fn a_bad_name_or_email_is_refused_with_its_reason() {
                 &format!(r#"value="{email}""#),
             ] {
                 assert!(body.contains(wanted), "{email}: {wanted}: {body}");
+            }
+            // The refused field alone is marked, points at the line and
+            // has the focus.
+            for id in ["name", "email", "password"] {
+                let input = body
+                    .split(&format!(r#"id="{id}""#))
+                    .nth(1)
+                    .and_then(|rest| rest.split('>').next())
+                    .unwrap_or_else(|| panic!("{email}: no {id} field: {body}"));
+                for mark in [
+                    "autofocus",
+                    r#"aria-invalid="true""#,
+                    r#"aria-describedby="sign-up-problem""#,
+                ] {
+                    assert_eq!(
+                        input.contains(mark),
+                        id == field,
+                        "{email}: {id}: {mark}: {input}"
+                    );
+                }
             }
             assert!(
                 users::Model::find_by_email(&ctx.db, email).await.is_err(),

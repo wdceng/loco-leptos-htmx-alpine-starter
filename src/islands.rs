@@ -98,7 +98,9 @@ const OWN_REQUEST: [&str; 7] = [
 /// page another role's (403, `Admin`), a page not found (404), a slow
 /// answer (408), the server's own fault (500). Anything else is loaded
 /// plainly ([`Navigation`]): the 429, a page outside the shell, and a
-/// gateway's page in front of the app, a restart's 502 above all.
+/// gateway's page in front of the app, a restart's 502 above all; so is
+/// an answer with one of these statuses that names no build
+/// ([`BUILD_HEADER`]), which is a gateway's too.
 pub const PAGE_STATUSES: [u16; 8] = [400, 403, 404, 405, 408, 413, 415, 500];
 
 /// The page's `<meta>` naming the build it loaded (views/layout.rs).
@@ -314,15 +316,28 @@ pub fn Navigation() -> impl IntoView {
     let scrolled = window_event_listener_untyped("scroll", |_| {
         with_jobs(|jobs| jobs.rest.after(SCROLL_REST));
     });
+    // Only the app's own page goes into the region: an answer from in
+    // front of the app (a gateway's page) names no build and has no
+    // region, so swapped it would empty the page. Its swap is called
+    // off: a move loads plainly, a form keeps its "not sent" line.
     // htmx gives the focus back to the element with the same `id` in
     // the new page, and `arrive` then moves it to `<main>`: a field
     // styled on its focus (a search that opens) would open and close
-    // over the new page. Nothing is focused before a move's swap; a
-    // field the new page marks `autofocus` still gets the focus.
+    // over the new page. Nothing is focused before a swap that replaces
+    // the region; a field the new page marks `autofocus` still gets the
+    // focus. A swap of nothing (a form kept after a failure) leaves the
+    // focus where the visitor had it.
     let unfocused = window_event_listener_untyped("htmx:before:swap", |ev| {
-        if into_region(&htmx_ctx(&ev)) {
-            blur_focused();
+        let ctx = htmx_ctx(&ev);
+        if !into_region(&ctx) || swaps_nothing(&ctx) {
+            return;
         }
+        if answer_build(&ctx).is_none() {
+            ev.prevent_default();
+            link_plainly(&ctx, None);
+            return;
+        }
+        blur_focused();
     });
     let started = window_event_listener_untyped("htmx:before:request", |_| {
         ON_THEIR_WAY.set(ON_THEIR_WAY.get() + 1);
@@ -615,12 +630,12 @@ fn move_sender(ctx: &JsValue) -> Option<web_sys::Element> {
 
 /// The link whose move htmx's request `ctx` is ([`move_sender`]), loaded
 /// at its own address unless its answer's `status` is one the region shows
-/// as a page.
+/// as a page and the answer is the app's own (it names a build).
 fn link_plainly(ctx: &JsValue, status: Option<f64>) {
     let link =
         move_sender(ctx).and_then(|sender| sender.dyn_into::<web_sys::HtmlAnchorElement>().ok());
-    let shown =
-        status.is_some_and(|status| PAGE_STATUSES.iter().any(|&page| f64::from(page) == status));
+    let shown = answer_build(ctx).is_some()
+        && status.is_some_and(|status| PAGE_STATUSES.iter().any(|&page| f64::from(page) == status));
     if let Some(link) = link
         && !shown
     {
@@ -637,21 +652,40 @@ fn link_plainly(ctx: &JsValue, status: Option<f64>) {
 /// place, which would be sent twice. Nothing where the answer names no
 /// build or this page has none.
 fn newer_build(ev: &web_sys::Event) -> Option<String> {
-    let field = |of: &JsValue, name: &str| Reflect::get(of, &JsValue::from_str(name)).ok();
-    let ctx = field(&field(ev.as_ref(), "detail")?, "ctx")?;
-    let response = field(&ctx, "response")?;
-    let headers = field(&response, "headers")?;
-    let get: Function = field(&headers, "get")?.dyn_into().ok()?;
-    let theirs = get
-        .call1(&headers, &JsValue::from_str(BUILD_HEADER))
-        .ok()?
-        .as_string()?;
+    let ctx = htmx_ctx(ev);
+    let theirs = answer_build(&ctx)?;
     let ours = BUILD.with_borrow(Clone::clone)?;
     if theirs == ours {
         return None;
     }
-    let raw: web_sys::Response = field(&response, "raw")?.dyn_into().ok()?;
+    let response = Reflect::get(&ctx, &JsValue::from_str("response")).ok()?;
+    let raw: web_sys::Response = Reflect::get(&response, &JsValue::from_str("raw"))
+        .ok()?
+        .dyn_into()
+        .ok()?;
     (into_region(&ctx) && (is_get(&ctx) || raw.redirected())).then(|| raw.url())
+}
+
+/// The build the answer of htmx's request `ctx` names ([`BUILD_HEADER`]):
+/// every page of the app's own names one; none before an answer came, or
+/// for one from in front of the app.
+fn answer_build(ctx: &JsValue) -> Option<String> {
+    let field = |of: &JsValue, name: &str| Reflect::get(of, &JsValue::from_str(name)).ok();
+    let headers = field(&field(ctx, "response")?, "headers")?;
+    let get: Function = field(&headers, "get")?.dyn_into().ok()?;
+    get.call1(&headers, &JsValue::from_str(BUILD_HEADER))
+        .ok()?
+        .as_string()
+}
+
+/// Whether htmx's request `ctx` swaps nothing (`swap:none`): a form kept
+/// after a failure (`KEEP_FORM`, views/layout.rs), or a status htmx's
+/// `noSwap` leaves alone. htmx still fires `htmx:before:swap` for it.
+fn swaps_nothing(ctx: &JsValue) -> bool {
+    Reflect::get(ctx, &JsValue::from_str("swap"))
+        .ok()
+        .and_then(|swap| swap.as_string())
+        .is_some_and(|swap| swap.split_whitespace().next() == Some("none"))
 }
 
 /// Whether htmx's request `ctx` swaps into the page's region: its

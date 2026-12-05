@@ -14,9 +14,14 @@
 //! HEIC in Chrome), the original goes and the server says what it says of
 //! it.
 //!
-//! While it works the form's buttons are out of use, so a click can't send
-//! the large one, and back in use once every picture chosen is done. As an
-//! islands app on this stack shrinks its photos, its crop left out.
+//! While it works the form is marked `data-shrinking` with its run's
+//! number and its buttons are out of use, so neither a click nor a key can
+//! send the large one; they show the one busy look (`busy:`,
+//! style/tailwind.css), never a look of their own. `disabled` drops a
+//! button's name from a post, but nothing is posted while the mark stands.
+//! The latest run on a form releases it; an earlier one, or one on a form a
+//! move took off the page, touches no other form. As an islands app on this
+//! stack shrinks its photos, its crop left out.
 
 /// The JPEG qualities tried in turn until the picture is under its bytes,
 /// the last one kept where none is.
@@ -44,49 +49,50 @@ mod browser {
 
     use super::{QUALITIES, fit, jpeg_name};
 
+    /// The form's mark while a picture of it shrinks: its run's number.
+    const MARK: &str = "data-shrinking";
+
     thread_local! {
-        /// The pictures being shrunk: the form's buttons back in use when
-        /// the last one is done, a second chosen while the first works
-        /// included.
-        static WORKING: Cell<u32> = const { Cell::new(0) };
-        /// The latest run's number: an earlier one still working puts
-        /// nothing in the field.
-        static LATEST: Cell<u64> = const { Cell::new(0) };
+        /// The last run's number, so each run's is its own.
+        static RUNS: Cell<u64> = const { Cell::new(0) };
     }
 
-    /// A picture chosen in `field`: shrunk in the background, its form's
-    /// buttons out of use meanwhile. Nothing where the field holds no file
-    /// or its numbers are missing.
+    /// A picture chosen in `field`: shrunk in the background, its form held
+    /// meanwhile. Nothing where the field holds no file or its numbers are
+    /// missing.
     pub fn chosen(field: web_sys::HtmlInputElement) {
         let number = |name: &str| field.get_attribute(name)?.parse::<u32>().ok();
-        let (Some(side), Some(under), Some(file)) = (
+        let (Some(side), Some(under), Some(file), Some(form)) = (
             number("data-shrink"),
             number("data-shrink-under"),
             field.files().and_then(|files| files.get(0)),
+            field.form(),
         ) else {
             return;
         };
-        let turn = LATEST.get() + 1;
-        LATEST.set(turn);
-        WORKING.set(WORKING.get() + 1);
-        hold(&field, true);
+        let turn = (RUNS.get() + 1).to_string();
+        RUNS.set(RUNS.get() + 1);
+        hold(&form, Some(&turn));
         spawn_local(async move {
-            if let Some(picture) = shrink(&file, side, f64::from(under)).await
-                && LATEST.get() == turn
-            {
+            let picture = shrink(&file, side, f64::from(under)).await;
+            // A later run on this form decides what the field holds and
+            // releases it.
+            if form.get_attribute(MARK).as_deref() != Some(turn.as_str()) {
+                return;
+            }
+            if let Some(picture) = picture {
                 put(&field, &picture, &file.name());
             }
-            WORKING.set(WORKING.get().saturating_sub(1));
-            if WORKING.get() == 0 {
-                hold(&field, false);
-            }
+            hold(&form, None);
         });
     }
 
-    /// The field's form's buttons out of use (`held`) or back in use.
-    fn hold(field: &web_sys::HtmlInputElement, held: bool) {
-        let Some(form) = field.form() else {
-            return;
+    /// `form` held by run `turn`: marked, its buttons out of use; or, with
+    /// none, released.
+    fn hold(form: &web_sys::HtmlFormElement, turn: Option<&str>) {
+        let _ = match turn {
+            Some(turn) => form.set_attribute(MARK, turn),
+            None => form.remove_attribute(MARK),
         };
         let Ok(buttons) = form.query_selector_all("button") else {
             return;
@@ -96,7 +102,7 @@ mod browser {
                 .item(at)
                 .and_then(|node| node.dyn_into::<web_sys::HtmlButtonElement>().ok())
             {
-                button.set_disabled(held);
+                button.set_disabled(turn.is_some());
             }
         }
     }

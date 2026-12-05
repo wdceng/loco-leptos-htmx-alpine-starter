@@ -16,10 +16,11 @@ use crate::{
     uploads::{SHRINK_SIDE, SHRINK_UNDER},
     views::{
         layout::{
-            BUTTON, BusyForm, FIELD, LEAD, Notice, ProblemLine, SaidLine, TITLE, UPLOAD_CONFIG,
+            BUTTON, BusyForm, CLEARS, DANGER_BUTTON, FIELD, LABEL, LEAD, Notice, ProblemLine,
+            SaidLine, TITLE, UPLOAD_CONFIG,
         },
         pages,
-        parts::{DANGER_BUTTON, Dialog, DialogCancel, opens},
+        parts::{Dialog, DialogCancel, opens},
     },
 };
 
@@ -132,7 +133,7 @@ pub fn AccountPage(
         // `shrink` in islands.rs), so a phone's photo doesn't go up whole
         // over mobile data; the server makes the avatar either way.
         <BusyForm action=AVATAR class=FORM enctype="multipart/form-data" config=UPLOAD_CONFIG>
-            <label for="avatar" class="block font-semibold">
+            <label for="avatar" class=LABEL>
                 "A photo, JPEG, PNG or WebP"
             </label>
             <input
@@ -143,6 +144,7 @@ pub fn AccountPage(
                 required
                 data-shrink=SHRINK_SIDE.to_string()
                 data-shrink-under=SHRINK_UNDER.to_string()
+                autofocus=avatar_refused
                 aria-invalid=avatar_refused.then_some("true")
                 aria-describedby=avatar_refused.then_some(AVATAR_PROBLEM)
                 class=FIELD
@@ -219,55 +221,91 @@ pub fn AccountPage(
                 "{PASSWORD_MIN} to {PASSWORD_MAX} characters. Every other browser is signed out.",
             )}
         </p>
-        <ProblemLine id=PASSWORD_PROBLEM problem=password_problem />
-        <BusyForm action=PASSWORD class=FORM>
-            <label for="current" class="block font-semibold">
-                "Current password"
-            </label>
-            <input
-                id="current"
-                name="current"
-                type="password"
-                autocomplete="current-password"
-                required
-                aria-invalid=current_refused.then_some("true")
-                aria-describedby=current_refused.then_some(PASSWORD_PROBLEM)
-                class=FIELD
-            />
-            <label for="password" class="mt-6 block font-semibold">
-                "New password"
-            </label>
-            <input
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="new-password"
-                required
-                minlength=PASSWORD_MIN
-                maxlength=PASSWORD_MAX
-                aria-invalid=new_refused.then_some("true")
-                aria-describedby=new_refused.then_some(PASSWORD_PROBLEM)
-                class=FIELD
-            />
-            <button type="submit" class=BUTTON>
-                "Save the new password"
-            </button>
-        </BusyForm>
+        // The refused field's mark and its line clear together as it
+        // passes the browser's own check, as the reset page's field does.
+        <div x-data=if current_refused || new_refused {
+            "{ invalid: true }"
+        } else {
+            "{ invalid: false }"
+        }>
+            <ProblemLine id=PASSWORD_PROBLEM problem=password_problem shown="invalid" />
+            <BusyForm action=PASSWORD class=FORM>
+                <label for="current" class=LABEL>
+                    "Current password"
+                </label>
+                <input
+                    id="current"
+                    name="current"
+                    type="password"
+                    autocomplete="current-password"
+                    autofocus=current_refused
+                    required
+                    aria-invalid=current_refused.then_some("true")
+                    aria-describedby=current_refused.then_some(PASSWORD_PROBLEM)
+                    x-on:change=current_refused.then_some(CLEARS)
+                    x-bind:aria-invalid=current_refused.then_some("invalid")
+                    class=FIELD
+                />
+                <label for="password" class=format!("mt-6 {LABEL}")>
+                    "New password"
+                </label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    autofocus=new_refused
+                    required
+                    minlength=PASSWORD_MIN
+                    maxlength=PASSWORD_MAX
+                    aria-invalid=new_refused.then_some("true")
+                    aria-describedby=new_refused.then_some(PASSWORD_PROBLEM)
+                    x-on:change=new_refused.then_some(CLEARS)
+                    x-bind:aria-invalid=new_refused.then_some("invalid")
+                    class=FIELD
+                />
+                <button type="submit" class=BUTTON>
+                    "Save the new password"
+                </button>
+            </BusyForm>
+        </div>
 
         <h2 class=HEADING>"Delete the account"</h2>
         <p class=LEAD>
             "Your account and everything signed in with it are gone, at once and for good."
         </p>
-        <ProblemLine id=DELETE_PROBLEM problem=delete_problem />
-        <button type="button" {..opens(DELETE_DIALOG)} class=DANGER_BUTTON>
-            "Delete my account"
-        </button>
-        <Dialog id=DELETE_DIALOG title="Delete your account?">
+        // Refused, the form stands on the page with its line and the focus
+        // in its field; a dialog drawn open would not be modal.
+        {if delete_refused {
+            view! {
+                <ProblemLine id=DELETE_PROBLEM problem=delete_problem />
+                <DeleteForm proven refused=true in_dialog=false />
+            }
+                .into_any()
+        } else {
+            view! {
+                <button type="button" {..opens(DELETE_DIALOG)} class=DANGER_BUTTON>
+                    "Delete my account"
+                </button>
+                <Dialog id=DELETE_DIALOG title="Delete your account?">
+                    <DeleteForm proven refused=false in_dialog=true />
+                </Dialog>
+            }
+                .into_any()
+        }}
+    }
+}
+
+/// The deletion's form: the password unless the session is `proven`, the
+/// field `refused` and focused after a refusal; Cancel `in_dialog` alone.
+#[component]
+fn DeleteForm(proven: bool, refused: bool, in_dialog: bool) -> impl IntoView {
+    view! {
         <BusyForm action=DELETE class=FORM>
             {(!proven)
                 .then(|| {
                     view! {
-                        <label for="delete-password" class="block font-semibold">
+                        <label for="delete-password" class=LABEL>
                             "Your password"
                         </label>
                         <input
@@ -275,9 +313,10 @@ pub fn AccountPage(
                             name="password"
                             type="password"
                             autocomplete="current-password"
+                            autofocus=refused
                             required
-                            aria-invalid=delete_refused.then_some("true")
-                            aria-describedby=delete_refused.then_some(DELETE_PROBLEM)
+                            aria-invalid=refused.then_some("true")
+                            aria-describedby=refused.then_some(DELETE_PROBLEM)
                             class=FIELD
                         />
                     }
@@ -296,10 +335,9 @@ pub fn AccountPage(
                 <button type="submit" class=DANGER_BUTTON>
                     "Delete it for good"
                 </button>
-                <DialogCancel target=DELETE_DIALOG />
+                {in_dialog.then(|| view! { <DialogCancel target=DELETE_DIALOG /> })}
             </div>
         </BusyForm>
-        </Dialog>
     }
 }
 

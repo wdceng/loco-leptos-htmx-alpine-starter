@@ -315,7 +315,18 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             .form(&serde_json::json!({ "password": "not-it" }))
             .await;
         assert_eq!(wrong.status_code(), 400);
-        assert!(wrong.text().contains("That isn't your current password."));
+        let body = wrong.text();
+        assert!(body.contains("That isn't your current password."));
+        // Refused, the form stands on the page, its field focused: a
+        // dialog drawn open would not be modal.
+        assert!(!body.contains(r#"<dialog id="delete-account""#), "{body}");
+        let field = body
+            .split(r#"id="delete-password""#)
+            .nth(1)
+            .and_then(|rest| rest.split('>').next())
+            .expect("the password field on the page");
+        assert!(field.contains("autofocus"), "{field}");
+        assert!(field.contains(r#"aria-invalid="true""#), "{field}");
         // None typed: the page drawn while the sign-in was fresh, posted
         // after; the answer asks for it rather than calling it wrong.
         let none = request

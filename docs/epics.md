@@ -73,7 +73,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t28 | Merged | The store docs' gaps: the first App Store build's certificate and profile, the reviewer kit as steps, the end dates to watch; Play's upload and pre-launch report, a lost upload key's reset, production's asset links naming Play's key alone (2026-12-02) | 424eaf0 |
 | E2t29 | Merged | A lane that ends while `lanes_running` reads it no longer stops run.sh, a lane or the scan without a word, from a finding another app on this stack relayed (2026-12-02) | fbe280f |
 | E2t30 | Testing | The whole project's review, auth and security: a password set in one write with what it ends, a session opened only for the password checked, the code step in one write, reset and verification tokens kept as digests, a link mailed at most once in 30 minutes, a sign-up's error no longer "check your mail", an upload's own time limit, the mails naming the app (2026-12-05) | |
-| E2t31 | Planning | The review's islands, accessibility and look findings (2026-12-05) | |
+| E2t31 | Testing | The review's islands, accessibility and look findings: a gateway's page never empties the region, a kept form keeps its focus, the refused field focused and marked on every form, the deletion's refusal on the page, the page's background and every colour a role, one shape for the buttons and one look for a label, the shrink's hold in the busy look and per form, `Navigation` first in the body, the glue's `hx-query` (2026-12-05) | |
 | E2t32 | Planning | The review's guards and scripts findings (2026-12-05) | |
 | E2t33 | Planning | The review's test findings (2026-12-05) | |
 | E2t34 | Planning | The review's docs findings (2026-12-05) | |

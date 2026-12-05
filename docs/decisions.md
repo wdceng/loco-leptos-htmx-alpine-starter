@@ -209,6 +209,17 @@ change of mind gets a new line, and the old one moves to
 
 ## Islands
 
+- 2026-12-05: **A password's length counted two ways, accepted:** the
+  server counts characters (NIST), the browser's `minlength` and
+  `maxlength` UTF-16 units, so four emoji pass the browser and the server
+  refuses them, its line said again on the next post; 128 emoji can't be
+  typed though the server would take them. A `pattern` would count alike
+  but trade the browser's "lengthen this to 8 characters" for "match the
+  format". The server decides either way.
+- 2026-12-05: **A picture's shrink holds its form in the busy look:**
+  the form marked `data-shrinking` by the run that holds it, the latest
+  run releasing it, so a run on a form a move took away frees no other;
+  its buttons `disabled` while nothing can be posted.
 - 2026-12-02: **The WASM has a budget,** today's sizes measured once with
   gzip on a release build of the browser half (`docs/development.md`, WASM
   size): the main file 60 KB, its glue 6.4 KB, the lazy `IslandsCheck`
