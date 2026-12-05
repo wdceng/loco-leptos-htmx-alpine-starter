@@ -6,16 +6,12 @@
 use axum::{http::header::CONTENT_TYPE, response::IntoResponse};
 use loco_rs::prelude::*;
 
-use crate::{controllers::public_pages::PUBLIC_PAGES, views::layout::absolute};
+use crate::{
+    controllers::public_pages::PUBLIC_PAGES,
+    views::layout::{absolute, escaped},
+};
 
 pub const PATH: &str = "/sitemap.xml";
-
-/// Text as XML writes it: `&` and the brackets as entities.
-fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
 
 /// The sitemap for a site whose public origin is `host`.
 #[must_use]

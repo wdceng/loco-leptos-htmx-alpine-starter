@@ -36,16 +36,14 @@ use std::{
 
 const PUBLIC: &str = "public";
 
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x0100_0000_01b3;
+/// The one FNV-1a (src/fnv.rs), the build's name's too.
+#[path = "src/fnv.rs"]
+mod fnv;
 
 fn fnv1a(bytes: &[u8]) -> u64 {
-    let mut hash = FNV_OFFSET;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(FNV_PRIME);
-    }
-    hash
+    let mut fnv = fnv::Fnv::new();
+    fnv.feed(bytes);
+    fnv.finish()
 }
 
 /// Every file under `dir`, recursively.

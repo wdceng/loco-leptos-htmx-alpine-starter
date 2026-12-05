@@ -14,9 +14,6 @@ use loco_rs::prelude::*;
 
 use crate::{app::stored, models::avatars::Avatars, uploads};
 
-/// The route's pattern.
-const ROUTE: &str = "/uploads/avatars/{name}";
-
 /// `GET /uploads/avatars/{name}`.
 #[debug_handler]
 async fn avatar(State(ctx): State<AppContext>, Path(name): Path<String>) -> Result<Response> {
@@ -41,5 +38,7 @@ async fn avatar(State(ctx): State<AppContext>, Path(name): Path<String>) -> Resu
 }
 
 pub fn routes() -> Routes {
-    Routes::new().add(ROUTE, get(avatar))
+    // The pattern from `uploads::PREFIX`, the one place the address is
+    // decided, as the pictures' `src` is built.
+    Routes::new().add(&format!("{}{{name}}", uploads::PREFIX), get(avatar))
 }

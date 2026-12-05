@@ -83,6 +83,9 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A colour in a view | the role tokens `primary`, `surface`, `ink`, `ink-muted`, `danger`, never a scale step | `style/tailwind.css` |
 | A text field, and its refused look. Guarded | `FIELD`, red from its own `aria-invalid` | `src/views/layout.rs` |
 | A field's label. Guarded | `LABEL`; one after another field `format!("mt-6 {LABEL}")` | `src/views/layout.rs` |
+| A wait in words ("1 second"), and a wait in whole seconds, rounded up | `seconds`; `auth_events::seconds_left` | `src/views/layout.rs`, `src/models/auth_events.rs` |
+| Text escaped by hand (a title, the sitemap) | `escaped` | `src/views/layout.rs` |
+| A fingerprint of files or the build (FNV-1a), never a secret's | `Fnv`, pulled into `build.rs` by its path | `src/fnv.rs` |
 | A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid`, `aria-describedby` and `autofocus` on that field, Alpine's `x-on:change=CLEARS` with `shown="invalid"`, as `ResetForm`, `RegisterForm` and the account's password | `src/views/layout.rs`, `src/views/reset.rs` |
 | A step just done, said above the form | `SaidLine` (`SAID`, `role="status"`), never the refusal's line, as the account page and the code's "a new code" | `src/views/layout.rs` |
 | A grid's columns. Guarded | `grid-cols-N` or `minmax(0,1fr)`, never a plain `1fr` | `tests/one_job.rs` |

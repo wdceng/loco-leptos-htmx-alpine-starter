@@ -199,6 +199,13 @@ is_device() {
   [[ $twin == iphone || $twin == ipad || $twin == ipad-air || $twin == android || $twin == android-tablet || $twin == app || $twin == app-ios || $twin == app-ipad ]]
 }
 
+# A lane's last results taken away before a family starts it, so a lane
+# refused before its tests (an app lane beside another) shows none, never
+# the last run's counts under this run's hash.
+fresh_lane() {
+  rm -f "$e2e/$1/nextest.txt" "$e2e/$1/boot.txt" "$e2e/$1/skipped.txt" "$e2e/$1/no-session"
+}
+
 # A lane's line from nextest's summary in its output: a skipped test is a
 # pass to the runner, counted apart from the lane's skipped.txt
 # (e2e/src/page.rs, `Page::skip`), a test that passed on its retry flaky;
@@ -210,7 +217,12 @@ summary() {
   line=$(grep -sE '^ *Summary \[' "$out" | tail -1 || true)
   passed=$(grep -oE '[0-9]+ passed' <<<"$line" | grep -oE '[0-9]+' || echo 0)
   flaky=$(grep -oE '[0-9]+ flaky' <<<"$line" | grep -oE '[0-9]+' || echo 0)
-  failed=$(grep -oE '[0-9]+ (failed|timed out)' <<<"$line" | grep -oE '[0-9]+' | paste -sd+ - | bc || echo 0)
+  failed=$(grep -oE '[0-9]+ (exec failed|failed|timed out)' <<<"$line" | grep -oE '^[0-9]+' | paste -sd+ - | bc || echo 0)
+  # A run cut short ("12/40 tests run"): the tests it never ran count as
+  # failed, so the lane is never logged green.
+  if [[ $line =~ ([0-9]+)/([0-9]+)\ tests?\ run ]]; then
+    failed=$((${failed:-0} + BASH_REMATCH[2] - BASH_REMATCH[1]))
+  fi
   if [[ -f $e2e/$lane/skipped.txt ]]; then
     skipped=$(sort -u "$e2e/$lane/skipped.txt" | wc -l | tr -d ' ')
   fi
@@ -221,7 +233,7 @@ summary() {
     echo "   BROKEN: no session on this lane since $(cat "$e2e/$lane/no-session")"
     echo "   the tests after it failed at once; the list: target/e2e/$lane/nextest.txt"
   else
-    sed -n '/^ *Summary \[/,$p' "$out" 2>/dev/null | grep -E '^ *(TRY [0-9]+ )?(FAIL|FLAKY|TIMEOUT|SIG[A-Z]+) ' || true
+    sed -n '/^ *Summary \[/,$p' "$out" 2>/dev/null | grep -E '^ *(TRY [0-9]+ )?(FAIL|XFAIL|FLAKY|TIMEOUT|SIG[A-Z]+) ' || true
   fi
   # The five slowest, so a test that grows slow shows without a search.
   grep -sE '^ +PASS \[' "$out" | sed -E 's/^ +PASS \[ *([0-9.]+)s\] \([^)]*\) [^ ]+ /   \1 s  /' |
@@ -275,6 +287,7 @@ family() {
   local device=0
   for each in "${browsers[@]}"; do
     mkdir -p "$e2e/$each"
+    fresh_lane "$each"
     E2E_BUILT=1 "$0" "$each" "${cargo_args[@]}" >"$e2e/$each/run.txt" 2>&1 &
     lanes+=($!)
     # Started apart, as a ramp-up, not in one breath: after a device's lane
@@ -912,7 +925,12 @@ rm -rf "$lane/failures"
 touch "$lane/started"
 
 app_lock=
+# The lane's tests running (`boot_test`, the run below): in the background
+# with their pid kept, so a lane stopped by TERM ends them too; a
+# foreground child gets no signal and would run on into the lane's folder.
+tests_pid=
 stop() {
+  [[ -z $tests_pid ]] || stop_tree "$tests_pid"
   # An app's build the lane started, stopped before its lock goes.
   if [[ -f $lane/app-build.pid ]]; then
     stop_tree "$(cat "$lane/app-build.pid")"
@@ -962,7 +980,9 @@ boot_test() {
   local out=$1
   shift
   cargo nextest run --manifest-path e2e/Cargo.toml --profile "$browser" "$@" \
-    -E 'test(=boot::the_lane_opens_its_home_page)' >"$lane/$out" 2>&1
+    -E 'test(=boot::the_lane_opens_its_home_page)' >"$lane/$out" 2>&1 &
+  tests_pid=$!
+  wait "$tests_pid"
 }
 
 # The Simulator and its driver started afresh: the driver stopped, the
@@ -1074,8 +1094,10 @@ elif [[ -n $own ]]; then
   set -- "${given[@]}"
   [[ -n $narrowed ]] || filter=(-E "$own")
 fi
-cargo nextest run --manifest-path e2e/Cargo.toml --profile "$browser" "${filter[@]}" "$@" 2>&1 |
-  tee "$lane/nextest.txt" || failed=1
+(cargo nextest run --manifest-path e2e/Cargo.toml --profile "$browser" "${filter[@]}" "$@" 2>&1 |
+  tee "$lane/nextest.txt") &
+tests_pid=$!
+wait "$tests_pid" || failed=1
 emulator_crash
 
 # The tests that don't apply to this browser, and why.

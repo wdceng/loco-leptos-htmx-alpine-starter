@@ -275,7 +275,10 @@ post() {
   if [[ $want == refused ]]; then
     refusals=$((refusals + 1))
   fi
-  if [[ $want == refused && $got == 403 ]] || [[ $want == passed && $got != 403 && $got != 000 ]]; then
+  # Let through means the form's own answer: never the refusal, no answer
+  # at all, or the server's error (5xx), which the log's count above, read
+  # before these posts, would not see.
+  if [[ $want == refused && $got == 403 ]] || [[ $want == passed && $got != 403 && $got != 000 && $got != 5* ]]; then
     echo "   $want: $what ($got)"
   else
     echo "   not $want: $what ($got)" >&2

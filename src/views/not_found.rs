@@ -9,5 +9,5 @@ use super::{layout::Notice, pages};
 /// Rendered inside the shell's <main>, like every page.
 #[component]
 pub fn NotFoundPage() -> impl IntoView {
-    view! { <Notice heading=pages::NOT_FOUND lead="The page you asked for does not exist or has moved." /> }
+    view! { <Notice heading=pages::NOT_FOUND lead=pages::NOT_FOUND_SAYS /> }
 }

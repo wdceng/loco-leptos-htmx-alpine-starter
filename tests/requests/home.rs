@@ -122,7 +122,8 @@ async fn every_page_carries_its_link_preview() {
         );
         assert!(
             reset.contains(&format!(
-                r#"<meta property="og:title" content="Reset your password | {APP_NAME}">"#
+                r#"<meta property="og:title" content="{} | {APP_NAME}">"#,
+                app::views::pages::NEW_PASSWORD
             )),
             "{reset}"
         );

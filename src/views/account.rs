@@ -346,7 +346,7 @@ fn DeleteForm(proven: bool, refused: bool, in_dialog: bool) -> impl IntoView {
 pub fn AccountDeleted() -> impl IntoView {
     view! {
         <Notice
-            heading="Your account is deleted"
+            heading=pages::ACCOUNT_DELETED
             lead="It and every browser signed in with it are gone."
         />
     }

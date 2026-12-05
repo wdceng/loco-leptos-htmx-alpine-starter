@@ -83,7 +83,15 @@ pub fn wait(failures: i64) -> Duration {
 /// The whole seconds left of the wait `failures` ask, the last at `last`,
 /// at `now`, rounded up; none once it is over.
 fn left(failures: i64, last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Option<i64> {
-    let millis = (last? + wait(failures) - now).num_milliseconds();
+    seconds_left(last? + wait(failures) - now)
+}
+
+/// A wait's `left` in whole seconds, rounded up, so the page never says 0;
+/// none once it is over. The one rounding of a wait, the code's resend's
+/// too (src/models/sign_ins.rs).
+#[must_use]
+pub fn seconds_left(left: Duration) -> Option<i64> {
+    let millis = left.num_milliseconds();
     (millis > 0).then(|| (millis + 999) / 1000)
 }
 

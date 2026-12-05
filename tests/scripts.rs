@@ -638,6 +638,52 @@ error: test run failed
     }
 }
 
+/// A lane the family starts and that is refused before its tests (an app
+/// lane beside another) shows no tests, which full.sh logs red, never the
+/// last run's counts: they were logged under the new hash until 2026-12-05.
+#[test]
+fn a_refused_lane_shows_none_of_the_last_runs_tests() {
+    let scratch = Scratch::new("summary-stale");
+    let out = scratch.write("app/nextest.txt", NEXTEST_OUTPUT);
+    scratch.write("app/skipped.txt", "moves::a: no hover\n");
+    let said = run(
+        &format!(
+            "e2e=$3\n{}\n{}\nfresh_lane \"$1\"\nsummary \"$1\" \"$2\"",
+            function("e2e/run.sh", "fresh_lane"),
+            function("e2e/run.sh", "summary")
+        ),
+        &["app", out.to_str().expect("UTF-8"), scratch.str()],
+        &[],
+    );
+    assert!(said.status.success(), "{}", stderr(&said));
+    assert!(
+        stdout(&said).starts_with("== app: 0 passed, 0 flaky, 0 failed, 0 skipped"),
+        "{}",
+        stdout(&said)
+    );
+}
+
+/// A test that could not start (`exec failed`) counts as failed and an
+/// expected failure that passed (`XFAIL`) is named; a run cut short
+/// (`3/5 tests run`) counts the two it never ran as failed: each was read
+/// as clean until 2026-12-05.
+#[test]
+fn a_lanes_summary_counts_what_never_ran_clean() {
+    let scratch = Scratch::new("summary-short");
+    let output = "        PASS [   1.000s] (1/5) app-e2e::e2e moves::a
+------------
+     Summary [  10.000s] 3/5 tests run: 1 passed, 1 exec failed, 1 failed, 0 skipped
+  XFAIL [   1.000s] (2/5) app-e2e::e2e moves::b
+        FAIL [   1.000s] (3/5) app-e2e::e2e moves::c
+";
+    let said = summary(&scratch, "chrome", output);
+    assert!(
+        said.starts_with("== chrome: 1 passed, 0 flaky, 4 failed, 0 skipped"),
+        "{said}"
+    );
+    assert!(said.contains("moves::b"), "the XFAIL not named:\n{said}");
+}
+
 /// A macOS crash report of an emulator's process `pid`, its parent
 /// `parent`, the crashed thread's top frame `top`.
 fn crash_report(pid: u32, parent: u32, top: &str) -> String {

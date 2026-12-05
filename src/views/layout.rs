@@ -94,11 +94,24 @@ fn region_attributes() -> Vec<AnyAttribute> {
     .collect()
 }
 
-/// `text` escaped for a `<title>`, which the shell writes as raw content
-/// (`inner_html`): the parser ends a title at `</title>` and decodes
-/// character references in it, so `&`, `<` and `>` are written as
-/// references and show exactly as typed.
-fn title_text(text: &str) -> String {
+/// A wait in words: "1 second", "2 seconds". The one way a page says one:
+/// the 429 page's, the sign-in code's.
+#[must_use]
+pub fn seconds(n: u64) -> String {
+    if n == 1 {
+        "1 second".into()
+    } else {
+        format!("{n} seconds")
+    }
+}
+
+/// Text as HTML and XML write it: `&` and the brackets as entities. The
+/// one escape for text written by hand: the sitemap's, and a `<title>`'s,
+/// which the shell writes as raw content (`inner_html`): the parser ends a
+/// title at `</title>` and decodes character references in it, so the text
+/// shows exactly as typed.
+#[must_use]
+pub fn escaped(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -573,7 +586,7 @@ pub fn shell(
                 // view: a title holds characters alone, so the marker a dev
                 // build's erased view leaves after its content (`<!>`)
                 // showed in every tab, and htmx copies it on every swap.
-                <title inner_html=title_text(&title)></title>
+                <title inner_html=escaped(&title)></title>
                 {description.clone().map(|content| view! { <meta name="description" content=content/> })}
                 {meta.robots.map(|content| view! { <meta name="robots" content=content/> })}
                 {page_head}
@@ -793,10 +806,17 @@ mod tests {
 
     #[test]
     fn a_title_shows_exactly_as_written() {
-        assert_eq!(title_text("Reset · App"), "Reset · App");
+        assert_eq!(escaped("Reset · App"), "Reset · App");
         assert_eq!(
-            title_text("A & B </title><script>x</script>"),
+            escaped("A & B </title><script>x</script>"),
             "A &amp; B &lt;/title&gt;&lt;script&gt;x&lt;/script&gt;"
         );
+    }
+
+    #[test]
+    fn seconds_take_the_right_number() {
+        assert_eq!(seconds(1), "1 second");
+        assert_eq!(seconds(2), "2 seconds");
+        assert_eq!(seconds(21), "21 seconds");
     }
 }

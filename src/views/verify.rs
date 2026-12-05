@@ -44,7 +44,7 @@ pub fn VerifyForm(token: String) -> impl IntoView {
 #[component]
 pub fn ResendForm() -> impl IntoView {
     view! {
-        <h1 class=TITLE>"Send the welcome mail again"</h1>
+        <h1 class=TITLE>{pages::RESEND_WELCOME}</h1>
         <p class=LEAD>"Its link verifies your email, so you can sign in."</p>
         <BusyForm action=RESEND>
             <label for="email" class=LABEL>"Email"</label>

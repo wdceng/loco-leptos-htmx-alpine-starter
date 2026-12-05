@@ -59,7 +59,7 @@ use crate::{
     app::stored,
     assets::Assets,
     settings::{RateLimitSettings, Settings, is_local},
-    views::too_many_requests,
+    views::{layout::seconds, too_many_requests},
 };
 
 /// How often idle buckets are dropped from the limiter's map.
@@ -165,16 +165,6 @@ impl KeyExtractor for VisitorIp {
 #[must_use]
 pub fn page_for(stylesheet: &str) -> String {
     too_many_requests::document(stylesheet.to_owned())
-}
-
-/// A number of seconds in words: "1 second", "2 seconds".
-#[must_use]
-pub fn seconds(n: u64) -> String {
-    if n == 1 {
-        "1 second".into()
-    } else {
-        format!("{n} seconds")
-    }
 }
 
 /// `page` (from [`page_for`]) with the wait filled in, in words. The page
@@ -529,13 +519,6 @@ mod tests {
             "the hashed name, as resolved at boot:\n{page}"
         );
         assert!(!page.contains("{stylesheet}"));
-    }
-
-    #[test]
-    fn seconds_take_the_right_number() {
-        assert_eq!(seconds(1), "1 second");
-        assert_eq!(seconds(2), "2 seconds");
-        assert_eq!(seconds(21), "21 seconds");
     }
 
     #[tokio::test]
