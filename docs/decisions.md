@@ -6,6 +6,12 @@ change of mind gets a new line, and the old one moves to
 
 ## Stack
 
+- 2026-12-07: **A hypermedia-driven application (HDA), a boosted MPA:**
+  the server draws every page whole, htmx moves between them and swaps
+  parts of them in place, Alpine keeps small state in the browser, and
+  Leptos islands do only what neither can. The name for what the starter
+  was already built as, so every doc calls it one thing (the maintainer's
+  call).
 - 2026-12-02: **Async work has one reference,** `docs/async.md`: Tokio's
   tools, each for its job, where the starter uses each, and the gotchas;
   the review's async pass reads it. As an islands app on this stack keeps
