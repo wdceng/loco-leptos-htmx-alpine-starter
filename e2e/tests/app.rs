@@ -131,6 +131,7 @@ async fn back_goes_to_the_page_before_then_the_app_to_the_background() {
 #[tokio::test]
 async fn a_display_size_change_leaves_one_page() {
     browse_app(|page| async move {
+        settled(&page).await?;
         page.app_arrives("/").await?;
         let changed = async {
             page.display_size(Some("520")).await?;
@@ -164,8 +165,8 @@ const TEXT_LINE: &str = "(() => {
 #[tokio::test]
 async fn a_text_size_change_keeps_the_page() {
     browse_app(|page| async move {
-        page.app_arrives("/").await?;
         settled(&page).await?;
+        page.app_arrives("/").await?;
         page.mark().await?;
         let pid = page.app_pid().await?;
         let plain = page.eval(&format!("return {TEXT_LINE}")).await?;
@@ -191,8 +192,8 @@ async fn a_text_size_change_keeps_the_page() {
 #[tokio::test]
 async fn a_bold_text_change_keeps_the_page() {
     browse_app(|page| async move {
-        page.app_arrives("/").await?;
         settled(&page).await?;
+        page.app_arrives("/").await?;
         page.mark().await?;
         let pid = page.app_pid().await?;
         let bold = async {
@@ -208,16 +209,19 @@ async fn a_bold_text_change_keeps_the_page() {
     .await;
 }
 
-/// Android's own text size and Bold text off before a test changes them,
-/// a moment given to follow: a test ended by a failure sets them back last,
-/// and the lane's emulator stopped right after kept the changed one
-/// (Android writes its settings to disk a moment later; a text size of 1.3
-/// left behind failed every later run, 2026-12-07).
+/// Android's own text size, Bold text off and its own display size before
+/// a test changes one, a moment given to follow, then the one page there
+/// (a display size set back remakes the activity): a test ended by a
+/// failure sets them back last, and the lane's emulator stopped right after
+/// kept the changed one (Android writes its settings to disk a moment
+/// later; a text size of 1.3 left behind failed every later run,
+/// 2026-12-07).
 async fn settled(page: &Page) -> WebDriverResult<()> {
     page.font_scale("1.0").await?;
     page.bold_text(false).await?;
+    page.display_size(None).await?;
     tokio::time::sleep(Duration::from_secs(2)).await;
-    Ok(())
+    one_page_shown(page, "Android's own settings").await
 }
 
 /// The page kept through `after`: a moment for a remake to show, then one
