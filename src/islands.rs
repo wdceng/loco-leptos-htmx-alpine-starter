@@ -261,7 +261,8 @@ fn with_jobs(schedule: impl FnOnce(&Jobs)) {
 ///   Firefox and Safari call off its requests then, as if the network were
 ///   gone ([`watch_leaving`]).
 /// - **A dialog's button** shows its dialog modal, the focus on Cancel, or
-///   closes it, and a press outside closes it ([`dialogs`]).
+///   closes it, and a press outside closes it; a dialog whose form was
+///   refused opens again as its answer arrives ([`dialogs`]).
 ///
 /// The listeners are removed with the island's owner, and its jobs dropped.
 #[island]
@@ -283,6 +284,7 @@ pub fn Navigation() -> impl IntoView {
             announce: Job::new(announce_title),
         }));
         ON_LEAVE.set(Some(Closure::new(|| LEFT.set(true))));
+        dialogs::reopen();
     });
     let fresher = window_event_listener_untyped("htmx:before:response", |ev| {
         if let Some(page) = newer_build(&ev) {
@@ -295,6 +297,7 @@ pub fn Navigation() -> impl IntoView {
             with_jobs(|jobs| jobs.top.next_frame());
             arrive();
         }
+        dialogs::reopen();
     });
     // Back's swap keeps the region's element, so it is no move to
     // `moved`: the scroll is put back once htmx has settled the swap.

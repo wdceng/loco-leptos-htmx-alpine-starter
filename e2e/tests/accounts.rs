@@ -1,10 +1,12 @@
 //! The accounts in a browser, as a visitor goes through them: signing up
 //! with the welcome mail's link, signing in in place, a wrong password
-//! refused, an admin's mailed code, and the account page's dialog and
-//! photo. The request tests prove what the server answers
-//! (tests/requests/); these, what the page does with it under htmx and
-//! Alpine. Each test signs up an account of its own ([`mailbox`]), its
-//! mails read from the lane's Mailpit.
+//! refused, an admin's mailed code, and the account page's dialog, opened
+//! again after a refusal, and photo. The request tests prove what the
+//! server answers (tests/requests/); these, what the page does with it
+//! under htmx and Alpine. Each test signs up an account of its own
+//! ([`mailbox`]), its mails read from the lane's Mailpit.
+
+use std::time::Duration;
 
 use app_e2e::{NEWER_BUILD, PASSWORD, browse, dialog_open, mailbox, opener};
 use serde_json::Value;
@@ -126,6 +128,46 @@ async fn the_accounts_deletion_is_asked_in_a_dialog() {
             .await?;
         assert_eq!(page.path().await?, "/account", "still on the account page");
         Ok(())
+    })
+    .await;
+}
+
+/// The dialog drawn while the sign-in was fresh, with no password field,
+/// sent after its fifteen minutes ran out: refused, it opens again by
+/// itself, modal, its line in it and the focus in the field it now has;
+/// the password then deletes the account.
+#[tokio::test]
+async fn a_refused_deletion_opens_its_dialog_again() {
+    browse(|page| async move {
+        let email = mailbox("deletion");
+        page.sign_up("Ana", &email).await?;
+        page.sign_in(&email, PASSWORD).await?;
+        page.open("/account").await?;
+        page.proof_run_out(&email).await?;
+        page.press(&opener("delete-account")).await?;
+        let open = dialog_open("delete-account");
+        page.until("the dialog open", &open).await?;
+        page.allow_failed_load(400, "/account/delete");
+        page.press("#delete-account button[type=submit]").await?;
+        page.until_saying(
+            "the dialog open again, its line in it, the focus in its field",
+            "return !!document.querySelector('#delete-account:modal #delete-problem')
+                 && document.activeElement?.id === 'delete-password'",
+            Some(
+                "return { open: document.getElementById('delete-account')?.matches('dialog:modal'),
+                          line: document.getElementById('delete-problem')?.textContent,
+                          focus: document.activeElement?.id }",
+            ),
+            Duration::from_secs(10),
+        )
+        .await?;
+        page.type_into("#delete-password", PASSWORD).await?;
+        page.press("#delete-account button[type=submit]").await?;
+        page.until(
+            "the account deleted",
+            "return location.pathname === '/account/deleted'",
+        )
+        .await
     })
     .await;
 }

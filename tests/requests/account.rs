@@ -309,6 +309,7 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             !field.contains("autofocus"),
             "no autofocus in a dialog: {field}"
         );
+        assert!(!body.contains("data-reopen"), "closed until asked");
         let wrong = request
             .post("/account/delete")
             .add_header("cookie", here.clone())
@@ -317,14 +318,24 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
         assert_eq!(wrong.status_code(), 400);
         let body = wrong.text();
         assert!(body.contains("That isn't your current password."));
-        // Refused, the form stands on the page, its field focused: a
-        // dialog drawn open would not be modal.
-        assert!(!body.contains(r#"<dialog id="delete-account""#), "{body}");
-        let field = body
+        // Refused, the dialog opens again as the page arrives, modal
+        // (`data-reopen`, islands/dialogs.rs), its line and its field
+        // focused inside it.
+        let dialog = body
+            .split(r#"<dialog id="delete-account""#)
+            .nth(1)
+            .and_then(|rest| rest.split("</dialog>").next())
+            .expect("the dialog again");
+        assert!(dialog.contains(r#"data-reopen="""#), "{dialog}");
+        assert!(
+            dialog.contains(r#"id="delete-problem""#),
+            "the line inside it: {dialog}"
+        );
+        let field = dialog
             .split(r#"id="delete-password""#)
             .nth(1)
             .and_then(|rest| rest.split('>').next())
-            .expect("the password field on the page");
+            .expect("the password field in the dialog");
         assert!(field.contains("autofocus"), "{field}");
         assert!(field.contains(r#"aria-invalid="true""#), "{field}");
         // None typed: the page drawn while the sign-in was fresh, posted

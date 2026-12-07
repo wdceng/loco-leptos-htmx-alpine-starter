@@ -451,6 +451,12 @@ change of mind gets a new line, and the old one moves to
   its id. The cost: below Chrome 135, Firefox 144 and Safari 26.2, the
   low bar included, a dialog opens only once the WASM runs. As an islands
   app on this stack.
+- 2026-12-07: **A dialog whose form was refused opens again by itself,**
+  its line and the refused field in it, focused: the account's deletion
+  sent after its fifteen minutes ran out asked for the password in a form
+  drawn on the page in the dialog's place (the whole project's review). Drawn with `data-reopen` and opened by
+  `Navigation`'s `dialogs` as the answer arrives, never by Alpine, so
+  dialogs keep their one opener.
 - 2026-11-17: **The islands script hands htmx every link and form put in
   later**, not only `hx-*` (`public/js/htmx-islands.js`): htmx 4 watches
   nothing and boosts a link or form only when it processes it, so one an
