@@ -2,7 +2,8 @@
 //! what the app does that no browser lane sees, its start page handing
 //! over to the site, another site's link leaving the app for the system
 //! while the app stays on its page (src-tauri/src/lib.rs, `destination`),
-//! the system's buttons through a day-night switch, and Back: the page
+//! the system's buttons through a day-night switch, one page left after a
+//! display-size change, and Back: the page
 //! before, then the app to the background. Each starts the app afresh, one
 //! of them offline, and attaches to its webview; the system's side through
 //! adb (e2e/src/device.rs). Skipped in every
@@ -119,6 +120,56 @@ async fn back_goes_to_the_page_before_then_the_app_to_the_background() {
         Ok(())
     })
     .await;
+}
+
+/// A change of the display size remakes the activity, and the old
+/// activity's page goes with it (MainActivity's `onDestroy`; tauri #16668:
+/// a page left behind, hidden and running, at every change). Larger, then
+/// back to Android's own size, one page after each; Android's own size
+/// whatever happened.
+#[tokio::test]
+async fn a_display_size_change_leaves_one_page() {
+    browse_app(|page| async move {
+        page.app_arrives("/").await?;
+        let changed = async {
+            page.display_size(Some("520")).await?;
+            one_page_shown(&page, "the display larger").await
+        }
+        .await;
+        let restored = page.display_size(None).await;
+        changed?;
+        restored?;
+        one_page_shown(&page, "the display back").await
+    })
+    .await;
+}
+
+/// One page in the app, shown, within 20 s, the driver moved onto it. The
+/// page it was on goes with the old activity, so a window that has gone is
+/// the wait going on, not a failure.
+async fn one_page_shown(page: &Page, when: &str) -> WebDriverResult<()> {
+    let started = Instant::now();
+    loop {
+        let pages = page.driver.windows().await.unwrap_or_default();
+        if let [only] = pages.as_slice() {
+            let shown = async {
+                page.driver.switch_to_window(only.clone()).await?;
+                page.eval("return document.visibilityState === 'visible'")
+                    .await
+            }
+            .await;
+            if shown.is_ok_and(|shown| shown == true) {
+                return Ok(());
+            }
+        }
+        if started.elapsed() > Duration::from_secs(20) {
+            return Err(WebDriverError::FatalError(format!(
+                "{when}: {} pages in the app, not one shown",
+                pages.len()
+            )));
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
 }
 
 /// Android's buttons at the foot follow a day-night switch while the app

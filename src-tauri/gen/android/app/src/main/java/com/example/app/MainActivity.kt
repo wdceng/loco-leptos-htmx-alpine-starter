@@ -69,10 +69,18 @@ class MainActivity : TauriActivity() {
   // would end it right after, but never through `exit()`, which on Android
   // runs the system libraries' destructors while their threads still run
   // (the WebView's render thread crashed in `libhwui`, 1 run in 10, an
-  // islands app on this stack, 2026-11-19). A turn remakes the activity
-  // and keeps the process.
+  // islands app on this stack, 2026-11-19). A change Android remakes the
+  // activity for (the display size, kept out of `configChanges`) keeps the
+  // process: the old webview taken off and destroyed, which Tauri leaves
+  // running, hidden, its page still loaded (tauri #16668, open; the probe
+  // of 2026-12-07), so the new activity's page is the one left.
   override fun onDestroy() {
     if (!isChangingConfigurations) Process.killProcess(Process.myPid())
+    webView?.let { view ->
+      (view.parent as? ViewGroup)?.removeView(view)
+      view.destroy()
+    }
+    webView = null
     super.onDestroy()
   }
 

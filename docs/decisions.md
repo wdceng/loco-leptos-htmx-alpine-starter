@@ -864,6 +864,14 @@ change of mind gets a new line, and the old one moves to
   stack. Since 2026-11-30 androidx does it: activity 1.13 sets the bars
   again at every configuration change, and the app's own second call is
   gone.
+- 2026-12-07: **A display-size change remakes Android's activity, and its
+  old webview goes with it.** `density` stays out of `configChanges`:
+  followed in place, WebView 124 and 134 kept the old width (an islands
+  app on this stack). Tauri leaves the old activity's webview running
+  (tauri #16668, open): the probe of 2026-12-07 counted one more page,
+  hidden and still loaded, at every change, a navigation-mode switch too.
+  `onDestroy` takes it off and destroys it, as that app does; the app
+  lane's `a_display_size_change_leaves_one_page` holds it.
 - 2026-10-29: **The app hands calls, mails and texts to the system.** On
   Android the webview opened a footer's phone number itself and showed
   its error page with no way back. `tauri-plugin-opener`, used from Rust
