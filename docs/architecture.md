@@ -102,7 +102,12 @@ its failure said in the console, the islands after it waking: Leptos's own
 loader panicked and hung its islands script, fixed in the vendored `leptos`
 and `leptos_macro` (`decisions.md`, 2026-11-25).
 
-**Moves in place (htmx 4, Alpine)** - The shell's `#page` region boosts
+**Moves in place (htmx 4, Alpine)** - A move swaps the region alone, the
+header, `<main>` and the footer; what is outside it (the head's scripts,
+`Navigation`, the loading bar, the failed move's line) lives for the whole
+visit, so a page loads whole only where something outside the region must
+change or no page came: a new build, an answer that is no page of the
+site's, Back with no answer. The shell's `#page` region boosts
 every link and form in it (`hx-boost`), so htmx fetches the next page and
 swaps its region in: no reload, the islands bundle stays loaded. Every
 status the app answers with a page (400, 403, 404, 405, 408, 413, 415, 500)
