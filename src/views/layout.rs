@@ -443,6 +443,13 @@ impl PageMeta {
     }
 }
 
+/// The phone app's word for the system's Bold text being on, at the end of
+/// its user agent (Android's `MainActivity`, `BOLD_TEXT_AGENT`): a page
+/// asked with it is drawn with `data-bold-text` on `<html>`, its text a
+/// step bolder (style/tailwind.css), and the app marks the open page itself
+/// when the setting changes. As an islands app on this stack.
+pub const BOLD_TEXT_AGENT: &str = " app-bold-text";
+
 /// The site's language, a BCP 47 tag: every page's `<html lang>`, the
 /// mails', the 429 page's and the web manifest's. The start page built
 /// into the app (`src-tauri/offline/index.html`) writes it once more.
@@ -552,12 +559,15 @@ fn moved_head(address: &Address, canonical: Option<&str>) -> impl IntoView + use
 /// the link previews. `fetched`: the answer to a GET, which htmx may swap in
 /// as a move, so it carries its head's address for htmx ([`moved_head`]); a
 /// post's answer stays at the address the browser is at, so it carries none.
+/// `bold_text`: asked by the phone app with Bold text on
+/// ([`BOLD_TEXT_AGENT`]).
 pub fn shell(
     options: LeptosOptions,
     assets: Assets,
     address: Address,
     meta: PageMeta,
     fetched: bool,
+    bold_text: bool,
     page: impl IntoView,
 ) -> impl IntoView {
     // Rendered per request on the server, so the footer never goes stale.
@@ -572,7 +582,7 @@ pub fn shell(
 
     view! {
         <!DOCTYPE html>
-        <html lang=meta.lang>
+        <html lang=meta.lang data-bold-text=bold_text.then_some("")>
             <head>
                 <meta charset="utf-8"/>
                 // `viewport-fit=cover`: the page reaches the glass, its

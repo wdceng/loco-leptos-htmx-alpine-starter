@@ -910,6 +910,15 @@ change of mind gets a new line, and the old one moves to
   through the start page and lost its scroll. Bold text the webview never
   reads: kept, the page simply stays. As an islands app on this stack;
   the app lane's two `…_keeps_the_page` tests hold it.
+- 2026-12-07: **Bold text is drawn by the site, from the app's word:**
+  Android's `MainActivity` puts `BOLD_TEXT_AGENT` at the end of the
+  webview's user agent while Bold text is on, `render_page` marks
+  `<html>` with `data-bold-text`, and the stylesheet steps every weight
+  up; at a change the activity marks the open page itself. The webview
+  never reads the setting, and a user agent no browser sends marks
+  nothing on the web. Pages carry a nonce each, so no cache serves one
+  marked page to another visitor. The iPhone's side, a Swift plugin of
+  the starter's own, is the next step. As an islands app on this stack.
 - 2026-10-29: **The app hands calls, mails and texts to the system.** On
   Android the webview opened a footer's phone number itself and showed
   its error page with no way back. `tauri-plugin-opener`, used from Rust
