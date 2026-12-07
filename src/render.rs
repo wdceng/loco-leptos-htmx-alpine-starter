@@ -21,7 +21,7 @@ use axum::{
     extract::Request,
     http::{
         HeaderMap, HeaderName, HeaderValue, Method, StatusCode,
-        header::{ACCEPT, CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY},
+        header::{ACCEPT, CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY, USER_AGENT},
     },
 };
 use leptos::{
@@ -36,7 +36,7 @@ use crate::{
     assets::Assets,
     islands,
     settings::{NONCE_PLACEHOLDER, Settings},
-    views::layout::{Address, PageMeta, shell},
+    views::layout::{Address, BOLD_TEXT_AGENT, PageMeta, shell},
 };
 
 /// The header every page names its build in ([`Assets::build`]), by the
@@ -56,6 +56,15 @@ pub fn accepts_html(headers: &HeaderMap) -> bool {
         .get(ACCEPT)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|accept| accept.contains("text/html"))
+}
+
+/// Whether the phone app asked with the system's Bold text on: its word at
+/// the end of the user agent ([`BOLD_TEXT_AGENT`]).
+fn bold_text(headers: &HeaderMap) -> bool {
+    headers
+        .get(USER_AGENT)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|agent| agent.ends_with(BOLD_TEXT_AGENT))
 }
 
 /// Renders `page` inside the document shell and returns the HTTP response,
@@ -98,6 +107,7 @@ where
     // redirects leads to a GET's page, which pushes as usual. A GET's page
     // carries its head's address for a move (`shell`'s `fetched`).
     let posted = !matches!(*req.method(), Method::GET | Method::HEAD);
+    let bold_text = bold_text(req.headers());
 
     let render = leptos_axum::render_app_to_stream_with_context(
         move || provide_context(nonce.clone()),
@@ -108,6 +118,7 @@ where
                 address.clone(),
                 meta.clone(),
                 !posted,
+                bold_text,
                 page(),
             )
         },

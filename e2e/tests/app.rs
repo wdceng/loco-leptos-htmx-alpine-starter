@@ -186,9 +186,17 @@ async fn a_text_size_change_keeps_the_page() {
     .await;
 }
 
-/// A change of the system's Bold text keeps the page (the manifest's
-/// `fontWeightAdjustment`; the webview never reads it): on, then off, the
-/// same process and page after each. Off whatever happened.
+/// The page's text bolder: the app's mark on `<html>` and the body's
+/// weight stepped (style/tailwind.css), as a script's expression.
+const BOLDER: &str = "document.documentElement.hasAttribute('data-bold-text')
+    && getComputedStyle(document.body).fontWeight === '600'";
+
+/// A change of the system's Bold text keeps the page and follows it (the
+/// manifest's `fontWeightAdjustment`; the webview never reads it, so
+/// MainActivity marks the page and puts the word on its user agent): on,
+/// the same process and page, bolder; a reload bolder too, the server's
+/// mark from the word; off, the same process and page, plain again. Off
+/// whatever happened.
 #[tokio::test]
 async fn a_bold_text_change_keeps_the_page() {
     browse_app(|page| async move {
@@ -198,13 +206,27 @@ async fn a_bold_text_change_keeps_the_page() {
         let pid = page.app_pid().await?;
         let bold = async {
             page.bold_text(true).await?;
-            kept_in_place(&page, "Bold text on", pid.as_deref(), "true").await
+            kept_in_place(&page, "Bold text on", pid.as_deref(), BOLDER).await?;
+            page.eval("location.reload(); return true").await?;
+            page.until(
+                "a reload drawn bold by the server",
+                &format!("return {BOLDER}"),
+            )
+            .await?;
+            page.mark().await
         }
         .await;
         let restored = page.bold_text(false).await;
         bold?;
         restored?;
-        kept_in_place(&page, "Bold text off", pid.as_deref(), "true").await
+        kept_in_place(
+            &page,
+            "Bold text off",
+            pid.as_deref(),
+            "!document.documentElement.hasAttribute('data-bold-text')
+             && getComputedStyle(document.body).fontWeight === '400'",
+        )
+        .await
     })
     .await;
 }

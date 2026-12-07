@@ -185,6 +185,14 @@
     --safe-area-left: 0px;
     --safe-area-right: 0px;
   }
+  /* Bold text in the phone's settings, the app's word (`data-bold-text`,
+     src/views/layout.rs): every weight the views use one step up, the bold
+     one staying. As an islands app on this stack. */
+  :root[data-bold-text] {
+    --font-weight-normal: 600;
+    --font-weight-semibold: 700;
+    font-weight: var(--font-weight-normal);
+  }
 
   /* Leptos wraps an island in <leptos-island> and its server-rendered
      children in <leptos-children>. Browsers lay unknown elements out as

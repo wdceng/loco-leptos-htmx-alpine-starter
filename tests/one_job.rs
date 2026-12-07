@@ -18,7 +18,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use app::views::pages;
+use app::views::{layout::BOLD_TEXT_AGENT, pages};
 
 /// The project's `src/`.
 fn src() -> PathBuf {
@@ -1174,6 +1174,56 @@ fn every_browser_lane_has_its_own_profile() {
     assert_eq!(
         lanes, profiles,
         "e2e/run.sh's lanes and e2e/.config/nextest.toml's profiles"
+    );
+}
+
+/// Bold text in the phone's settings (`data-bold-text`, the app's word,
+/// `BOLD_TEXT_AGENT`) steps every weight the views use one up, the bold one
+/// staying, and no view draws a weight outside them, which would escape it.
+/// The mails are no page. As an islands app on this stack guards its own.
+#[test]
+fn bold_text_steps_every_weight_the_views_use() {
+    let path = "style/tailwind.css";
+    let stylesheet = fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let block = stylesheet
+        .split_once("\n  :root[data-bold-text] {\n")
+        .and_then(|(_, rest)| rest.split_once("\n  }"))
+        .map(|(block, _)| block.lines().map(str::trim).collect::<Vec<_>>())
+        .unwrap_or_else(|| panic!("{path}: no `:root[data-bold-text]`"));
+    assert_eq!(
+        block,
+        [
+            "--font-weight-normal: 600;",
+            "--font-weight-semibold: 700;",
+            "font-weight: var(--font-weight-normal);",
+        ],
+        "{path}: Bold text's step"
+    );
+    let escaping = [
+        "font-thin",
+        "font-extralight",
+        "font-light",
+        "font-medium",
+        "font-extrabold",
+        "font-black",
+        "font-[",
+        "[font-weight:",
+    ];
+    let found = outside_home_by(&["views/mail.rs"], |line| {
+        escaping.iter().any(|weight| line.contains(weight))
+    });
+    assert!(
+        found.is_empty(),
+        "a weight Bold text doesn't step; use font-semibold or font-bold, or step it in {path}:\n{}",
+        found.join("\n")
+    );
+    let activity = "src-tauri/gen/android/app/src/main/java/com/example/app/MainActivity.kt";
+    let kotlin = fs::read_to_string(activity).unwrap_or_else(|e| panic!("{activity}: {e}"));
+    assert!(
+        kotlin.contains(&format!(
+            "const val BOLD_TEXT_AGENT = \"{BOLD_TEXT_AGENT}\""
+        )),
+        "{activity}: Bold text's word, the site's `BOLD_TEXT_AGENT`"
     );
 }
 
