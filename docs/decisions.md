@@ -575,6 +575,10 @@ change of mind gets a new line, and the old one moves to
   `CF-Connecting-IP` Caddy hands it, so any other process on the box could
   name its own address to the rate limiter. Counted for a day first, then
   loaded only while the count is 0. As an islands app on this stack.
+  Since 2026-12-07 a drop-in for `nftables.service` loads it again after
+  the service's start, reload and stop, each a flush of every table, as
+  that app does: the boot's unit alone left the ports open until the
+  next boot.
 - 2026-11-17: **A cross-site post is refused by one extractor,
   `SameSite`,** not a check written first in each handler. The check ran
   after the body was read, so a bad body answered 422 before it, and a
