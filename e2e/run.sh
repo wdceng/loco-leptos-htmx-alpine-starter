@@ -929,8 +929,12 @@ app_lock=
 # with their pid kept, so a lane stopped by TERM ends them too; a
 # foreground child gets no signal and would run on into the lane's folder.
 tests_pid=
+driver_pid=
 stop() {
   [[ -z $tests_pid ]] || stop_tree "$tests_pid"
+  # The driver with the browser it started: the driver alone ended, a
+  # session the stopped tests left open kept its browser running.
+  [[ -z $driver_pid ]] || stop_tree "$driver_pid"
   # An app's build the lane started, stopped before its lock goes.
   if [[ -f $lane/app-build.pid ]]; then
     stop_tree "$(cat "$lane/app-build.pid")"
