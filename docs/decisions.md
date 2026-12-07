@@ -917,8 +917,13 @@ change of mind gets a new line, and the old one moves to
   up; at a change the activity marks the open page itself. The webview
   never reads the setting, and a user agent no browser sends marks
   nothing on the web. Pages carry a nonce each, so no cache serves one
-  marked page to another visitor. The iPhone's side, a Swift plugin of
-  the starter's own, is the next step. As an islands app on this stack.
+  marked page to another visitor. As an islands app on this stack. The
+  iPhone needs none of it: its WebKit draws the system font's text bolder
+  under Bold Text by itself, the page's own text with it (the Simulator's
+  Safari, Bold Text off and on, 2026-12-07), so no plugin and no word.
+  It holds while the site's text is the system font: a font of its own
+  loses it, and then the iPhone needs the app's word too, as an islands
+  app on this stack has for its Dynamic Type text.
 - 2026-10-29: **The app hands calls, mails and texts to the system.** On
   Android the webview opened a footer's phone number itself and showed
   its error page with no way back. `tauri-plugin-opener`, used from Rust
