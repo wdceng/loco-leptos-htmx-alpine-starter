@@ -579,6 +579,12 @@ change of mind gets a new line, and the old one moves to
   the service's start, reload and stop, each a flush of every table, as
   that app does: the boot's unit alone left the ports open until the
   next boot.
+- 2026-12-07: **Caddy passes `CF-Connecting-IP` on only from Cloudflare's
+  addresses** (the snippet `cloudflare_peer`, imported by every site's
+  block): from any other sender the header is taken off, so a process on
+  the box holding the origin key shares Caddy's one bucket instead of
+  naming a fresh address each request. As an islands app on this stack,
+  whose security audit that day had 200 of 200 such requests let through.
 - 2026-11-17: **A cross-site post is refused by one extractor,
   `SameSite`,** not a check written first in each handler. The check ran
   after the body was read, so a bad body answered 422 before it, and a
