@@ -289,6 +289,91 @@ async fn a_picture_the_shrink_cant_better_goes_as_it_was_and_the_last_chosen_goe
     .await;
 }
 
+/// Two forms on one page hold apart (src/islands/shrink.rs): a large
+/// picture chosen in one, then at once a small JPEG in the other, each
+/// form marked with its own run while it works, and each released by its
+/// own, the large one shrunk into its field. A run counted for the whole
+/// page left the first form held for good, its picture never put. The
+/// second form is the test's own, a copy of the avatar's field, since a
+/// page of the starter has one.
+#[tokio::test]
+async fn two_forms_shrink_and_are_released_apart() {
+    browse(|page| async move {
+        let email = mailbox("two-forms");
+        page.sign_up("Ana", &email).await?;
+        page.sign_in(&email, PASSWORD).await?;
+        page.open("/account").await?;
+        let held = page
+            .eval(
+                "const avatar = document.getElementById('avatar');
+                 const form = document.createElement('form');
+                 form.id = 'e2e-second';
+                 const field = document.createElement('input');
+                 field.type = 'file'; field.id = 'e2e-second-field';
+                 field.setAttribute('data-shrink', avatar.getAttribute('data-shrink'));
+                 field.setAttribute('data-shrink-under', avatar.getAttribute('data-shrink-under'));
+                 const button = document.createElement('button');
+                 button.type = 'submit'; button.textContent = 'Send';
+                 form.append(field, button);
+                 form.addEventListener('submit', (event) => event.preventDefault());
+                 document.querySelector('main').append(form);
+                 const picture = (width, height, type) => new Promise((done) => {
+                     const canvas = document.createElement('canvas');
+                     canvas.width = width; canvas.height = height;
+                     const drawing = canvas.getContext('2d');
+                     const noise = drawing.createImageData(width, height);
+                     for (let i = 0; i < noise.data.length; i++) {
+                         noise.data[i] = i % 4 === 3 ? 255 : (Math.random() * 256) | 0;
+                     }
+                     drawing.putImageData(noise, 0, 0);
+                     canvas.toBlob(done, type, 0.8);
+                 });
+                 const choose = (field, file) => {
+                     const chosen = new DataTransfer();
+                     chosen.items.add(file);
+                     field.files = chosen.files;
+                     field.dispatchEvent(new Event('change', { bubbles: true }));
+                 };
+                 return Promise.all([picture(2400, 1600, 'image/png'), picture(400, 300, 'image/jpeg')])
+                     .then(([large, small]) => {
+                         window.__small = small.size;
+                         choose(field, new File([large], 'large.png', { type: 'image/png' }));
+                         choose(avatar, new File([small], 'small.jpg', { type: 'image/jpeg' }));
+                         const marks = [form, avatar.form].map((held) => held.getAttribute('data-shrinking'));
+                         return { marks, disabled: [button, avatar.form.querySelector('button[type=submit]')]
+                             .map((button) => button.disabled) };
+                     })",
+            )
+            .await?;
+        page.until(
+            "both forms released, each with its own picture",
+            "const second = document.getElementById('e2e-second');
+             const avatar = document.getElementById('avatar');
+             const large = second.querySelector('input').files[0];
+             const small = avatar.files[0];
+             return !second.hasAttribute('data-shrinking') && !avatar.form.hasAttribute('data-shrinking')
+                 && !second.querySelector('button').disabled
+                 && !avatar.form.querySelector('button[type=submit]').disabled
+                 && !!large && large.name === 'large.jpg' && large.type === 'image/jpeg'
+                 && !!small && small.name === 'small.jpg' && small.size === window.__small",
+        )
+        .await?;
+        // As they worked, read right after both were chosen.
+        assert_eq!(
+            held["disabled"],
+            serde_json::json!([true, true]),
+            "both forms' buttons out of use while they work"
+        );
+        let marks = held["marks"].as_array().cloned().unwrap_or_default();
+        assert!(
+            marks.len() == 2 && marks.iter().all(Value::is_string) && marks[0] != marks[1],
+            "each form marked with a run of its own while it works: {held}"
+        );
+        Ok(())
+    })
+    .await;
+}
+
 /// A newer build's answer to a sign-in, whose post led on to a page, loads
 /// that page plainly: the post's redirect was followed, so a GET goes
 /// again, never the post (`newer_build`, src/islands.rs). The made answer
