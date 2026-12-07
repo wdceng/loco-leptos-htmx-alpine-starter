@@ -62,9 +62,11 @@ export E2E_BINDING=127.0.0.1
 # (tower-http's at debug), the rest at the lanes' info: what the scanners
 # reached, counted from server.log.
 export RUST_LOG=info,tower_http=debug
-# The site-wide bucket past what the attacks send (config/e2e.yaml); the
-# forms' own bucket stays a person's, a target of the attacks itself.
+# The site-wide bucket and the forms' own past what the attacks send
+# (config/e2e.yaml), so the forms are attacked, not answered with a 429.
+# Their limit itself is tested in tests/requests/ and the lanes.
 export E2E_RATE_BURST=100000000
+export E2E_AUTH_BURST=100000000
 ports_free "$site" "$smtp" "$web"
 if [[ -z ${E2E_BUILT:-} ]]; then
   build
