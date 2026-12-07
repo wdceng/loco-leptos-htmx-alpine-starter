@@ -62,14 +62,16 @@ settings:
   # development's 300 could run dry. The auth API keeps a person's bucket.
   # The scan raises the site's (security/scan.sh, E2E_RATE_BURST): ZAP's
   # attacks spend a lane's bucket in minutes, every request after a 429
-  # (an islands app on this stack, 2026-12-01).
+  # (an islands app on this stack, 2026-12-01). And the forms' own
+  # (E2E_AUTH_BURST): kept, it answered 1,149 of the attacks on the forms
+  # with a 429, so they were reached but barely attacked (2026-12-07).
   rate_limit:
     enable: true
     per_second: 1
     burst: <%= get_env(name="E2E_RATE_BURST", default="10000") %>
     auth:
       per_second: 1
-      burst: 30
+      burst: <%= get_env(name="E2E_AUTH_BURST", default="30") %>
   file_rate_limit:
     enable: false
   security:

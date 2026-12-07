@@ -734,6 +734,10 @@ fn the_browser_tests_run_locally_against_their_own_build() {
         settings.rate_limit.burst >= 10_000,
         "e2e: a whole run fits in the bucket"
     );
+    assert_eq!(
+        settings.rate_limit.auth.burst, 30,
+        "e2e: the forms' bucket a person's; only the scan raises it (E2E_AUTH_BURST)"
+    );
     assert!(
         !settings.security.content_security_policy.contains("ws://"),
         "e2e: no live-reload socket"
