@@ -6,7 +6,7 @@
 | 3 | `hx-sync="this:drop"`, `open = true`; `sqlx::query!` on `sql::pool`, `sql::write`; English; `paths::assets`; `src/islands.rs`, `--split`; `e2e/run.sh`, `src-tauri/*.sh`, `tools/` |
 | 4 | [docs/security.md](../docs/security.md); `Signed`, `Admin` (`src/controllers/signed.rs`); the `CrossSite` layer (`src/middleware/cross_site.rs`); `site_bucket`, `auth_bucket`, `files_bucket` |
 | 5 | `Job`, `HELPERS` (`src/islands.rs`); `$$dispose` (`public/js/htmx-islands.js`); `run.sh`, `screens.sh`, `links.sh` |
-| 6 | `public/js/htmx-islands.js`, `public/js/safe-area.js`; `hx-boost:inherited` (`src/views/layout.rs`) |
+| 6 | `public/js/htmx-islands.js`, `public/js/safe-area.js`; `hx-boost:inherited` (`src/views/layout.rs`); the data answers, `DATA_ANSWERS` in `tests/one_job.rs` (the web manifest, Loco's unmounted auth API, two files' tests as a JSON caller), no island reading JSON (`DATA_READERS`), guarded by `data_answers_stay_in_their_homes`; the full loads' home, [docs/architecture.md](../docs/architecture.md), "Moves in place" |
 | 7 | `Navigation`; `min-h-11`; `PageMeta::refused` |
 | 8 | the WASM budget: [docs/development.md](../docs/development.md), WASM size; the `hydrate` build's dependencies and `web-sys` features; `#[island(lazy)]` |
 | 9 | [docs/async.md](../docs/async.md); `hashing`; `sql::write`; `uploads::Place`, `in_turn`; spawns at boot: `maintenance.rs`, `rate_limit.rs`, `deploy_checks.rs` |
