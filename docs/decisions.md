@@ -920,7 +920,8 @@ change of mind gets a new line, and the old one moves to
   marked page to another visitor. As an islands app on this stack. The
   iPhone needs none of it: its WebKit draws the system font's text bolder
   under Bold Text by itself, the page's own text with it (the Simulator's
-  Safari, Bold Text off and on, 2026-12-07), so no plugin and no word.
+  Safari and the iPhone app, Bold Text off and on, 2026-12-07), so no
+  plugin and no word.
   It holds while the site's text is the system font: a font of its own
   loses it, and then the iPhone needs the app's word too, as an islands
   app on this stack has for its Dynamic Type text.
