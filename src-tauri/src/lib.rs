@@ -463,6 +463,44 @@ mod tests {
         );
     }
 
+    /// The text's size and Bold text followed in place, the page kept:
+    /// `fontScale` and `fontWeightAdjustment` among the activity's
+    /// `configChanges`, so Android keeps the activity, and its
+    /// `onConfigurationChanged` handing the size to the webview, which reads
+    /// it only at its making. The display size stays out: followed in place,
+    /// WebView 124 and 134 kept the old width (an islands app on this stack).
+    #[test]
+    fn android_follows_the_text_size_in_place() {
+        let manifest = include_str!("../gen/android/app/src/main/AndroidManifest.xml");
+        let changes = manifest
+            .split_once("android:configChanges=\"")
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(changes, _)| changes)
+            .unwrap_or_default();
+        for (change, kept) in [
+            ("fontScale", true),
+            ("fontWeightAdjustment", true),
+            ("density", false),
+        ] {
+            assert_eq!(
+                changes.split('|').any(|listed| listed == change),
+                kept,
+                "{change} in the activity's configChanges: {changes}"
+            );
+        }
+        let activity =
+            include_str!("../gen/android/app/src/main/java/com/example/app/MainActivity.kt");
+        let changed = activity
+            .split_once("override fun onConfigurationChanged(")
+            .and_then(|(_, rest)| rest.split_once("\n  }\n"))
+            .map(|(body, _)| body)
+            .unwrap_or_default();
+        assert!(
+            changed.contains("textZoom = (newConfig.fontScale * 100)"),
+            "onConfigurationChanged hands the webview no text size"
+        );
+    }
+
     /// The launch looks like the start page it opens on, by day and at
     /// night: Android's window and splash, and the iPhone's launch screen,
     /// in the start page's surface (`--surface`, offline/index.html, which

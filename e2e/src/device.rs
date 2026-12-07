@@ -237,6 +237,30 @@ impl Page {
             .map(drop)
     }
 
+    /// The system's font scale set to `scale`, as Settings' font size sets
+    /// it ("1.0" Android's own).
+    pub async fn font_scale(&self, scale: &str) -> WebDriverResult<()> {
+        self.on_device(&["shell", "settings", "put", "system", "font_scale", scale])
+            .await
+            .map(drop)
+    }
+
+    /// Bold text on or off, as Settings sets it (`font_weight_adjustment`:
+    /// 300 bold, 0 Android's own).
+    pub async fn bold_text(&self, on: bool) -> WebDriverResult<()> {
+        let added = if on { "300" } else { "0" };
+        self.on_device(&[
+            "shell",
+            "settings",
+            "put",
+            "secure",
+            "font_weight_adjustment",
+            added,
+        ])
+        .await
+        .map(drop)
+    }
+
     /// Whether the app's window asks for the system's buttons at the foot
     /// in their day look, dark on light (`dumpsys window`'s `apr`).
     pub async fn light_buttons(&self) -> WebDriverResult<bool> {

@@ -27,9 +27,12 @@
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <!-- A task of its own (`taskAffinity` empty): another app's activity
              cannot take the app's place in its task (task hijacking, OWASP
-             MASTG). -->
+             MASTG). The text's size and Bold text followed in place
+             (`fontScale`, `fontWeightAdjustment`): remade, the page went
+             back through the start page. The display size stays a remake
+             (MainActivity's `onDestroy`). -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|fontScale|fontWeightAdjustment"
             android:launchMode="singleTask"
             android:taskAffinity=""
             android:label="@string/main_activity_title"

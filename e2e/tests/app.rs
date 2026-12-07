@@ -3,7 +3,8 @@
 //! over to the site, another site's link leaving the app for the system
 //! while the app stays on its page (src-tauri/src/lib.rs, `destination`),
 //! the system's buttons through a day-night switch, one page left after a
-//! display-size change, and Back: the page
+//! display-size change, the page kept through the text's size and Bold
+//! text, and Back: the page
 //! before, then the app to the background. Each starts the app afresh, one
 //! of them offline, and attaches to its webview; the system's side through
 //! adb (e2e/src/device.rs). Skipped in every
@@ -142,6 +143,110 @@ async fn a_display_size_change_leaves_one_page() {
         one_page_shown(&page, "the display back").await
     })
     .await;
+}
+
+/// A line of text's height on the page, as a script's expression: a word of
+/// its own put on the page and taken off, so every page has one.
+const TEXT_LINE: &str = "(() => {
+    const line = document.createElement('span');
+    line.textContent = 'Ag';
+    document.body.append(line);
+    const height = line.getBoundingClientRect().height;
+    line.remove();
+    return height;
+})()";
+
+/// A change of the system's text size keeps the page and follows it (the
+/// manifest's `fontScale`, MainActivity's `onConfigurationChanged` setting
+/// the webview's text zoom): larger, then back to Android's own, and after
+/// each the same process and page, a line of text taller, then its own
+/// height again. Android's own size whatever happened.
+#[tokio::test]
+async fn a_text_size_change_keeps_the_page() {
+    browse_app(|page| async move {
+        page.app_arrives("/").await?;
+        settled(&page).await?;
+        page.mark().await?;
+        let pid = page.app_pid().await?;
+        let plain = page.eval(&format!("return {TEXT_LINE}")).await?;
+        let plain = plain.as_f64().unwrap_or_default();
+        let larger = async {
+            page.font_scale("1.3").await?;
+            let grown = format!("height > {plain} + 1");
+            kept_in_place(&page, "the text larger", pid.as_deref(), &grown).await
+        }
+        .await;
+        let restored = page.font_scale("1.0").await;
+        larger?;
+        restored?;
+        let back = format!("Math.abs(height - {plain}) < 0.5");
+        kept_in_place(&page, "the text back", pid.as_deref(), &back).await
+    })
+    .await;
+}
+
+/// A change of the system's Bold text keeps the page (the manifest's
+/// `fontWeightAdjustment`; the webview never reads it): on, then off, the
+/// same process and page after each. Off whatever happened.
+#[tokio::test]
+async fn a_bold_text_change_keeps_the_page() {
+    browse_app(|page| async move {
+        page.app_arrives("/").await?;
+        settled(&page).await?;
+        page.mark().await?;
+        let pid = page.app_pid().await?;
+        let bold = async {
+            page.bold_text(true).await?;
+            kept_in_place(&page, "Bold text on", pid.as_deref(), "true").await
+        }
+        .await;
+        let restored = page.bold_text(false).await;
+        bold?;
+        restored?;
+        kept_in_place(&page, "Bold text off", pid.as_deref(), "true").await
+    })
+    .await;
+}
+
+/// Android's own text size and Bold text off before a test changes them,
+/// a moment given to follow: a test ended by a failure sets them back last,
+/// and the lane's emulator stopped right after kept the changed one
+/// (Android writes its settings to disk a moment later; a text size of 1.3
+/// left behind failed every later run, 2026-12-07).
+async fn settled(page: &Page) -> WebDriverResult<()> {
+    page.font_scale("1.0").await?;
+    page.bold_text(false).await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    Ok(())
+}
+
+/// The page kept through `after`: a moment for a remake to show, then one
+/// page in the app, the app's process still `pid`, and within 10 s the page
+/// the one marked, its line of text's `height` as `followed` says.
+async fn kept_in_place(
+    page: &Page,
+    after: &str,
+    pid: Option<&str>,
+    followed: &str,
+) -> WebDriverResult<()> {
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    one_page_shown(page, after).await?;
+    let now = page.app_pid().await?;
+    if pid.is_none() || now.as_deref() != pid {
+        return Err(WebDriverError::FatalError(format!(
+            "the app's process {pid:?} before {after}, {now:?} after"
+        )));
+    }
+    page.until_saying(
+        &format!("the page in place after {after}"),
+        &format!("const height = {TEXT_LINE}; return window.__e2eMark === true && ({followed})"),
+        Some(&format!(
+            "return {{ at: location.href, in_place: window.__e2eMark === true, line: {TEXT_LINE},
+                      wanted: {followed:?} }}"
+        )),
+        Duration::from_secs(10),
+    )
+    .await
 }
 
 /// One page in the app, shown, within 20 s, the driver moved onto it. The
