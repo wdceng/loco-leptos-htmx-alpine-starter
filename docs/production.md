@@ -464,8 +464,9 @@ The origin key (below) must exist on the box and in the domain's Cloudflare
 zone first, or Caddy drops every request.
 
 The shared `/etc/caddy/Caddyfile` starts with this, once per server: the
-global block ("Caddy's admin socket" and "Caddy's log", below) and the
-origin key's snippet ("The origin key", below). A site's block goes below
+global block ("Caddy's admin socket" and "Caddy's log", below), the
+origin key's snippet ("The origin key", below) and Cloudflare's
+addresses' ("Cloudflare's addresses", below). A site's block goes below
 it, never above:
 
 ```text
@@ -479,6 +480,7 @@ it, never above:
 }
 
 import /etc/caddy/origin-check.caddy
+import /etc/caddy/cloudflare-peer.caddy
 ```
 
 Add this block to `/etc/caddy/Caddyfile`. Never replace the file, other
@@ -492,6 +494,7 @@ ssh <server> -t "nano /etc/caddy/Caddyfile"
 ```text
 <domain>:80, <domain>:443, www.<domain>:80, www.<domain>:443 {
         import origin_check
+        import cloudflare_peer
         @www host www.<domain>
         redir @www https://<domain>{uri} permanent
         reverse_proxy 127.0.0.1:5150 {
@@ -622,6 +625,91 @@ ssh <server> "caddy validate --config /etc/caddy/Caddyfile && systemctl reload c
 
 - **Never grep Caddy's journal for a header and print the lines.** Before
   this change they hold the key. Count them (`grep -c`).
+
+### Cloudflare's addresses
+
+Once per server, for every site on it: the app keys each visitor on the
+`CF-Connecting-IP` Caddy hands it, and Caddy passes that header on from
+any sender, so a process on the box holding the origin key can send each
+request with a made-up address and a fresh bucket (an islands app on this
+stack's security audit, 2026-12-07: 200 of 200 let through). The snippet
+`cloudflare_peer`, which every site's block imports under `origin_check`
+(Step 4), takes the header off any request not from Cloudflare's
+addresses: the app then keys it on Caddy's own address, one bucket for
+all, and real visitors are untouched.
+
+Check its mode, `644 root:root`:
+
+```bash
+ssh <server> "stat -c '%a %U:%G' /etc/caddy/cloudflare-peer.caddy"
+```
+
+Its list against Cloudflare's, from the Mac; it prints
+`cloudflare-peer.caddy: in step`, otherwise the ranges that differ:
+
+```bash
+diff <(ssh <server> "grep -Eo '[0-9a-f:.]+/[0-9]+' /etc/caddy/cloudflare-peer.caddy" | sort) <({ curl -sf https://www.cloudflare.com/ips-v4/; echo; curl -sf https://www.cloudflare.com/ips-v6/; echo; } | grep . | sort) && echo "cloudflare-peer.caddy: in step"
+```
+
+The hosts whose block imports it:
+
+```bash
+ssh <server> "grep -E '^[a-z]|import cloudflare_peer' /etc/caddy/Caddyfile | grep -B1 'import cloudflare_peer' | grep '^[a-z]' | cut -d: -f1"
+```
+
+On a box without it, the file:
+
+```bash
+ssh <server> -t "nano /etc/caddy/cloudflare-peer.caddy"
+```
+
+Its text, Cloudflare's lists as cloudflare.com/ips gives them (read
+2026-12-07):
+
+```text
+# Cloudflare's addresses, the same list as the firewall's
+# Any other peer loses CF-Connecting-IP: the app keys it on Caddy's own address, one bucket for all
+(cloudflare_peer) {
+	@not_cloudflare not remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+	request_header @not_cloudflare -CF-Connecting-IP
+}
+```
+
+Then its import under the origin key's at the top of the Caddyfile, and
+`import cloudflare_peer` in each of the app's blocks (Step 4):
+
+```bash
+ssh <server> -t "nano /etc/caddy/Caddyfile"
+```
+
+Check and reload, only while Caddy can read the file:
+
+```bash
+ssh <server> "runuser -u caddy -- test -r /etc/caddy/cloudflare-peer.caddy && caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
+```
+
+The proof: 200 requests through Caddy from the box, the key on stdin,
+each with a different made-up `CF-Connecting-IP`, all in Caddy's one
+bucket of 120, so `429`s among the answers (before the change, every one
+`200`). The box's own checks wait two minutes after it, the bucket
+refilling:
+
+```bash
+ssh <server> 'K=$(grep -o "[0-9a-f]\{64\}" /etc/caddy/origin-check.caddy); for i in $(seq 1 200); do printf "X-Origin-Key: %s\nCF-Connecting-IP: 203.0.113.%s\n" "$K" "$i" | curl -sk -m 5 --resolve <domain>:443:127.0.0.1 -H @- -o /dev/null -w "%{http_code}\n" https://<domain>/robots.txt; done | sort | uniq -c'
+```
+
+- **Never delete or rename `/etc/caddy/cloudflare-peer.caddy` while the
+  Caddyfile imports it.** Caddy then refuses to start, and every site on
+  the box with it.
+- **The file and the firewall hold the same list.** A change to
+  Cloudflare's goes into the file first, then the firewall ("Firewall",
+  below), then the list's check above; a range the firewall lets in and
+  the file lacks puts all its visitors in one bucket.
+- A request without the header never fails: the app puts it in the one
+  shared bucket (`src/middleware/rate_limit.rs`).
+- **Only if something breaks, never after a good check:** take
+  `import cloudflare_peer` out of the app's blocks, then the check and
+  reload line above.
 
 ### The app's ports on loopback
 
@@ -760,7 +848,9 @@ ssh <server> 'journalctl -u ssh --since -1day --no-pager | grep -ciE "invalid us
 - **A new address at home locks SSH out.** Change the rule from your
   provider's web console, which works from anywhere.
 - Shared box? Every site on it now needs Cloudflare in front.
-- Cloudflare's list rarely changes. If it does, run the loop again.
+- Cloudflare's list rarely changes. If it does, change
+  `/etc/caddy/cloudflare-peer.caddy` first ("Cloudflare's addresses"),
+  then run the loop again.
 
 ## Log retention (once per server)
 
@@ -1069,7 +1159,7 @@ client that sends none shares Caddy's. The limiter also refuses to start a
 deployed environment keyed on the TCP peer, which behind a proxy is the
 proxy.
 
-- Leave out the firewall loop, `import origin_check` and the `header_up`
+- Leave out the firewall loop, both snippets' imports and the `header_up`
   line.
 - Leave out the two `:80` addresses: Caddy then answers `http://` itself
   with a redirect to https, the address search engines keep. Go-live step

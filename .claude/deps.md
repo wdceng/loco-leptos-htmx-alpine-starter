@@ -28,7 +28,8 @@ In `.cargo/audit.toml`, each with its reason:
 
 In npm, which has no ignore file, so `npm audit`'s line stays red until it ends:
 
-- GHSA-ghv9-86vm-4v8m, `cross-spawn` 7.0.6 (via ESLint, a lint tool alone): a command injection on Windows through a batch file. Our lint runs on Macs and spawns no batch file. Ends with 7.1.0 (released 2026-11-28, qualifies 2026-12-12).
+- GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, `cross-spawn` 7.0.6 (via ESLint, a lint tool alone): command and argument injection on Windows. Our lint runs on Macs and spawns no batch file. Ends with 7.1.1 (released 2026-11-28, qualifies 2026-12-12).
+- GHSA-3924-r96c-gp9w, `minimatch` 11.0.8 (via ESLint), low: a proto key bypasses its shared cache's weighting. The lint matches our own file patterns alone. Ends with 11.0.10 (released 2026-11-30, qualifies 2026-12-14).
 
 ## Workarounds
 

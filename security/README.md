@@ -11,7 +11,7 @@ security/scan.sh
 | File | What it is |
 |---|---|
 | `scan.sh` | a throwaway site on 5181, started as a browser lane's (`e2e/lib/site.sh`), an admin made and signed in, then ZAP's plan and Nuclei against it, then our own forged posts |
-| `zap.yaml` | ZAP's plan (its Automation Framework): signed in as the admin, the paths that would end the session left out, the classic spider and a browser's, the passive rules, the active scan's attacks (default policy, 30 min at most); each rule decided with its reason, FAIL what the site must never answer, a false positive where an alert is false, IGNORE where it is true and decided |
+| `zap.yaml` | ZAP's plan (its Automation Framework): signed in as the admin, the paths that would end the session left out, the signed-out pages and their forms sent first (a signed-in visitor's `/login` links none), the classic spider and a browser's, the passive rules, the active scan's attacks (default policy, 30 min at most); each rule decided with its reason, FAIL what the site must never answer, a false positive where an alert is false, IGNORE where it is true and decided |
 | `nuclei.yaml` | Nuclei's options (`-config`): the HTTP templates alone, no update check, no interactsh, the dos and fuzz tags and the templates' own default list out, a 20 s timeout, each template left out with its reason; signed out |
 
 - **The sign-in:** the admin signed up through the form and made an admin in the database, as the browser tests make theirs (`user:create` sends its mail from a job its process ends before), then signed in as a person is: the welcome mail's link pressed, the password, the mailed code, each mail read from the run's Mailpit. ZAP puts its `session` cookie on every request (`ZAP_AUTH_HEADER`).

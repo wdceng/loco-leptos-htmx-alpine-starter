@@ -99,7 +99,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("com.google.android.material:material:1.14.0")
-    implementation("androidx.lifecycle:lifecycle-process:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
     // Tauri's template's JUnit and Espresso left out: the app has no
     // Kotlin tests of its own; its lanes test it (e2e/tests/app.rs).
 }

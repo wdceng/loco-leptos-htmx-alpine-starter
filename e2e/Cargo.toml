@@ -34,7 +34,7 @@ thirtyfour = { version = "0.38.3", default-features = false, features = [
   "bidi",
 ] }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time", "process"] }
-serde_json = { version = "1.0.154" }
+serde_json = { version = "1.0.157" }
 # DevTools' and BiDi's events as a stream. In the tree through thirtyfour.
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # The method of Edge's DevTools command over HTTP, which thirtyfour's own

@@ -6,6 +6,12 @@ change of mind gets a new line, and the old one moves to
 
 ## Stack
 
+- 2026-12-07: **A hypermedia-driven application (HDA), a boosted MPA:**
+  the server draws every page whole, htmx moves between them and swaps
+  parts of them in place, Alpine keeps small state in the browser, and
+  Leptos islands do only what neither can. The name for what the starter
+  was already built as, so every doc calls it one thing (the maintainer's
+  call).
 - 2026-12-02: **Async work has one reference,** `docs/async.md`: Tokio's
   tools, each for its job, where the starter uses each, and the gotchas;
   the review's async pass reads it. As an islands app on this stack keeps
@@ -451,6 +457,12 @@ change of mind gets a new line, and the old one moves to
   its id. The cost: below Chrome 135, Firefox 144 and Safari 26.2, the
   low bar included, a dialog opens only once the WASM runs. As an islands
   app on this stack.
+- 2026-12-07: **A dialog whose form was refused opens again by itself,**
+  its line and the refused field in it, focused: the account's deletion
+  sent after its fifteen minutes ran out asked for the password in a form
+  drawn on the page in the dialog's place (the whole project's review). Drawn with `data-reopen` and opened by
+  `Navigation`'s `dialogs` as the answer arrives, never by Alpine, so
+  dialogs keep their one opener.
 - 2026-11-17: **The islands script hands htmx every link and form put in
   later**, not only `hx-*` (`public/js/htmx-islands.js`): htmx 4 watches
   nothing and boosts a link or form only when it processes it, so one an
@@ -579,6 +591,12 @@ change of mind gets a new line, and the old one moves to
   the service's start, reload and stop, each a flush of every table, as
   that app does: the boot's unit alone left the ports open until the
   next boot.
+- 2026-12-07: **Caddy passes `CF-Connecting-IP` on only from Cloudflare's
+  addresses** (the snippet `cloudflare_peer`, imported by every site's
+  block): from any other sender the header is taken off, so a process on
+  the box holding the origin key shares Caddy's one bucket instead of
+  naming a fresh address each request. As an islands app on this stack,
+  whose security audit that day had 200 of 200 such requests let through.
 - 2026-11-17: **A cross-site post is refused by one extractor,
   `SameSite`,** not a check written first in each handler. The check ran
   after the body was read, so a bad body answered 422 before it, and a
@@ -805,8 +823,9 @@ change of mind gets a new line, and the old one moves to
   that fix is two weeks old. As an islands app on this stack.
 - 2026-11-29: **npm's packages under two weeks held by `overrides`**
   (`package.json`): npm has no age rule, so a fresh install would take
-  brace-expansion 5.1.0 (2026-11-23); held at 5.0.13, dropped once 5.1.0
-  is two weeks old. As an islands app on this stack.
+  brace-expansion 5.1.0 (2026-11-23); held at 5.0.13. On 2026-12-07,
+  5.1.0 two weeks old, held at 5.1.0, since dropping the override would
+  take 5.1.4 of that day. As an islands app on this stack.
 - 2026-10-03: **Generators run in a scratch `git worktree`**, their files
   brought over with editing tools, so every change shows as a diff.
 - 2026-10-05: **The maintainer commits:**

@@ -68,9 +68,10 @@ doing one thing.
 
 ## Islands, htmx and Alpine
 
-- **htmx for what needs the server, Alpine's CSP build for small page
-  state, an island only for what neither can.** Links and forms stay
-  plain (`href`, `action`); the shell's `#page` boosts them.
+- **A hypermedia-driven application, a boosted MPA (README.md): htmx
+  for what needs the server, Alpine's CSP build for small page state, an
+  island only for what neither can.** Links and forms stay plain;
+  `#page` boosts them.
 - **No `hx-on`, no full Alpine:** both need `'unsafe-eval'`, which the CSP
   refuses (`tests/config.rs`). No site JavaScript beyond two
   helpers in `public/js/` (`src/paths.rs` tests it).

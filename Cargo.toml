@@ -69,7 +69,7 @@ tracing-subscriber = { version = "0.3.23", features = [
   "json",
 ], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154" }
+serde_json = { version = "1.0.157" }
 
 # Database and the typed API contract. All server only: none of these build
 # for wasm32. SQLite in every environment, on the server one file in the
@@ -330,7 +330,7 @@ serde_yaml = { version = "0.9.34" }
 # The links and llms.txt tests read addresses out of rendered pages. Loco's
 # starter declared it for the magic link's allowed domains; the app itself
 # no longer uses it.
-regex = { version = "1.13.1" }
+regex = { version = "1.13.2" }
 # The page request's one way (`WantsPage`, tests/requests/prepare_data.rs)
 # names its request type. Already in the tree through loco-rs's
 # `testing-core`; same version.

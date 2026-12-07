@@ -59,6 +59,20 @@ pub(super) fn pressed(ev: &web_sys::Event) {
     }
 }
 
+/// A dialog the page drew to open as it arrives (`data-reopen`, the
+/// `Dialog`'s `opened`: its form refused) shown modal, the browser's own
+/// focus then on its `[autofocus]` field, the refused one.
+pub(super) fn reopen() {
+    if let Some(dialog) = document()
+        .query_selector("dialog[data-reopen]:not([open])")
+        .ok()
+        .flatten()
+        .and_then(|dialog| dialog.dyn_into::<web_sys::HtmlDialogElement>().ok())
+    {
+        let _ = dialog.show_modal();
+    }
+}
+
 /// `dialog` shown modal from its top, the focus on its Cancel, moved
 /// without scrolling.
 fn show(dialog: &web_sys::HtmlDialogElement) {

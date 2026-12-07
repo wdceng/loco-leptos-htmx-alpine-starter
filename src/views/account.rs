@@ -289,32 +289,22 @@ pub fn AccountPage(
         <p class=LEAD>
             "Your account and everything signed in with it are gone, at once and for good."
         </p>
-        // Refused, the form stands on the page with its line and the focus
-        // in its field; a dialog drawn open would not be modal.
-        {if delete_refused {
-            view! {
-                <ProblemLine id=DELETE_PROBLEM problem=delete_problem />
-                <DeleteForm proven refused=true in_dialog=false />
-            }
-                .into_any()
-        } else {
-            view! {
-                <button type="button" {..opens(DELETE_DIALOG)} class=DANGER_BUTTON>
-                    "Delete my account"
-                </button>
-                <Dialog id=DELETE_DIALOG title="Delete your account?">
-                    <DeleteForm proven refused=false in_dialog=true />
-                </Dialog>
-            }
-                .into_any()
-        }}
+        <button type="button" {..opens(DELETE_DIALOG)} class=DANGER_BUTTON>
+            "Delete my account"
+        </button>
+        // Refused, the dialog opens again as the page arrives, its line
+        // above the form and the focus in its field.
+        <Dialog id=DELETE_DIALOG title="Delete your account?" opened=delete_refused>
+            <ProblemLine id=DELETE_PROBLEM problem=delete_problem />
+            <DeleteForm proven refused=delete_refused />
+        </Dialog>
     }
 }
 
 /// The deletion's form: the password unless the session is `proven`, the
-/// field `refused` and focused after a refusal; Cancel `in_dialog` alone.
+/// field `refused` and focused after a refusal.
 #[component]
-fn DeleteForm(proven: bool, refused: bool, in_dialog: bool) -> impl IntoView {
+fn DeleteForm(proven: bool, refused: bool) -> impl IntoView {
     view! {
         <BusyForm action=DELETE class=FORM>
             {(!proven)
@@ -350,7 +340,7 @@ fn DeleteForm(proven: bool, refused: bool, in_dialog: bool) -> impl IntoView {
                 <button type="submit" class=DANGER_BUTTON>
                     "Delete it for good"
                 </button>
-                {in_dialog.then(|| view! { <DialogCancel target=DELETE_DIALOG /> })}
+                <DialogCancel target=DELETE_DIALOG />
             </div>
         </BusyForm>
     }
