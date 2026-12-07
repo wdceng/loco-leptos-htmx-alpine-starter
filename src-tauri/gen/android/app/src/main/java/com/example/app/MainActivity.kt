@@ -101,13 +101,17 @@ class MainActivity : TauriActivity() {
     super.setContentView(layout)
   }
 
-  // A turn or a day-night switch: androidx sets the system's bars for the
-  // scheme, the status bar's icons too. Those are set back from the colour
-  // already shown at once (a turn at night left light icons on the white
-  // page), then from the page once the webview has taken its new size and
-  // scheme.
+  // A turn, a day-night switch, the text's size or Bold text: androidx sets
+  // the system's bars for the scheme, the status bar's icons too. Those are
+  // set back from the colour already shown at once (a turn at night left
+  // light icons on the white page), then from the page once the webview has
+  // taken its new size and scheme.
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
+    // The text's size followed in place (the manifest's `fontScale`): the
+    // webview reads it only at its making (Chromium's `AwSettings`). Bold
+    // text it never reads; kept in place, the page stays.
+    webView?.settings?.textZoom = (newConfig.fontScale * 100).toInt()
     window.decorView.post { iconsForColor() }
     webView?.postDelayed({ paintStatusBar() }, RESETTLE_MS)
   }
