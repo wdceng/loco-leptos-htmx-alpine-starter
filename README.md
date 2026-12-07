@@ -15,11 +15,11 @@
 ## Introduction
 
 A hypermedia-driven application (HDA), a boosted MPA: the server draws
-every page whole, htmx moves between them and swaps parts of them in
+every page whole, htmx moves between them and swaps their region in
 place, so the site feels like one app; Alpine keeps small state in the
-browser, and Leptos islands do only what neither can (the maintainer's
-call, 2026-12-07). Also as an app for iPhone, iPad, Android, Windows,
-macOS and Linux. Made to be built with AI.
+browser, and Leptos islands do only what neither can. Also as an app for
+iPhone, iPad, Android, Windows, macOS and Linux. Made to be built with
+AI.
 
 Leptos in place of Loco's templates: pages rendered on the server, islands
 in WASM, htmx and Alpine on top as attributes in the Leptos views: no
