@@ -29,6 +29,14 @@ exclude-tags:
 # the default 10 s; the site's own limit is 15 s (timeout_request).
 timeout: 20
 
+# A host dropped from the scan after 100 network errors, not the default
+# 30: a few of its 17,000 requests time out in Docker's port proxy while
+# the site answers the rest at once (145 a second, its slowest 40 ms), and
+# 30 dropped the site in 3 of 4 scans of 2026-12-07, a minute in; at 100
+# the whole scan ran (the probe of that day; Nuclei's mass-scanning docs,
+# `-mhe`). A site really down still drops, and scan.sh says so.
+max-host-error: 100
+
 exclude-id:
   # It flags 'wasm-unsafe-eval', which the islands' WASM needs; the CSP is
   # pinned per environment by tests/config.rs, no 'unsafe-inline' or

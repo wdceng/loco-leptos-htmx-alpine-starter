@@ -6,6 +6,13 @@ change of mind gets a new line, and the old one moves to
 
 ## Stack
 
+- 2026-12-07: **The scan gives a verdict:** its forms' own bucket raised
+  for the run (`E2E_AUTH_BURST`), since kept it answered 1,149 of ZAP's
+  attacks on the forms with a 429; and Nuclei drops a host after 100
+  network errors, not 30 (`security/nuclei.yaml`), since a few timeouts in
+  Docker's port proxy dropped the site in 3 of 4 scans while it answered
+  the rest at once. The forms' limit itself stays tested by the request
+  tests.
 - 2026-12-07: **A hypermedia-driven application (HDA), a boosted MPA:**
   the server draws every page whole, htmx moves between them and swaps
   parts of them in place, Alpine keeps small state in the browser, and
