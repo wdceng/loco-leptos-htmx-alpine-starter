@@ -22,7 +22,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E1t1 | Merged | Gradle 9.9.2 (four High advisories), AGP 9.3.3, uuid 1.29.2 | 2f26572 |
 | E1t1s2 | Merged | uuid 1.29.3, two weeks old on 2026-12-01, in both locks that hold it | 66c4ee0 |
 | E1t2 | Merged | `brace-expansion` held at 5.0.13 by an npm override until 5.1.0 is two weeks old | ed605d3 |
-| E1t2s2 | Waiting | The override dropped, 5.1.0 two weeks old on 2026-12-07; merged through `e2-upkeep`, the epic's branch deleted 2026-12-03 | |
+| E1t2s2 | Testing | The override at 5.1.0, two weeks old on 2026-12-07, not dropped: npm would take 5.1.4 of that day; cross-spawn's two new advisories and minimatch's low one on the dependency list; merged through `e2-upkeep`, the epic's branch deleted 2026-12-03 | |
 | E1t3 | Merged | Each indexable page its own absolute canonical; the 192px icon linked | 091ab7b |
 | E1t3s2 | Merged | After a move in place and after Back, the head's canonical and `og:url` the page shown, not the first one loaded: htmx's partials, from an islands app on this stack (2026-11-30) | 817052d |
 | E1t3s3 | Merged | No empty `<!>` in the head after a move to a page with no canonical, the partial's exact content tested, and a guard: the canonical and `og:url` written in the layout alone (2026-12-01) | a620750 |
