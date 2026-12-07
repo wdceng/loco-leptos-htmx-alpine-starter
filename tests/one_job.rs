@@ -1176,3 +1176,43 @@ fn every_browser_lane_has_its_own_profile() {
         "e2e/run.sh's lanes and e2e/.config/nextest.toml's profiles"
     );
 }
+
+/// The files that may answer data, JSON or the manifest's, each for its
+/// reason: the web manifest the browser asks for, Loco's auth API (not
+/// mounted), and two whose tests ask as a JSON caller would, to prove it
+/// gets no page (the maintainer's call, 2026-12-07; `/review`, pass 6).
+const DATA_ANSWERS: [&str; 4] = [
+    "controllers/manifest.rs",
+    "controllers/auth.rs",
+    "middleware/error_page.rs",
+    "controllers/signed.rs",
+];
+
+/// The islands that read JSON: none, the server's pages carry what they
+/// draw.
+const DATA_READERS: [&str; 0] = [];
+
+/// The server answers a page, which the browser swaps in, and data only
+/// where a browser's or a platform's API asks for it: a hypermedia-driven
+/// application (README.md). As an islands app on this stack guards its own.
+#[test]
+fn data_answers_stay_in_their_homes() {
+    let mut found: Vec<String> = [
+        "format::json",
+        "Json<",
+        "Json(",
+        "application/json",
+        "manifest+json",
+    ]
+    .iter()
+    .flat_map(|pattern| outside_home(pattern, &DATA_ANSWERS))
+    .collect();
+    found.extend(["JSON::parse", ".json()"].iter().flat_map(|pattern| {
+        outside_home(pattern, &[&DATA_ANSWERS[..], &DATA_READERS[..]].concat())
+    }));
+    assert!(
+        found.is_empty(),
+        "data where a page would do; answer HTML, or add the file to `DATA_ANSWERS` or `DATA_READERS` with its reason:\n{}",
+        found.join("\n")
+    );
+}
