@@ -104,13 +104,30 @@ impl Page {
     /// admin comes from the command line, whose task's mail would leave
     /// with its process.
     pub async fn make_admin(&self, email: &str) -> WebDriverResult<()> {
-        let database = format!("{}/app_e2e.sqlite", self.dir);
-        let sql = format!(
+        self.sql(&format!(
             "UPDATE users SET role = 'admin' WHERE email = '{}'",
             email.replace('\'', "''")
-        );
+        ))
+        .await
+    }
+
+    /// The sign-ins of `email` proved long ago, as after the fifteen minutes
+    /// a deletion goes without the password (models/sessions.rs, `proven`),
+    /// in the lane's database.
+    pub async fn proof_run_out(&self, email: &str) -> WebDriverResult<()> {
+        self.sql(&format!(
+            "UPDATE sessions SET proven_at = '2026-01-01T00:00:00+00:00' \
+             WHERE user_id = (SELECT id FROM users WHERE email = '{}')",
+            email.replace('\'', "''")
+        ))
+        .await
+    }
+
+    /// `sql` run on the lane's database (`E2E_DIR`, config/e2e.yaml).
+    async fn sql(&self, sql: &str) -> WebDriverResult<()> {
+        let database = format!("{}/app_e2e.sqlite", self.dir);
         let out = tokio::process::Command::new("sqlite3")
-            .args([&database, &sql])
+            .args([database.as_str(), sql])
             .output()
             .await
             .map_err(|e| WebDriverError::RequestFailed(format!("sqlite3: {e}")))?;

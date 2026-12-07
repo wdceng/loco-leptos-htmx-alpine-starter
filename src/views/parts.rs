@@ -62,17 +62,26 @@ fn commands(dialog: String, command: &'static str) -> Vec<AnyAttribute> {
 /// button when the keyboard opened it (Safari focuses no button a press
 /// opened, so there it goes back to the page). No
 /// `autofocus` inside: htmx focuses the first `[autofocus]` a swap brings,
-/// a closed dialog's included.
+/// a closed dialog's included. `opened`, it opens modal as the page
+/// arrives (`data-reopen`, islands/dialogs.rs), as after its form was
+/// refused, the focus then on its `[autofocus]` field.
 #[component]
 pub fn Dialog(
     #[prop(into)] id: String,
     #[prop(into)] title: String,
+    #[prop(optional)] opened: bool,
     children: Children,
 ) -> impl IntoView {
     let heading = format!("{id}-title");
     let labelled_by = heading.clone();
     view! {
-        <dialog id=id closedby="any" aria-labelledby=labelled_by class=DIALOG>
+        <dialog
+            id=id
+            closedby="any"
+            aria-labelledby=labelled_by
+            data-reopen=opened.then_some("")
+            class=DIALOG
+        >
             <h2 id=heading class=DIALOG_TITLE>
                 {title}
             </h2>
