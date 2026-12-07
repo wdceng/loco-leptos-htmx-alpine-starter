@@ -26,6 +26,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Render a page | `render_page` (CSP nonce, shell, status) | `src/render.rs` |
 | Whether a request asks for a page or a plain answer (`Accept` names HTML): the not-found page, the error pages. Guarded | `accepts_html` | `src/render.rs` |
 | The document around every page: head, header, footer, skip link | `shell` | `src/views/layout.rs` |
+| The system's Bold text on the page: the app's word read once, one mark on `<html>`, every weight a step up. Guarded (`bold_text_steps_every_weight_the_views_use`) | `BOLD_TEXT_AGENT`, `data-bold-text`, `:root[data-bold-text]` | `src/views/layout.rs`, `src/render.rs`, `style/tailwind.css`, Android's `MainActivity.kt` |
 | A page's language, title, description, robots tag, canonical address, structured data, and whether it knows its visitor is signed in (the header's sign-in left out) | `PageMeta` | `src/views/layout.rs` |
 | A page's address in the head, its canonical and `og:url`, and after a move in place the same, carried by htmx's partials. Guarded | `page_address`, `moved_head`; never a script of ours | `src/views/layout.rs` |
 | A link preview (Open Graph, X's card): every page's, from the shell | `shell` with `Address`; the picture `OG_IMAGE`, the language `OG_LOCALE` | `src/views/layout.rs` |

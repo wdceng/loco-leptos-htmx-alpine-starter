@@ -2,6 +2,7 @@ package com.example.app
 
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.view.View
@@ -36,8 +37,11 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
   }
 
+  // Bold text's word on the webview's user agent from its first page, by
+  // which the site draws its text a step bolder (BOLD_TEXT_AGENT).
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
+    webView.settings.userAgentString = boldAgent(webView.settings.userAgentString, resources.configuration)
   }
 
   // Back with no page left to go back to: the app goes to the background,
@@ -110,10 +114,33 @@ class MainActivity : TauriActivity() {
     super.onConfigurationChanged(newConfig)
     // The text's size followed in place (the manifest's `fontScale`): the
     // webview reads it only at its making (Chromium's `AwSettings`). Bold
-    // text it never reads; kept in place, the page stays.
-    webView?.settings?.textZoom = (newConfig.fontScale * 100).toInt()
+    // text it never reads: its word on the user agent for the next pages,
+    // and the open page marked at once, since a move in place keeps <html>.
+    webView?.let { view ->
+      view.settings.textZoom = (newConfig.fontScale * 100).toInt()
+      view.settings.userAgentString = boldAgent(view.settings.userAgentString, newConfig)
+      view.evaluateJavascript(
+        "document.documentElement.toggleAttribute('data-bold-text', ${bold(newConfig)})",
+        null,
+      )
+    }
     window.decorView.post { iconsForColor() }
     webView?.postDelayed({ paintStatusBar() }, RESETTLE_MS)
+  }
+
+  // Whether the phone's Bold text is on: Android adds 300 to the text's
+  // weight then (`fontWeightAdjustment`, Android 12 on), none before.
+  private fun bold(config: Configuration): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    val adjustment = config.fontWeightAdjustment
+    return adjustment != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED && adjustment >= BOLD_ADJUSTMENT
+  }
+
+  // The user agent `agent` with Bold text's word at its end as `config`
+  // says, the rest kept (the site's `BOLD_TEXT_AGENT`, src/views/layout.rs).
+  private fun boldAgent(agent: String, config: Configuration): String {
+    val plain = agent.replace(BOLD_TEXT_AGENT, "")
+    return if (bold(config)) plain + BOLD_TEXT_AGENT else plain
   }
 
   // The clock and icons dark on a light colour and light on a dark one,
@@ -144,6 +171,8 @@ class MainActivity : TauriActivity() {
 
   private companion object {
     const val RESETTLE_MS = 300L
+    const val BOLD_TEXT_AGENT = " app-bold-text"
+    const val BOLD_ADJUSTMENT = 300
     const val THEME_COLOR =
       "(() => { for (const tag of document.querySelectorAll('meta[name=\"theme-color\"]')) " +
         "{ if (!tag.media || matchMedia(tag.media).matches) return tag.content; } return null; })()"

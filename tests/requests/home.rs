@@ -4,7 +4,7 @@ use app::{
     paths::assets::{favicon::ANDROID_CHROME_192X192_PNG, js::SAFE_AREA_JS},
     views::{
         home::TAGLINE,
-        layout::{APP_NAME, OG_LOCALE},
+        layout::{APP_NAME, BOLD_TEXT_AGENT, OG_LOCALE},
     },
 };
 use chrono::Datelike;
@@ -523,6 +523,40 @@ async fn the_page_reaches_the_glass_and_marks_its_safe_side_first() {
             .find(r#"<link rel="stylesheet""#)
             .expect("the stylesheet");
         assert!(at < stylesheet, "the helper after the stylesheet:\n{page}");
+    })
+    .await;
+}
+
+/// The phone app's word for Bold text at the end of its user agent marks
+/// the page's `<html>` (`data-bold-text`), its text then a step bolder; a
+/// browser's page, or the word anywhere else, carries no mark.
+#[tokio::test]
+#[serial]
+async fn the_apps_bold_text_marks_the_page() {
+    request::<App, _, _>(|request, _ctx| async move {
+        const ANDROID: &str =
+            "Mozilla/5.0 (Linux; Android 17; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0 Mobile Safari/537.36";
+        for (agent, marked) in [
+            (format!("{ANDROID}{BOLD_TEXT_AGENT}"), true),
+            (ANDROID.to_owned(), false),
+            (format!("{ANDROID}{BOLD_TEXT_AGENT} more"), false),
+        ] {
+            let page = request
+                .get("/")
+                .add_header("user-agent", agent.clone())
+                .await
+                .text();
+            let html = page
+                .split("<html")
+                .nth(1)
+                .and_then(|rest| rest.split('>').next())
+                .unwrap_or_default();
+            assert_eq!(
+                html.contains(r#"data-bold-text="""#),
+                marked,
+                "{agent}: <html{html}>"
+            );
+        }
     })
     .await;
 }
