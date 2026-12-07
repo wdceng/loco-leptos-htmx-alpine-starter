@@ -59,6 +59,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t15 | Merged | The utilities and offsites lists (`.claude/utilities.md`, `.claude/offsites.md`), the utilities log, the two skills' copies (2026-12-02) | d0179aa |
 | E2t15s2 | Merged | Both skills' copies compare two projects alone, as the maintainer's own do since the same day; the utilities list in their new shape, no log (2026-12-02) | 4db49dd |
 | E2t16 | Merged | The security scan signed in and attacking, ZAP's own plan in place of the baseline, as an islands app on this stack runs it; a name too long for the system answered with the 404, not a 500 (2026-12-02) | 40de956 |
+| E2t16s2 | To merge | ZAP reaches the signed-out pages and their forms (`/forgot`, `/reset`, `/verify`, their posts), sent first by its `requestor`: a signed-in visitor's `/login` links none, so the scan reached 18 routes, now 24; Spring4Shell on `/register` a false positive, the refused form's 400 (2026-12-07) | |
 | E2t17 | Merged | The browser tests' bar named `high` (`all` its alias) and a full run's script over both Macs in three rounds (2026-12-02) | 0036222 |
 | E2t18 | Merged | The hand-written scripts' guards, the JS helpers' unit tests in Node, `npm test` and `format:check`, the testing doc's sections for them (2026-12-02) | 4795747 |
 | E2t19 | Merged | Every Alpine expression in the views checked by the CSP build's own parser in Node, so one it refuses fails the lint, not a browser (2026-12-02) | a3be4dc |
