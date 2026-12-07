@@ -650,26 +650,54 @@ ExecStart=/usr/sbin/nft -f /etc/nftables-app.nft
 WantedBy=multi-user.target
 ```
 
+And a drop-in for `nftables.service`, which loads the file again after
+the service's own start, reload and stop, each of which flushes every
+table:
+
+```bash
+ssh <server> "mkdir -p /etc/systemd/system/nftables.service.d" && ssh <server> -t "nano /etc/systemd/system/nftables.service.d/app-loopback.conf"
+```
+
+```ini
+[Service]
+ExecStartPost=-/usr/sbin/nft -f /etc/nftables-app.nft
+ExecReload=-/usr/sbin/nft -f /etc/nftables-app.nft
+ExecStopPost=-/usr/sbin/nft -f /etc/nftables-app.nft
+```
+
 Load it only while the count is 0, Caddy runs as `caddy` and the file
 reads right; it prints the table:
 
 ```bash
-ssh <server> 'if nft list table inet app_count | grep -q "packets 0 " && [ "$(ps -o user= -C caddy | sort -u)" = caddy ] && nft -c -f /etc/nftables-app.nft; then nft -f /etc/nftables-app.nft && nft delete table inet app_count && systemctl daemon-reload && systemctl enable app-loopback && nft list table inet app_loopback; else echo "app-loopback: nothing changed"; fi'
+ssh <server> 'if nft list table inet app_count | grep -q "packets 0 " && [ "$(ps -o user= -C caddy | sort -u)" = caddy ] && nft -c -f /etc/nftables-app.nft; then nft delete table inet app_count && systemctl daemon-reload && systemctl enable --now app-loopback && nft list table inet app_loopback; else echo "app-loopback: nothing changed"; fi'
+```
+
+On a box where the table is already loaded, only the drop-in and the
+unit running, while the file reads right; it prints the drop-in's path
+and `active`:
+
+```bash
+ssh <server> 'if nft list table inet app_loopback >/dev/null && nft -c -f /etc/nftables-app.nft; then systemctl daemon-reload && systemctl enable --now app-loopback && systemctl show -p DropInPaths nftables && systemctl is-active app-loopback; else echo "app-loopback: nothing changed"; fi'
 ```
 
 Then the check above, and each site through Caddy ("Caddy's hardening").
 
 - **A new service that must reach the app** (a monitor, a backup's check)
   runs as root, or its user goes into the rule's set.
-- **A second app on the box** takes a block of its own, and a table and
-  unit named after it.
-- **A `flush ruleset` drops it too,** as Debian's own `/etc/nftables.conf`
-  does at its start: the unit loads after `nftables.service` at boot;
-  after any restart or reload of nftables, or a flush by hand,
-  `systemctl restart app-loopback`.
+- **A second app on the box** takes a block of its own, and a table, unit
+  and drop-in named after it.
+- **`nftables.service` flushes every table** at its start, reload and stop
+  (Debian's unit since Debian 11, its `/etc/nftables.conf` opening with
+  `flush ruleset`): the drop-in loads this one again after each, the unit
+  at boot. `PartOf=` would not: it passes on only a stop and a restart. A
+  flush by hand: `systemctl restart app-loopback`.
+- **Never stop `nftables.service` once it runs:** its stop flushes every
+  project's table on the box, and only those with a drop-in come back.
+- **Each drop-in line starts with `-`:** a failing file then fails neither
+  `nftables.service` nor the other projects' lines after it.
 - The app's answers leave from its ports, not to them, so the rule never
   meets them.
-- If the check fails: `nft delete table inet app_loopback && systemctl disable app-loopback`.
+- **Only if something breaks, never after a good check:** `nft delete table inet app_loopback && systemctl disable --now app-loopback && rm -f /etc/systemd/system/nftables.service.d/app-loopback.conf && systemctl daemon-reload`.
 
 ## Manual run (without systemd)
 
