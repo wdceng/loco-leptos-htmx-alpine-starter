@@ -876,6 +876,14 @@ change of mind gets a new line, and the old one moves to
   hidden and still loaded, at every change, a navigation-mode switch too.
   `onDestroy` takes it off and destroys it, as that app does; the app
   lane's `a_display_size_change_leaves_one_page` holds it.
+- 2026-12-07: **Android's text size and Bold text are followed in place,**
+  the page kept: `fontScale` and `fontWeightAdjustment` in
+  `configChanges`, and `onConfigurationChanged` sets the webview's text
+  zoom, which Chromium reads only at the webview's making (`AwSettings`;
+  its `onConfigurationChanged` leaves it). Remade, the page went back
+  through the start page and lost its scroll. Bold text the webview never
+  reads: kept, the page simply stays. As an islands app on this stack;
+  the app lane's two `…_keeps_the_page` tests hold it.
 - 2026-10-29: **The app hands calls, mails and texts to the system.** On
   Android the webview opened a footer's phone number itself and showed
   its error page with no way back. `tauri-plugin-opener`, used from Rust
