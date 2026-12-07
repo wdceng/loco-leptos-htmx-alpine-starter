@@ -18,6 +18,7 @@ Read by `/deps-check`. Three workspaces, each with its own lock: the root (`Carg
 - `icu_normalizer`, `idna`: a name in NFC (`users::composed`), an address's domain in ASCII (`users::normalized_email`); both already built for validator, lettre and url.
 - `tower_governor`, `governor`: the rate limits (`src/middleware/rate_limit.rs`).
 - `thirtyfour`: the browser tests (`e2e/`).
+- **leptos-rs/leptos#4907** (WebKit never uses `HydrationScripts`' `.wasm` preload, so Safari and the iOS app download it twice on a cold load): closed as not planned 2026-12-06, no workaround here (`src/views/layout.rs`). Ends when WebKit fixes bug 236009.
 
 ## Accepted advisories
 
