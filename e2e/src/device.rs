@@ -228,6 +228,15 @@ impl Page {
             .map(drop)
     }
 
+    /// The display's size set to the density `dpi`, as Settings' display
+    /// size sets it, which remakes the app's activity; Android's own with
+    /// none.
+    pub async fn display_size(&self, dpi: Option<&str>) -> WebDriverResult<()> {
+        self.on_device(&["shell", "wm", "density", dpi.unwrap_or("reset")])
+            .await
+            .map(drop)
+    }
+
     /// Whether the app's window asks for the system's buttons at the foot
     /// in their day look, dark on light (`dumpsys window`'s `apr`).
     pub async fn light_buttons(&self) -> WebDriverResult<bool> {
