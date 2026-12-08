@@ -528,6 +528,14 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-08: **A stop waits for the work after the answer** (`src/after.rs`,
+  `App::serve`), as an islands app on this stack does, by Tokio's shutdown
+  guide: the mails and the uploads' turn run on one `TaskTracker`, waited
+  for 15 s once the requests in flight are done; a mail gets 5 s, not
+  lettre's 60. A sign-in code or a reset link sent around the nightly
+  restart or a deploy was cut off with the process until then. The units
+  stop within 135 s (`TimeoutStopSec`), above the longest upload and that
+  wait; systemd's 90 s cut an upload still in its time.
 - 2026-12-08: **A sign-in leads back to the page that sent it**
   (`src/return_to.rs`), as an islands app on this stack does, and kept
   off the address as Laravel's `intended` is: a cookie, never a `next=`

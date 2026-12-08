@@ -6,9 +6,9 @@ use chrono::Utc;
 use leptos::config::get_configuration;
 use loco_rs::{
     Error, Result,
-    app::{AppContext, Hooks, Initializer},
+    app::{AppContext, Hooks, Initializer, serve_router},
     bgworker::{BackgroundWorker, Queue},
-    boot::{BootResult, StartMode, create_app},
+    boot::{BootResult, ServeParams, StartMode, create_app},
     config::Config,
     controller::{
         AppRoutes,
@@ -21,7 +21,7 @@ use loco_rs::{
 use migration::Migrator;
 
 use crate::{
-    assets, controllers, cookies, deploy_checks, hashing, maintenance,
+    after, assets, controllers, cookies, deploy_checks, hashing, maintenance,
     middleware::{
         cross_site::CrossSite,
         error_page::ErrorPages,
@@ -58,6 +58,22 @@ impl Hooks for App {
         config: Config,
     ) -> Result<BootResult> {
         create_app::<Self, Migrator>(mode, environment, config).await
+    }
+
+    /// Loco's own serve (`serve_router`, its default), then the work after
+    /// the answers waited for at most `after::WITHIN`: a stop, the nightly
+    /// restart's or a deploy's, lets the requests in flight finish first,
+    /// since they too may start such work, and ends the process only then.
+    async fn serve(app: Router, ctx: &AppContext, serve_params: &ServeParams) -> Result<()> {
+        let hook = ctx.clone();
+        serve_router(
+            app,
+            serve_params,
+            Box::pin(async move { Self::on_shutdown(&hook).await }),
+        )
+        .await?;
+        after::wait(after::WITHIN).await;
+        Ok(())
     }
 
     /// One-time Leptos setup at boot.

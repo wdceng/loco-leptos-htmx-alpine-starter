@@ -282,7 +282,7 @@ template changed a starter file, the column names the change.
 | Not found | This template | `src/controllers/not_found.rs`, `src/views/not_found.rs` | The router's fallback. Serves the `static` block's folder with its cache header, and anything else as a 404 with `no-store`: the not-found page for an HTML request, one line of text otherwise |
 | Cross-site posts | This template | `src/middleware/cross_site.rs` | tower-http's `CsrfLayer` on every route, between `timeout_request` and the error pages: a post another site's page sent (`Sec-Fetch-Site`, or an `Origin` not our host where an old browser sends none) is a 403, the site's error page for a browser, logged by its route's pattern. A safe method, or neither header, passes |
 | Error pages | This template | `src/middleware/error_page.rs`, `src/views/error.rs` | A layer right after `cross_site`, outside `timeout_request`. When a request accepts HTML and isn't under `/api/`, an error answer without an HTML body (Loco's JSON 500, the empty 405 and 408, the JSON 400, 413 and 415) becomes the Leptos error page: same status, original headers kept (`Allow`), page CSP, `no-store`. Everything else keeps Loco's answer |
-| Mail | Loco starter's mailer and wording; the rendering, sender setting and link origin are this template's | `src/mailers/auth.rs`, `src/views/mail.rs` | Welcome and forgot-password mails (the magic link's only from the unmounted API), sent over the SMTP in `config/<env>.yaml` with Loco's `Mailer::mail`. The HTML part is a Leptos component: checked at compile time, every value escaped. Subject and text are `format!`. The sender, `settings.mail.from`, is parsed at boot the way the mailer parses it. Links start with `server.host` |
+| Mail | Loco starter's mailer and wording; the rendering, sender setting and link origin are this template's | `src/mailers/auth.rs`, `src/views/mail.rs` | Welcome and forgot-password mails (the magic link's only from the unmounted API), sent over the SMTP in `config/<env>.yaml` with Loco's `deliver_now`, within 5 s, after the answer in a task a stop waits for (`src/after.rs`). The HTML part is a Leptos component: checked at compile time, every value escaped. Subject and text are `format!`. The sender, `settings.mail.from`, is parsed at boot the way the mailer parses it. Links start with `server.host` |
 | Background | Loco starter | `src/workers/`, `src/tasks/` | Starter examples: a download worker and a `user_create` CLI task |
 | Deploy checks | This template | `src/deploy_checks.rs` | At boot. Production refuses a secret that is set but empty or `replace_me`. Staging and production log in to SMTP once in the background and log the result, sending nothing |
 | Nightly restart | This template | `src/maintenance.rs` | Staging and production stop once a day (`settings.nightly_restart`), systemd starts them again. Never in development or test |
@@ -422,7 +422,8 @@ hour above 23 fails the boot. It sleeps until the next `hour` o'clock in
 `zone`, then sends SIGTERM to its own process.
 
 That's what `systemctl stop` sends, so Loco shuts down gracefully: no new
-connections, requests in flight finish, `on_shutdown` runs, exit status 0.
+connections, requests in flight finish, `on_shutdown` runs, the work after
+the answers gets 15 s (`App::serve`, `src/after.rs`), exit status 0.
 `Restart=always` in the systemd unit (`production.md`) starts it again.
 Without that, the stop is just a stop. Without signals, or if raising one
 fails, the task exits the process directly.
@@ -501,7 +502,7 @@ the CLI for `loco new`, which is done.
   Loco's own `static` check also wants such a file, but this app replaces
   that middleware, and its own boot check only requires the site folder.
 - Mails: the HTML part is a Leptos component in `src/views/mail.rs`,
-  rendered with `mail::document`, and sent with Loco's `Mailer::mail`.
+  rendered with `mail::document`, and sent with Loco's `deliver_now`.
   Subject and text are `format!`. No Tera mail templates: they fail only at
   send time, and Loco's Tera escapes only files named `.html`, `.htm` or
   `.xml`. Keep one text node per paragraph (`format!` inside `{}`), so no
