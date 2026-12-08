@@ -24,12 +24,25 @@ small state in the browser, and Leptos islands do only what neither can.
 - [Tests](docs/testing.md) at every level, the browser's on the oldest supported versions up to the betas.
 - [Deploys](docs/production.md): one binary behind Caddy and Cloudflare.
 
-The stack may change; Rust and the islands stay.
+## Why OxIsle
+
+An agent writes fast but guesses. Rust's compiler answers every guess
+before anything runs: the queries against the schema, the server, the
+pages and the islands, one compiler from the database to the browser and
+the app. The tests and the rules check what it can't. As little
+JavaScript as possible, none in the business logic, and no Node in the
+build.
+
+Agents read [CLAUDE.md](CLAUDE.md) first: its rules apply to every
+change. [AGENTS.md](AGENTS.md) and `.claude/skills/` carry Loco's API and
+the project's workflows. Built first in a larger app on the same stack,
+with Claude Code, steered and committed by a person.
 
 ## Run it in five minutes
 
-You need Rust (https://rustup.rs). Then, in the project folder, let Rust
-compile for the browser:
+You need Rust (https://rustup.rs) and a C toolchain
+([prerequisites](docs/prerequisites.md)). Then, in the project folder,
+let Rust compile for the browser:
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -47,27 +60,24 @@ Build and run on http://localhost:5150:
 cargo leptos watch --split -- start
 ```
 
-## Agentic Development
-
-An agent writes fast but guesses. Rust's compiler answers every guess
-before anything runs, from the queries to the islands, and the tests and
-rules check what it can't. As little JavaScript as possible, and none in
-the business logic.
-
-Agents read [CLAUDE.md](CLAUDE.md) first: its rules apply to every
-change. [AGENTS.md](AGENTS.md) and `.claude/skills/` carry Loco's API and
-the project's workflows. Built with Claude Code, steered and committed by
-a person.
+**Sign-up and reset mails go to localhost:1025.** Run Mailpit there, or
+set `stub: true` under `mailer:` in `config/development.yaml`.
 
 ## Learning OxIsle
 
 | Read | For |
 |---|---|
+| [prerequisites.md](docs/prerequisites.md) | Every tool, required and optional |
 | [development.md](docs/development.md) | Commands, where things are, the apps |
 | [architecture.md](docs/architecture.md) | Why it's built this way |
+| [security.md](docs/security.md) | The CSP, cross-site posts, rate limits, sessions |
 | [testing.md](docs/testing.md) | The tests and how to run them |
 | [production.md](docs/production.md) | Deploying. Before you go live: the firewall and the origin key |
 | [decisions.md](docs/decisions.md) | Every choice, dated, with its reason |
+
+## Security Vulnerabilities
+
+Report them privately, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 
