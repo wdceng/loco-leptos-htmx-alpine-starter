@@ -125,6 +125,14 @@ const HTMX_KEY: &str = "htmx";
 /// than a hundred history writes in thirty seconds).
 const SCROLL_REST: Duration = Duration::from_millis(150);
 
+/// How long a request with no answer waits before the page acts on it (a
+/// move's line, Back's reload), `pagehide` calling it off. iOS's Safari
+/// fires no `beforeunload` as a page is left (WebKit bug 219102) and calls
+/// its requests off with the same error as no network as the next page
+/// starts loading, `pagehide` only once that page arrives (the iPhone
+/// Simulator, 2026-12-08): a fast next page is never acted against.
+const LEAVING_WAIT: Duration = Duration::from_millis(250);
+
 thread_local! {
     /// Where the page Back or Forward is bringing back was scrolled, until
     /// htmx has swapped it in, or its request failed.
@@ -222,6 +230,9 @@ struct Jobs {
     announce: Job,
     /// A failed move's line shown after its wait ([`waiting`]).
     not_loaded: Job,
+    /// Back's page with no answer loaded plainly after its wait
+    /// ([`restore_lost`]).
+    reload: Job,
 }
 
 /// `schedule` given [`Navigation`]'s jobs, where they exist: in the browser,
@@ -286,6 +297,7 @@ pub fn Navigation() -> impl IntoView {
             top: Job::new(to_the_top),
             announce: Job::new(announce_title),
             not_loaded: Job::new(waiting::shown),
+            reload: Job::new(reload),
         }));
         ON_LEAVE.set(Some(Closure::new(|| LEFT.set(true))));
         dialogs::reopen();
@@ -357,8 +369,12 @@ pub fn Navigation() -> impl IntoView {
     let refused = window_event_listener_untyped("htmx:response:error", load_plainly);
     // No answer at all: a move says so, Back's page is loaded plainly.
     let failed = window_event_listener_untyped("htmx:error", no_answer);
-    // The page left: a failed move's line hidden, or called off waiting.
-    let hidden = window_event_listener_untyped("pagehide", |_| waiting::left());
+    // The page left: a failed move's line hidden, or called off waiting,
+    // and Back's reload still waiting called off.
+    let hidden = window_event_listener_untyped("pagehide", |_| {
+        waiting::left();
+        with_jobs(|jobs| jobs.reload.cancel());
+    });
     // A picture chosen in a field marked `data-shrink` shrunk before
     // its form goes (shrink.rs): on every page, as this island is.
     let chosen = window_event_listener_untyped("change", |ev| {
@@ -478,8 +494,26 @@ fn restore_failed() -> bool {
     if RESTORING.take().is_none() {
         return false;
     }
-    let _ = window().location().reload();
+    reload();
     true
+}
+
+/// Back or Forward with no answer at all: [`restore_failed`]'s plain load
+/// after [`LEAVING_WAIT`], which `pagehide` calls off. iOS calls Back's
+/// request off as a typed address starts loading, and the reload at once
+/// took the visitor back from it (a probe, the iPhone Simulator,
+/// 2026-12-08). Whether it was such a move.
+fn restore_lost() -> bool {
+    if RESTORING.take().is_none() {
+        return false;
+    }
+    with_jobs(|jobs| jobs.reload.after(LEAVING_WAIT));
+    true
+}
+
+/// The page loaded plainly at the address it has.
+fn reload() {
+    let _ = window().location().reload();
 }
 
 /// A move's new page, which htmx's swap puts at its top (`show:top`, the
@@ -559,11 +593,11 @@ fn load_plainly(ev: web_sys::Event) {
 /// it, or htmx's time run out (a touch's or a key's press; a mouse press
 /// preloaded at mousedown has no such end): a move stays on the page and
 /// says so ([`waiting::move_failed`]), Back's page is loaded plainly
-/// ([`restore_failed`]). htmx fires `htmx:error` for none of its own
+/// ([`restore_lost`]). htmx fires `htmx:error` for none of its own
 /// call-offs (`hx-sync`, Back), and a swap that threw had its page
 /// (`ctx.text`), which this leaves alone.
 fn no_answer(ev: web_sys::Event) {
-    if LEFT.get() || restore_failed() {
+    if LEFT.get() || restore_lost() {
         return;
     }
     let ctx = htmx_ctx(&ev);

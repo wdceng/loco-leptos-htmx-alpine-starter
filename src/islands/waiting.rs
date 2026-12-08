@@ -6,19 +6,9 @@
 //! the browser showed its own offline page; in the app's webview that is the
 //! system's error page (docs/decisions.md, 2026-12-02).
 
-use std::time::Duration;
-
 use leptos::{prelude::*, wasm_bindgen::JsValue};
 
-use super::{PAGE_ANNOUNCE, PAGE_NOT_LOADED, into_region, move_sender, with_jobs};
-
-/// How long a failed move's line waits before it shows. iOS's Safari fires
-/// no `beforeunload` as a page is left (WebKit bug 219102) and calls its
-/// requests off with the same error as no network as the next page starts
-/// loading, `pagehide` only once that page arrives (the iPhone Simulator,
-/// 2026-12-08): the wait keeps the line off when it arrives fast, and
-/// [`left`] hides it when it does not.
-const LINE_WAIT: Duration = Duration::from_millis(250);
+use super::{LEAVING_WAIT, PAGE_ANNOUNCE, PAGE_NOT_LOADED, into_region, move_sender, with_jobs};
 
 /// A request of htmx's on its way (`ctx`, its context): a failed move's
 /// line gone as the next move starts.
@@ -41,12 +31,14 @@ pub(super) fn left() {
 }
 
 /// A move the network lost or that ran out of time: its line shown and read
-/// out once [`LINE_WAIT`] has passed. A move alone ([`move_sender`]): a
-/// form's post says so under its button (`BusyForm`, views/layout.rs), an
-/// element with its own request keeps its own handling.
+/// out once [`LEAVING_WAIT`] has passed, the line kept off when the page is
+/// being left, and [`left`] hiding it when the next page is slow. A move
+/// alone ([`move_sender`]): a form's post says so under its button
+/// (`BusyForm`, views/layout.rs), an element with its own request keeps its
+/// own handling.
 pub(super) fn move_failed(ctx: &JsValue) {
     if into_region(ctx) && move_sender(ctx).is_some() {
-        with_jobs(|jobs| jobs.not_loaded.after(LINE_WAIT));
+        with_jobs(|jobs| jobs.not_loaded.after(LEAVING_WAIT));
     }
 }
 

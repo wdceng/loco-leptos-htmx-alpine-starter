@@ -777,6 +777,38 @@ async fn the_page_left_while_a_link_waits_comes_back_with_no_line() {
     .await;
 }
 
+/// An address typed while Back's page is on its way goes there: the
+/// browser calls Back's request off as it is left, with no network's
+/// error, and Back's plain load must not take the visitor back
+/// (`restore_lost`, src/islands.rs; iOS fires no `beforeunload`, so its
+/// wait, called off by `pagehide`). The request is a real one, held back
+/// by the server.
+#[tokio::test]
+async fn typing_an_address_while_back_waits_goes_there() {
+    browse(|page| async move {
+        page.allow_logged("htmx:error: NetworkError when attempting to fetch resource");
+        page.open("/").await?;
+        page.mark().await?;
+        page.add_link(RESET).await?;
+        page.move_to("#e2e-link", RESET).await?;
+        page.answer_with(
+            "/",
+            &format!("await original({SLOW:?}); return original(...args);"),
+        )
+        .await?;
+        page.eval("history.back()").await?;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        // Typed, as `page.open` does, once: `open` tries again where the
+        // address isn't reached, which would hide the plain load.
+        page.driver.goto(page.url("/login")).await?;
+        // Past the held-back answer and the wait: nothing comes after.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        assert_eq!(page.path().await?, "/login", "where the visitor went");
+        Ok(())
+    })
+    .await;
+}
+
 /// A reload comes back where the page was scrolled: the scroll kept in the
 /// history entry once scrolling rests, and put back as the page loads
 /// (`take_scroll_over`, src/islands.rs), the browser's own restoration off.
