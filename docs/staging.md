@@ -252,8 +252,9 @@ ssh <server> "systemctl daemon-reload && systemctl restart app-stg"
 - Nothing in it is required: without a real mail account the app boots,
   and mail fails to send. A missing file stops the unit.
 
-Create it once from its example, then fill in the `MAILER_*` lines when
-staging should send real mail (details in `docs/production.md`):
+Create it once from its example, then put the mail account in place of
+each `replace_me` when staging should send real mail (details in
+`docs/production.md`):
 
 ```bash
 umask 077 && cp secrets.staging.env.example secrets.staging.env
