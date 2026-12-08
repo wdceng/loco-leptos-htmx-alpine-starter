@@ -104,6 +104,12 @@ sha2 = { version = "0.10.9", optional = true }
 # A mailed code's digits drawn evenly (src/secret.rs, `drawn`). The version
 # Loco's own `hash::random_string` uses.
 rand = { version = "0.9.5", optional = true }
+# The work after the answer, waited for at a stop (src/after.rs): its
+# `TaskTracker`. The version Loco's own dependencies already lock.
+tokio-util = { version = "0.7.20", features = ["rt"], optional = true }
+# The sign-in's way back in its cookie (src/return_to.rs), encoded so a
+# query's `;` never ends it. The version the lock already holds.
+data-encoding = { version = "2.11.1", optional = true }
 # An uploaded picture checked and made into what the pages show
 # (src/uploads.rs): decoded, turned to a square, resized and saved as a
 # JPEG with fixed settings, the encoders compiled in, nothing to install on
@@ -297,6 +303,8 @@ ssr = [
   "dep:lettre",
   "dep:chrono-tz",
   "dep:nix",
+  "dep:data-encoding",
+  "dep:tokio-util",
 ]
 hydrate = [
   "leptos/hydrate",

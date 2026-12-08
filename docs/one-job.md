@@ -51,7 +51,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A password set through a one-time link, the forgot mail's or the one `user:create` prints for the first admin: the form, done, expired | `ResetForm`, `ResetDone`, `ResetExpired`; the address `reset::PATH`, the link `AuthMailer::reset_link` | `src/views/reset.rs`, `src/controllers/reset.rs`, `src/mailers/auth.rs` |
 | Email verification from the welcome mail's link: the button, done, no longer works | `VerifyForm`, `VerifyDone`, `VerifyExpired`; the address `verify::PATH` | `src/views/verify.rs`, `src/controllers/verify.rs` |
 | The welcome mail again, with a fresh link: `/verify` without a token | `ResendForm`, `ResendSent`; the post `verify::RESEND` | `src/views/verify.rs`, `src/controllers/verify.rs` |
-| Sign in, and who is signed in with the way out | `LoginForm`, `SignedIn`; the addresses `login::PATH`, `login::LOGOUT` | `src/views/login.rs`, `src/controllers/login.rs` |
+| Sign in; who is signed in, and the way out, on the account page | `LoginForm`; the addresses `login::PATH`, `login::LOGOUT` | `src/views/login.rs`, `src/controllers/login.rs` |
 | The signed-in user's own page: their browsers, a new password, the account deleted | `AccountPage`, `AccountDeleted`; the addresses in `controllers::account` | `src/views/account.rs`, `src/controllers/account.rs` |
 | A browser's name, from its `User-Agent` | `label_of`, `label_from` | `src/models/sessions.rs` |
 | A sign-in's end, a session opened and its cookie handed over, after the password or its code | `open_session` | `src/controllers/login.rs` |
@@ -109,6 +109,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 
 | Job | Use | Where |
 |---|---|---|
+| A page's or a post's address, and every redirect: its controller's constant, its route mounted from it. Guarded (`every_address_constant_is_a_mounted_route`, `a_redirect_goes_to_an_address_constant`) | `PATH` and its siblings | `src/controllers/*.rs`, `src/paths.rs`, `src/uploads.rs` |
 | Link a file in `public/` | its constant in `paths::assets` (generated, versioned) | `src/paths.rs`, `build.rs` |
 | The icons and the manifest | `paths::FAVICON*`, `APPLE_TOUCH_ICON`, `MANIFEST` | `src/paths.rs` |
 | The stylesheet's address, hashed or plain | `Assets::stylesheet` | `src/assets.rs` |
@@ -162,11 +163,13 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A user's avatar | `avatars::of`, `set`, `in_use`; the folder `Avatars`; every file change in `uploads::in_turn` | `src/models/avatars.rs` |
 | A secret handed to a browser, kept as its digest | `secret::fresh`, `digest`, `is_secret` | `src/secret.rs` |
 | A cookie written or read | `cookies::set_cookie`, `store`, `value` | `src/cookies.rs` |
+| Where a sign-in leads: back to the page refused for want of a session, else home | `return_to::cookie` (kept by `to_sign_in`), `kept` (read by `open_session`); a sign-out's cookies `login::signed_out_cookies` | `src/return_to.rs`, `src/controllers/signed.rs`, `src/controllers/login.rs` |
 | A signed-in session: opened, found, closed | `Session` | `src/models/sessions.rs` |
 | "Is this a developer's machine or the tests?" (development, test, e2e) | `settings::is_local` | `src/settings.rs` |
 | The app's typed settings | `Settings` | `src/settings.rs` |
 | A rate-limit bucket | `site_bucket`, `auth_bucket`, `files_bucket`; on an auth form's POST alone, `auth_limited` | `src/middleware/rate_limit.rs` |
-| Who is signed in | `Signed`, a handler's extractor (nobody: to `/login`); `signed_in` where a page shows a visitor something else | `src/controllers/signed.rs` |
+| Who is signed in | `Signed`, a handler's extractor (nobody: to `/login`); `signed_in` read directly by the sign-out alone, which answers a visitor the same | `src/controllers/signed.rs` |
+| A page for a visitor alone (the sign-in, the sign-up): someone signed in sent to the account. Guarded (`every_guest_page_sends_a_signed_in_person_to_their_own`, its list `GUEST`) | `Guest`, a handler's extractor | `src/controllers/signed.rs`, `tests/requests/canaries.rs` |
 | A post another site's page sent, refused, logged by its route's pattern, its 403 the site's error page. Guarded | The layer `CrossSite`, tower-http's `CsrfLayer` on every route: `Sec-Fetch-Site` first, the `Origin` where an old browser sends none; never those headers read by our own code | `src/middleware/cross_site.rs` |
 | A visitor's address, behind the proxy or not | `VisitorIp`, `key_source` | `src/middleware/rate_limit.rs` |
 
@@ -175,4 +178,5 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Job | Use | Where |
 |---|---|---|
 | A mail's HTML part | a component in `views/mail.rs`, wrapped by `document` | `src/views/mail.rs` |
-| Send a mail: sender, link origin, subject and text | `AuthMailer`'s `send` | `src/mailers/auth.rs` |
+| Send a mail: sender, link origin, subject and text, 5 s at most, after the answer | `AuthMailer`'s `send` | `src/mailers/auth.rs` |
+| Work after the answer, or that must outlive a dropped request, waited for at a stop. Guarded (`work_after_the_answer_is_waited_for_at_a_stop`, its list `SPAWNS`) | `after::spawn` | `src/after.rs`, `src/app.rs` (`serve`) |

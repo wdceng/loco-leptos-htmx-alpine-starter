@@ -11,7 +11,8 @@
 //!
 //! How it stops: SIGTERM to its own process, the signal `systemctl stop`
 //! sends, so Loco's graceful shutdown runs: no new connections, requests in
-//! flight finish, `on_shutdown` runs, exit status 0. If the signal cannot
+//! flight finish, `on_shutdown` runs, the work after the answers gets 15 s
+//! (`App::serve`, src/after.rs), exit status 0. If the signal cannot
 //! be raised, or the platform has no signals, the process exits directly
 //! instead. Either way the restart itself is the unit's `Restart=always`
 //! (`docs/production.md`): without that line the stop is just a stop.

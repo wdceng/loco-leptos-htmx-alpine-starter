@@ -2,8 +2,9 @@
 //! whole site, out of reach of scripts (`HttpOnly`), sent along when
 //! another site links here but not when another site's page posts
 //! (`SameSite=Lax`), and over HTTPS only where the site is served over it
-//! (`Secure`). Today that's the session's (src/models/sessions.rs). As an
-//! islands app on this stack writes its own.
+//! (`Secure`). Today: the session's (src/models/sessions.rs), an admin's
+//! code step's (src/models/sign_ins.rs) and the page a sign-in leads back
+//! to (src/return_to.rs). As an islands app on this stack writes its own.
 //!
 //! Where the site is served over HTTPS every name carries the `__Host-`
 //! prefix, so the browser keeps the cookie to this host alone and no other

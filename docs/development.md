@@ -833,7 +833,9 @@ on this stack found its way to the stores:
   ones on both, each opening its page). The template's app is the site in
   a window.
 - **A privacy policy page,** its address in both stores' listings. The
-  template has none.
+  template has none. Its cookies, all the site's own and needed for what
+  was asked: `session` (the sign-in, 12 hours), `signin` (an admin's code
+  step) and `return` (the page a sign-in leads back to, 15 minutes).
 - **The privacy answers:** Apple's App Privacy label and Google's Data
   safety form, filled in the stores' consoles, what the site collects
   through the webview included.

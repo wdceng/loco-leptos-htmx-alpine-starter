@@ -70,8 +70,8 @@ fn header(body: &str) -> &str {
 }
 
 /// The header links the sign-in on a page anyone may see, never on one
-/// that knows its visitor is signed in: the account page, and the sign-in
-/// page while signed in. The page after a deleted account links it again.
+/// that knows its visitor is signed in: the account page. The page after
+/// a deleted account links it again.
 #[tokio::test]
 #[serial]
 async fn a_signed_in_page_links_no_sign_in() {
@@ -79,14 +79,12 @@ async fn a_signed_in_page_links_no_sign_in() {
         user(&ctx, EMAIL, true).await;
         let cookie = session_cookie(&request, EMAIL, MAC).await;
         let link = r#"href="/login""#;
-        for path in ["/account", "/login"] {
-            let body = request
-                .get(path)
-                .add_header("cookie", cookie.clone())
-                .await
-                .text();
-            assert!(!header(&body).contains(link), "{path}: {}", header(&body));
-        }
+        let body = request
+            .get("/account")
+            .add_header("cookie", cookie)
+            .await
+            .text();
+        assert!(!header(&body).contains(link), "/account: {}", header(&body));
         for path in ["/", "/login", "/account/deleted"] {
             let body = request.get(path).await.text();
             assert!(header(&body).contains(link), "{path}: {}", header(&body));
@@ -374,13 +372,21 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             .await;
         assert_eq!(deleted.status_code(), 303);
         assert_eq!(deleted.header("location"), "/account/deleted");
-        assert!(
-            deleted
-                .header("set-cookie")
-                .to_str()
-                .expect("a cookie")
-                .contains("Max-Age=0")
-        );
+        // The session's cookie and the way back (src/return_to.rs), both
+        // taken away.
+        let taken: Vec<&str> = deleted
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .filter(|value| value.contains("Max-Age=0"))
+            .collect();
+        for name in ["session=", "return="] {
+            assert!(
+                taken.iter().any(|value| value.starts_with(name)),
+                "{name} {taken:?}"
+            );
+        }
         assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_err());
         // The database's cascade, nothing deleted by hand: the sessions,
         // the sign-in and the events went with the account's row.

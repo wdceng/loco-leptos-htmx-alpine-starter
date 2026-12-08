@@ -201,7 +201,8 @@ so the suite runs in about a second.
 - `tests/requests/canaries.rs`: every route the app mounts, read from
   `Hooks::routes`, so a new route is checked the day it is added: every
   account page sends a signed-out visitor to the sign-in, every POST
-  refuses another site's page, and no page has an id twice.
+  refuses another site's page, and no page has an id twice. Every guest
+  page in its list (`GUEST`) sends a signed-in person to the account.
 - `tests/requests/stack.rs`: the site's own layers where they must stand
   in the middleware stack, and the request log the site's own, since
   Loco's helpers only log a warning for a name they don't find.

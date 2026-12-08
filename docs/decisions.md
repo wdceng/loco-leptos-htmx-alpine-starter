@@ -528,6 +528,33 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-08: **A stop waits for the work after the answer** (`src/after.rs`,
+  `App::serve`), as an islands app on this stack does, by Tokio's shutdown
+  guide: the mails and the uploads' turn run on one `TaskTracker`, waited
+  for 15 s once the requests in flight are done; a mail gets 5 s, not
+  lettre's 60. A sign-in code or a reset link sent around the nightly
+  restart or a deploy was cut off with the process until then. The units
+  stop within 135 s (`TimeoutStopSec`), above the longest upload and that
+  wait; systemd's 90 s cut an upload still in its time.
+- 2026-12-08: **A sign-in leads back to the page that sent it**
+  (`src/return_to.rs`), as an islands app on this stack does, and kept
+  off the address as Laravel's `intended` is: a cookie, never a `next=`
+  (OWASP's Unvalidated Redirects cheat sheet), the site's own path alone,
+  15 minutes (an admin's code lasts 10), used once, taken away at a
+  sign-out. Two parts of that app's
+  are not taken: it keeps its account page out, since its menu leads
+  there to sign in, and here the account page is the one page behind a
+  sign-in, so it is kept; and it leads back only to the side a role may
+  open, and here there are no sides.
+- 2026-12-08: **A guest's pages send a signed-in person to the account**
+  (`Guest`, `src/controllers/signed.rs`), as an islands app on this stack
+  does: the sign-in's page, the sign-up's page and post, so no second
+  account is made while signed in. The sign-in's post stays open, as
+  there: a stale tab may sign in again. The sign-in's "You're signed in" page is gone
+  with it: who is signed in and the way out are on the account page. To
+  the account, not home: home's header links the sign-in, which would
+  send back. The forgotten password, the reset, the verification and the
+  code's page stay open: a link or a cookie leads there, signed in or not.
 - 2026-12-05: **A password is set in one write, with what it ends**
   (`Session::set_password`): the hash first, then the password, the
   link's token used up, the sessions, the sign-ins and the event in one
@@ -817,6 +844,17 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-08: **Every address constant is a mounted route, and every
+  redirect goes to one,** as an islands app on this stack checks them:
+  `every_address_constant_is_a_mounted_route` (`tests/requests/links.rs`)
+  reads the `pub const … = "/…"` lines from the controllers, `paths.rs`
+  and `uploads.rs`, and `a_redirect_goes_to_an_address_constant` refuses a
+  literal on the line of a `LOCATION`, `hx-redirect` or `hx-location`
+  header or a Loco `redirect`. `robots.txt` and `llms.txt` got their
+  `PATH` with it. That app keeps its addresses in a
+  shared crate, so it lists them by hand and tests the list's order; here
+  each controller's constants also mount its routes, so the source is the
+  list and no sorted list is kept.
 - 2026-11-19: **The maintainer's skills live here too, generic.**
   `.claude/skills/` holds the review, the audits (security, UX, native,
   SEO since 2026-11-29), the dependency and upgrade checks

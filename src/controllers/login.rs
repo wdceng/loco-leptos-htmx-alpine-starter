@@ -1,7 +1,7 @@
 //! `/login`: the sign-in page and its form's post, which opens a session
 //! (src/models/sessions.rs) and hands its cookie over; `/logout`, whose
 //! post closes it. Plain HTML forms, so they work without the islands
-//! bundle. Signed in already, the page says as whom, with the way out.
+//! bundle. Signed in already, the page sends to the account (`Guest`).
 //!
 //! Every refusal is the same answer after the same work: an email with no
 //! account checks the password against a dummy hash (src/hashing.rs), so
@@ -23,7 +23,10 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::signed::signed_in,
+    controllers::{
+        home,
+        signed::{Guest, signed_in},
+    },
     cookies,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
@@ -35,10 +38,10 @@ use crate::{
         users,
     },
     render::render_private_page,
-    sql,
+    return_to, sql,
     views::{
         layout::{LANG, PageMeta, seconds},
-        login::{CodeForm, CodeProblem, LoginForm, SignedIn},
+        login::{CodeForm, CodeProblem, LoginForm},
         pages,
     },
 };
@@ -79,33 +82,18 @@ fn meta() -> PageMeta {
     }
 }
 
-/// `GET /login`: the form, or, signed in already, who and the way out.
+/// `GET /login`: the form; signed in already, on to the account (`Guest`).
 #[debug_handler]
-async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
-    match signed_in(&ctx, req.headers()).await? {
-        Some(signed) => {
-            let name = signed.user.name;
-            let meta = PageMeta {
-                title: pages::SIGNED_IN.into(),
-                signed_in: true,
-                ..meta()
-            };
-            render_private_page(&ctx, req, meta, StatusCode::OK, move || {
-                view! { <SignedIn name=name.clone() /> }
-            })
-            .await
-        }
-        None => {
-            render_private_page(&ctx, req, meta(), StatusCode::OK, || {
-                view! { <LoginForm email=String::new() problem=None /> }
-            })
-            .await
-        }
-    }
+async fn page(State(ctx): State<AppContext>, _: Guest, req: Request) -> Result<Response> {
+    render_private_page(&ctx, req, meta(), StatusCode::OK, || {
+        view! { <LoginForm email=String::new() problem=None /> }
+    })
+    .await
 }
 
-/// `POST /login`: the session opened and its cookie handed over, then on
-/// to the home page; refused, the form again with the email typed and the
+/// `POST /login`: the session opened and its cookie handed over, then back
+/// to the page kept (src/return_to.rs), else home; refused, the form again
+/// with the email typed and the
 /// one reason, its title starting "Error: ".
 async fn submit(
     State(ctx): State<AppContext>,
@@ -152,7 +140,8 @@ async fn submit(
 }
 
 /// A session opened for `user`, who passed every step, in the browser that
-/// sent `headers`: its cookie handed over, then on to the home page. The
+/// sent `headers`: its cookie handed over, then back to the page kept
+/// (src/return_to.rs), else home. The
 /// one way a sign-in ends, after the password or after its code; the count
 /// of wrong codes starts again from it.
 async fn open_session(
@@ -176,9 +165,26 @@ async fn open_session(
         .await
         .map_err(Error::wrap)?;
     tracing::info!(pid = user.pid.to_string(), "signed in");
-    let mut res = (StatusCode::SEE_OTHER, [(LOCATION, "/")]).into_response();
-    cookies::store(&mut res, &Session::cookie(&secret, cookies::secure(ctx)))?;
+    // Back to the page that sent here (src/return_to.rs), once; else home.
+    let to = return_to::kept(headers).unwrap_or_else(|| home::PATH.to_owned());
+    let secure = cookies::secure(ctx);
+    let mut res = (StatusCode::SEE_OTHER, [(LOCATION, to)]).into_response();
+    cookies::store(&mut res, &Session::cookie(&secret, secure))?;
+    if return_to::carried(headers) {
+        cookies::store(&mut res, &return_to::cookie_deleted(secure))?;
+    }
     Ok(res)
+}
+
+/// A sign-out's cookies taken away on `res`: the session's, and the page
+/// kept for a sign-in (src/return_to.rs). The sign-out and the account's
+/// deletion alike.
+///
+/// # Errors
+/// A cookie could not be added; one `set_cookie` wrote always can.
+pub fn signed_out_cookies(res: &mut Response, secure: bool) -> Result<()> {
+    cookies::store(res, &Session::cookie_deleted(secure))?;
+    cookies::store(res, &return_to::cookie_deleted(secure))
 }
 
 /// The sign-in waiting for its code, by the `signin` cookie; none, the
@@ -400,7 +406,7 @@ async fn logout(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<Res
         tracing::info!(pid = signed.user.pid.to_string(), "signed out");
     }
     let mut res = (StatusCode::SEE_OTHER, [(LOCATION, PATH)]).into_response();
-    cookies::store(&mut res, &Session::cookie_deleted(cookies::secure(&ctx)))?;
+    signed_out_cookies(&mut res, cookies::secure(&ctx))?;
     Ok(res)
 }
 

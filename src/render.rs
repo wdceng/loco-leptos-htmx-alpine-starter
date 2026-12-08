@@ -134,7 +134,7 @@ where
 }
 
 /// A page no copy of may be kept, by the browser or a cache on the way
-/// (`no-store`): one that shows who is signed in (`/login`), so Back after
+/// (`no-store`): one that shows who is signed in (`/account`), so Back after
 /// signing out shows no name, and every token page ([`render_token_page`]).
 /// [`render_page`] with `status`.
 ///

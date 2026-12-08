@@ -399,8 +399,8 @@ pub struct PageMeta {
     /// structured data intro), made by [`json_ld`] alone: the home page's
     /// `WebSite` (controllers/home.rs). `None` renders none.
     pub structured: Option<JsonLd>,
-    /// A page only a signed-in person sees, which knows it: `/account`, the
-    /// sign-in page while signed in. The header's sign-in link is left out
+    /// A page only a signed-in person sees, which knows it: `/account`.
+    /// The header's sign-in link is left out
     /// there; every other page links it, whoever asks (a page that may be
     /// cached can't know).
     pub signed_in: bool,

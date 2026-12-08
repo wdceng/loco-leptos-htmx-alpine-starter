@@ -185,6 +185,19 @@ fn a_route_is_logged_one_way() {
     );
 }
 
+/// A redirect goes to an address constant, which `links.rs` checks is a
+/// mounted route: the sign-in landed on a bare `"/"` until 2026-12-08.
+/// Read a line at a time: a literal on the line after its header is not
+/// seen.
+#[test]
+fn a_redirect_goes_to_an_address_constant() {
+    let row = "an address constant (`PATH` and its siblings in the controllers)";
+    assert_one_home("LOCATION, \"", &[], row);
+    assert_one_home("redirect(\"", &[], row);
+    assert_one_home_any_case("\"hx-redirect\", \"", &[], row);
+    assert_one_home_any_case("\"hx-location\", \"", &[], row);
+}
+
 /// A field's label is `LABEL`: its look was written out in thirteen labels
 /// until 2026-12-05. No code line outside views/layout.rs spells it.
 #[test]
@@ -766,6 +779,53 @@ fn every_blocking_work_is_capped_one_way() {
     );
 }
 
+/// Where a task may be spawned bare, each with its reason; everywhere else
+/// `after::spawn`, which a stop waits for. Tests aside: a file's lines
+/// from its `#[cfg(test)]` on are not read.
+const SPAWNS: [&str; 4] = [
+    // The home: the tracker's own spawn.
+    "after.rs",
+    // The nightly restart's loop, living with the process.
+    "maintenance.rs",
+    // The rate limits' sweep, living with the process.
+    "middleware/rate_limit.rs",
+    // The boot's SMTP login, nothing to finish at a stop.
+    "deploy_checks.rs",
+];
+
+/// Work after the answer goes through `after::spawn`, waited for at a stop:
+/// a mail and an avatar's save were cut off with the process until
+/// 2026-12-08. A tracker's or a handle's `.spawn(` has the tracker's one
+/// home.
+#[test]
+fn work_after_the_answer_is_waited_for_at_a_stop() {
+    let bare = ["tokio::spawn(", "task::spawn(", "use tokio::spawn"];
+    let mut found = Vec::new();
+    for (relative, text) in files() {
+        let before_tests = text.lines().take_while(|line| {
+            let line = line.trim();
+            line != "#[cfg(test)]" && !line.starts_with("#[cfg(all(test,")
+        });
+        for (index, line) in before_tests.enumerate() {
+            let code = line.trim_start();
+            if code.starts_with("//") {
+                continue;
+            }
+            let spawned = bare.iter().any(|pattern| code.contains(pattern))
+                && !SPAWNS.contains(&relative.as_str());
+            let tracked = code.contains(".spawn(") && relative != "after.rs";
+            if spawned || tracked {
+                found.push(format!("src/{relative}:{}: {code}", index + 1));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a task spawned outside `after::spawn` (src/after.rs), which a stop waits for; or add the file to `SPAWNS` with its reason (docs/one-job.md):\n{}",
+        found.join("\n")
+    );
+}
+
 /// An avatar's file is written and taken away, and an account deleted with
 /// it, only in the one controller that runs them in the uploads' turn: two
 /// saves took each other's file until 2026-11-17. It pins the file, not
@@ -794,7 +854,6 @@ fn every_avatar_file_change_is_in_the_turn() {
 fn every_pages_name_is_its_constant() {
     for name in [
         pages::SIGN_IN_CODE,
-        pages::SIGNED_IN,
         pages::RESEND_WELCOME,
         pages::ACCOUNT_DELETED,
         pages::NOT_FOUND_SAYS,

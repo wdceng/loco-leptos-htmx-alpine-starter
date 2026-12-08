@@ -1,13 +1,13 @@
-//! The sign-in page (controllers/login.rs): the form, and who is signed in
-//! with the way out. Plain HTML, no island: the form posts and the server
-//! answers with a page, as the reset page's does.
+//! The sign-in page (controllers/login.rs): the form, and the code's.
+//! Plain HTML, no island: the form posts and the server answers with a
+//! page, as the reset page's does.
 
 use leptos::prelude::*;
 
 use crate::{
     controllers::{
-        account, forgot,
-        login::{CODE, CODE_AGAIN, LOGOUT, PATH},
+        forgot,
+        login::{CODE, CODE_AGAIN, PATH},
         register, verify,
     },
     models::sign_ins::CODE_MINUTES,
@@ -146,20 +146,5 @@ fn CodeField(wrong: bool) -> impl IntoView {
                 "Sign in"
             </button>
         </BusyForm>
-    }
-}
-
-/// Signed in already: who, and the way out.
-#[component]
-pub fn SignedIn(name: String) -> impl IntoView {
-    view! {
-        <h1 class=TITLE>{pages::SIGNED_IN}</h1>
-        <p class=LEAD>{format!("As {name}.")}</p>
-        <BusyForm action=LOGOUT class="">
-            <button type="submit" class=BUTTON>
-                "Sign out"
-            </button>
-        </BusyForm>
-        <NextSteps links=vec![(account::PATH, pages::ACCOUNT)] />
     }
 }

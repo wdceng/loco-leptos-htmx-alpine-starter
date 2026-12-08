@@ -363,6 +363,7 @@ WorkingDirectory=/srv/app/prod
 ExecStart=/srv/app/prod/app start
 Restart=always
 RestartSec=5
+TimeoutStopSec=135
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -411,6 +412,9 @@ WantedBy=multi-user.target
   `nightly_restart.hour` (03:00 UTC as shipped) and the unit brings it
   back. The journal shows `nightly restart scheduled for 03:00 UTC` at
   boot.
+- **Keep `TimeoutStopSec=135`.** A stop lets the longest upload (110 s)
+  finish, then waits 15 s for the mails after it (`src/after.rs`);
+  systemd's own 90 s would cut both.
 - **Secrets never go in the unit.** Anyone on the box can read unit files.
 - **The lines from `StateDirectoryMode` on keep the service to what it
   needs.** Its database readable by its own user alone (three units share

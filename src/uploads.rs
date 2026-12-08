@@ -36,9 +36,8 @@ use image::{
 use loco_rs::{Error, Result};
 use sha2::{Digest, Sha256};
 use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
-use tracing::Instrument;
 
-use crate::settings::UploadsSettings;
+use crate::{after, settings::UploadsSettings};
 
 /// The largest upload taken, in bytes: the upload's body limit too.
 pub const MAX_BYTES: usize = 10_000_000;
@@ -217,21 +216,18 @@ static TURN: Mutex<()> = Mutex::const_new(());
 /// `work` in the uploads' turn and a task of its own: an avatar's file
 /// kept, its row set and the one it replaced taken away, or an account
 /// deleted with its file. One at a time, so a file one save keeps is never
-/// taken away by another; a task, so a request dropped or timed out never
-/// leaves it half done.
+/// taken away by another; a task (src/after.rs), so a request dropped or
+/// timed out never leaves it half done, and a stop waits for it.
 ///
 /// # Errors
 /// The task was lost.
 pub async fn in_turn<T: Send + 'static>(
     work: impl Future<Output = T> + Send + 'static,
 ) -> Result<T> {
-    tokio::spawn(
-        async move {
-            let _turn = TURN.lock().await;
-            work.await
-        }
-        .instrument(tracing::Span::current()),
-    )
+    after::spawn(async move {
+        let _turn = TURN.lock().await;
+        work.await
+    })
     .await
     .map_err(|e| Error::Message(format!("uploads: a save's task was lost: {e}")))
 }
