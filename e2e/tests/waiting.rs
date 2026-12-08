@@ -299,6 +299,18 @@ async fn a_move_the_network_loses_says_so() {
     .await;
 }
 
+/// The lost link pressed, then the other once the lost one's request is on
+/// its way: two quick taps on Android lost one click (a probe, 2026-12-08).
+async fn press_both(page: &Page) -> WebDriverResult<()> {
+    page.press("#e2e-lost").await?;
+    page.until(
+        "the lost link's request on its way",
+        "return window.__e2eAsked === true",
+    )
+    .await?;
+    page.press("#e2e-link").await
+}
+
 /// Two links' moves on their way at once, the first lost and the second's
 /// page arriving at once after, within the line's wait: the line never
 /// shows, its wait called off by the page's arrival (`not_loaded`,
@@ -323,7 +335,8 @@ async fn a_lost_moves_line_never_shows_when_another_moves_page_arrives_first() {
         .await?;
         page.answer_with(
             LOST,
-            "await new Promise(done => {
+            "window.__e2eAsked = true;
+             await new Promise(done => {
                  const wait = () => window.__e2eSecond ? done() : setTimeout(wait, 20);
                  wait();
              });
@@ -348,8 +361,7 @@ async fn a_lost_moves_line_never_shows_when_another_moves_page_arrives_first() {
                  .observe(document.getElementById('page-not-loaded'), {{ attributes: true }});"
         ))
         .await?;
-        page.press("#e2e-lost").await?;
-        page.press("#e2e-link").await?;
+        press_both(&page).await?;
         page.until(
             "the second move's page in place",
             &format!("return location.pathname + location.search === {RESET:?}"),
@@ -397,7 +409,8 @@ async fn a_lost_moves_line_goes_when_another_moves_page_arrives() {
         .await?;
         page.answer_with(
             LOST,
-            "await new Promise(done => {
+            "window.__e2eAsked = true;
+             await new Promise(done => {
                  const wait = () => window.__e2eSecond ? done() : setTimeout(wait, 20);
                  wait();
              });
@@ -426,8 +439,7 @@ async fn a_lost_moves_line_goes_when_another_moves_page_arrives() {
                  .observe(document.getElementById('page-not-loaded'), {{ attributes: true }});"
         ))
         .await?;
-        page.press("#e2e-lost").await?;
-        page.press("#e2e-link").await?;
+        press_both(&page).await?;
         page.until(
             "the first move's line, the second on its way",
             "return window.__e2eLineSeen",
