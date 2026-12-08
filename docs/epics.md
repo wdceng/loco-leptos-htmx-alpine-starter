@@ -100,4 +100,4 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t42s3 | Merged | The README's introduction says the site has the feel of an SPA, as the repo's About line does (2026-12-07) | 86c81f8 |
 | E2t41 | Merged | Android's Bold text drawn by the site: the app's word at the end of the webview's user agent, `data-bold-text` on `<html>`, every weight a step up, the open page marked at the change; guarded, a request test, the app lane's Bold text test; the iPhone's next, as E2t41s2 (2026-12-07) | f3118a8 |
 | E2t41s2 | Merged | The iPhone's Bold text needs no plugin: its WebKit draws the system font's text bolder by itself (the Simulator's Safari, Bold Text off and on); the decision and the architecture say so, and that it holds while the site keeps the system font (2026-12-07) | 48859f6 |
-| E2t41s3 | To merge | The iPhone app itself checked under Bold Text, its page bolder by WebKit alone; the decision says so (2026-12-07) | |
+| E2t41s3 | Merged | The iPhone app itself checked under Bold Text, its page bolder by WebKit alone; the decision says so (2026-12-07) | 2816fc1 |
