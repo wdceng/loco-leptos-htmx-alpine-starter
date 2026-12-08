@@ -163,6 +163,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A user's avatar | `avatars::of`, `set`, `in_use`; the folder `Avatars`; every file change in `uploads::in_turn` | `src/models/avatars.rs` |
 | A secret handed to a browser, kept as its digest | `secret::fresh`, `digest`, `is_secret` | `src/secret.rs` |
 | A cookie written or read | `cookies::set_cookie`, `store`, `value` | `src/cookies.rs` |
+| Where a sign-in leads: back to the page refused for want of a session, else home | `return_to::cookie` (kept by `to_sign_in`), `kept` (read by `open_session`); a sign-out's cookies `login::signed_out_cookies` | `src/return_to.rs`, `src/controllers/signed.rs`, `src/controllers/login.rs` |
 | A signed-in session: opened, found, closed | `Session` | `src/models/sessions.rs` |
 | "Is this a developer's machine or the tests?" (development, test, e2e) | `settings::is_local` | `src/settings.rs` |
 | The app's typed settings | `Settings` | `src/settings.rs` |

@@ -27,7 +27,7 @@ use sqlx::SqlitePool;
 
 use crate::{
     app::stored,
-    controllers::signed::Signed,
+    controllers::{login, signed::Signed},
     cookies,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
@@ -376,7 +376,7 @@ async fn delete(
     .await??;
     tracing::info!(pid = signed.user.pid.to_string(), "account deleted");
     let mut res = (StatusCode::SEE_OTHER, [(LOCATION, DELETED)]).into_response();
-    cookies::store(&mut res, &Session::cookie_deleted(cookies::secure(&ctx)))?;
+    login::signed_out_cookies(&mut res, cookies::secure(&ctx))?;
     Ok(res)
 }
 

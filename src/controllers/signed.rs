@@ -13,16 +13,17 @@
 
 use axum::{
     extract::FromRequestParts,
-    http::{HeaderMap, StatusCode, header::LOCATION, request::Parts},
+    http::{HeaderMap, Method, StatusCode, header::LOCATION, request::Parts},
     response::{IntoResponse, Response},
 };
 use loco_rs::prelude::*;
 
 use crate::{
     controllers::{account, login},
+    cookies,
     models::{_entities::users, roles::Role, sessions::Session},
     render::accepts_html,
-    sql,
+    return_to, sql,
 };
 
 /// The signed-in user and their session, a handler's proof that someone
@@ -68,7 +69,7 @@ impl FromRequestParts<AppContext> for Signed {
     async fn from_request_parts(parts: &mut Parts, ctx: &AppContext) -> Result<Self, Response> {
         match signed_in(ctx, &parts.headers).await {
             Ok(Some(signed)) => Ok(signed),
-            Ok(None) => Err(to_sign_in(&parts.headers)),
+            Ok(None) => Err(to_sign_in(parts, cookies::secure(ctx))),
             Err(e) => Err(unread(&e)),
         }
     }
@@ -147,8 +148,11 @@ impl FromRequestParts<AppContext> for Admin {
 /// other requests (a form inside a page, the session run out) get a 401
 /// naming the sign-in in `HX-Redirect`, which htmx follows as a page load:
 /// followed as a redirect, the sign-in's page would have been swapped into
-/// the part. A script's request gets one line.
-fn to_sign_in(headers: &HeaderMap) -> Response {
+/// the part. A script's request gets one line. A page load (a GET sent to
+/// the sign-in) keeps its address for the sign-in to lead back to
+/// (src/return_to.rs); a post's address is not a page to come back to.
+fn to_sign_in(parts: &Parts, secure: bool) -> Response {
+    let headers = &parts.headers;
     let moves = ["hx-boosted", "hx-history-restore-request"]
         .iter()
         .any(|name| headers.contains_key(*name));
@@ -163,26 +167,42 @@ fn to_sign_in(headers: &HeaderMap) -> Response {
     if !accepts_html(headers) {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
-    (StatusCode::SEE_OTHER, [(LOCATION, login::PATH)]).into_response()
+    let mut res = (StatusCode::SEE_OTHER, [(LOCATION, login::PATH)]).into_response();
+    if parts.method == Method::GET {
+        let path = parts
+            .uri
+            .path_and_query()
+            .map_or_else(|| parts.uri.path(), |path| path.as_str());
+        if let Some(cookie) = return_to::cookie(path, secure)
+            && let Err(e) = cookies::store(&mut res, &cookie)
+        {
+            tracing::warn!(error = %e, "signed: the page to come back to could not be kept");
+        }
+    }
+    res
 }
 
 #[cfg(test)]
 mod tests {
-    use axum::http::HeaderValue;
+    use axum::http::Request;
 
     use super::*;
 
-    fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
-        let mut headers = HeaderMap::new();
+    /// A request's parts: `method` on `uri` with the headers `pairs`. The
+    /// cookie kept is checked in tests/requests/login.rs, through
+    /// src/cookies.rs's one reader.
+    fn parts(method: Method, uri: &str, pairs: &[(&'static str, &'static str)]) -> Parts {
+        let mut request = Request::builder().method(method).uri(uri);
         for (name, value) in pairs {
-            headers.insert(*name, HeaderValue::from_static(value));
+            request = request.header(*name, *value);
         }
-        headers
+        request.body(()).expect("a request").into_parts().0
     }
 
     #[test]
     fn a_page_asked_for_is_sent_to_the_sign_in() {
-        let res = to_sign_in(&headers(&[("accept", "text/html")]));
+        let asked = parts(Method::GET, "/account?x=1", &[("accept", "text/html")]);
+        let res = to_sign_in(&asked, false);
         assert_eq!(res.status(), StatusCode::SEE_OTHER);
         assert_eq!(res.headers()[LOCATION], login::PATH);
     }
@@ -190,25 +210,36 @@ mod tests {
     #[test]
     fn a_move_in_place_is_sent_there_too() {
         for flag in ["hx-boosted", "hx-history-restore-request"] {
-            let res = to_sign_in(&headers(&[
-                ("accept", "text/html"),
-                ("hx-request", "true"),
-                (flag, "true"),
-            ]));
+            let asked = parts(
+                Method::GET,
+                "/account",
+                &[
+                    ("accept", "text/html"),
+                    ("hx-request", "true"),
+                    (flag, "true"),
+                ],
+            );
+            let res = to_sign_in(&asked, false);
             assert_eq!(res.status(), StatusCode::SEE_OTHER, "{flag}");
         }
     }
 
     #[test]
     fn htmx_inside_a_page_is_told_to_load_the_sign_in() {
-        let res = to_sign_in(&headers(&[("accept", "text/html"), ("hx-request", "true")]));
+        let asked = parts(
+            Method::GET,
+            "/account",
+            &[("accept", "text/html"), ("hx-request", "true")],
+        );
+        let res = to_sign_in(&asked, false);
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
         assert_eq!(res.headers()["hx-redirect"], login::PATH);
     }
 
     #[test]
     fn a_script_gets_one_line() {
-        let res = to_sign_in(&headers(&[("accept", "application/json")]));
+        let asked = parts(Method::GET, "/account", &[("accept", "application/json")]);
+        let res = to_sign_in(&asked, false);
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
         assert!(!res.headers().contains_key(LOCATION));
     }
