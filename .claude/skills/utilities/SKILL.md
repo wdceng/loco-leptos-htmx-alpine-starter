@@ -22,7 +22,7 @@ Read-only: nothing in either repo edited. Findings become tasks in this repo's `
 
 `/utilities <project>`: this repo, the session's own folder, against `<project>`.
 
-- **The name** is matched against the folders beside this repo, whole name first, then a part of one (`starter` is `loco-leptos-islands-starter`). One match is used; several, or none, is one question. A copy of a repo is never a match (a checkout or worktree of the same repo: `<project>-ci`, a run's own checkout, a folder whose `.git` is a file).
+- **The name** is matched against the folders beside this repo, whole name first, then a part of one (`ox` is `oxisle`). One match is used; several, or none, is one question. A copy of a repo is never a match (a checkout or worktree of the same repo: `<project>-ci`, a run's own checkout, a folder whose `.git` is a file).
 - **No name:** one question, which project.
 
 ## The lists first
