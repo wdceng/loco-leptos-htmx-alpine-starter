@@ -6,12 +6,13 @@
 //! Comments are not read: a comment may name what the code may not do.
 //!
 //! A new guard is one `assert_one_home` call, its doc saying which break it
-//! keeps out and when it was found. Five read wider and by their own rule:
+//! keeps out and when it was found. Six read wider and by their own rule:
 //! the long files' guard, the Rust under `migration/src` and
 //! `src-tauri/src` too; the epics' ids, the repo's text; the hex colours,
 //! the stylesheet; htmx's request attributes, the island's list against
 //! the stylesheet's and htmx's own; the browser lanes, e2e/run.sh against
-//! nextest's profiles.
+//! nextest's profiles; the skills, `.claude/skills/` against
+//! docs/skills.md.
 
 use std::{
     fs,
@@ -461,6 +462,31 @@ fn every_page_address_in_the_head_is_the_page_address() {
         found.is_empty(),
         "a script of ours writes the head's address; `page_address` and htmx's partials do (views/layout.rs):\n{}",
         found.join("\n")
+    );
+}
+
+/// Every skill folder has its row in docs/skills.md and every row its
+/// folder: until 2026-12-08 the skills were listed nowhere.
+#[test]
+fn every_skill_has_its_row_in_the_skills_list() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut folders: Vec<String> = fs::read_dir(root.join(".claude/skills"))
+        .expect(".claude/skills")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.join("SKILL.md").is_file())
+        .filter_map(|path| path.file_name()?.to_str().map(str::to_owned))
+        .collect();
+    let list = fs::read_to_string(root.join("docs/skills.md")).expect("docs/skills.md");
+    let mut rows: Vec<String> = list
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split_once('`'))
+        .map(|(name, _)| name.to_owned())
+        .collect();
+    folders.sort();
+    rows.sort();
+    assert_eq!(
+        rows, folders,
+        "docs/skills.md's rows and the folders in .claude/skills/ differ: add or drop the row"
     );
 }
 

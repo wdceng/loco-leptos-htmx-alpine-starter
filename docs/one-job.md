@@ -113,6 +113,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | The icons and the manifest | `paths::FAVICON*`, `APPLE_TOUCH_ICON`, `MANIFEST` | `src/paths.rs` |
 | The stylesheet's address, hashed or plain | `Assets::stylesheet` | `src/assets.rs` |
 | The build's name, in the head and every page's `X-Build` | `Assets::build`, `BUILD_META`, `BUILD_HEADER` | `src/assets.rs`, `src/islands.rs`, `src/render.rs` |
+| The AI skills' list: a row each, when and what. Guarded | `docs/skills.md` | `docs/skills.md`, `.claude/skills/` |
 
 ## Browser
 
