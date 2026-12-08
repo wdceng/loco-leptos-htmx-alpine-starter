@@ -120,6 +120,15 @@ change of mind gets a new line, and the old one moves to
   [`CookieManager.flush`](https://developer.android.com/reference/android/webkit/CookieManager#flush())
   and the [splash screen](https://developer.android.com/develop/ui/views/launch/splash-screen),
   read 2026-11-25.
+- 2026-12-08: **The app installs from iOS 26, Android 15 and macOS
+  14.5**, as an islands app on this stack has it (the maintainer's go,
+  every project the same): Android 15's own webview is Chrome 124, the
+  low bar's; macOS 14.5's WebKit is Safari 17.5's, the `iphone-low`
+  lane's; iOS 18 left out, as there. An older phone keeps the site in
+  its browser. Written
+  in `tauri.conf.json` and the generated projects (`project.yml`, the
+  Xcode project, `build.gradle.kts`), tests in `src-tauri/src/lib.rs`
+  holding them alike. The app lanes test the newest systems alone.
 - 2026-11-30: **Search reads one list of public pages** (`PUBLIC_PAGES`):
   `/sitemap.xml` and `/llms.txt` both build from it, each page its own
   canonical, and production's `/robots.txt` names the sitemap. No

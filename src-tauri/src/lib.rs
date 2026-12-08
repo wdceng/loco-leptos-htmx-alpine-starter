@@ -719,4 +719,58 @@ mod tests {
         }
         assert!(seen > 0, "the iPhone's icons");
     }
+
+    /// A key's value in one of `tauri.conf.json`'s bundle blocks
+    /// (`"iOS": { … }`), as written, its quotes off.
+    fn bundle_value<'a>(config: &'a str, platform: &str, key: &str) -> &'a str {
+        config
+            .split_once(&format!("\"{platform}\": {{"))
+            .and_then(|(_, rest)| rest.split_once('}'))
+            .and_then(|(block, _)| block.split_once(&format!("\"{key}\": ")))
+            .and_then(|(_, value)| value.split([',', '\n']).next())
+            .map(|value| value.trim().trim_matches('"'))
+            .unwrap_or_else(|| panic!("{platform}'s {key} in tauri.conf.json"))
+    }
+
+    /// The Mac app installs from macOS 14.5, the first whose own WebKit is
+    /// Safari 17.5's, the site's floor (the `iphone-low` lane's iOS 17.5);
+    /// an older Mac's webview is whatever Safari it was given. As an islands
+    /// app on this stack has it.
+    #[test]
+    fn the_macs_floor_is_the_sites_webkit() {
+        let config = include_str!("../tauri.conf.json");
+        assert_eq!(
+            bundle_value(config, "macOS", "minimumSystemVersion"),
+            "14.5"
+        );
+    }
+
+    /// The oldest system each phone installs the app on, one a platform
+    /// (the maintainer's call, 2026-12-08, as an islands app on this stack
+    /// has it): iOS 26 (2025), Android 15 (2024, API 35, whose own webview,
+    /// Chrome 124, is the site's floor, the low bar's). Written in
+    /// tauri.conf.json and in the generated projects alike.
+    #[test]
+    fn each_platforms_oldest_system_is_one_in_every_file() {
+        let config = include_str!("../tauri.conf.json");
+        let ios = bundle_value(config, "iOS", "minimumSystemVersion");
+        let android = bundle_value(config, "android", "minSdkVersion");
+        assert_eq!((ios, android), ("26.0", "35"));
+        let project = include_str!("../gen/apple/project.yml");
+        assert_eq!(
+            project.matches(&format!("iOS: {ios}\n")).count(),
+            1,
+            "project.yml's"
+        );
+        let targets: Vec<&str> = include_str!("../gen/apple/app-native.xcodeproj/project.pbxproj")
+            .lines()
+            .filter(|line| line.contains("IPHONEOS_DEPLOYMENT_TARGET"))
+            .collect();
+        assert!(!targets.is_empty(), "the Xcode project's targets");
+        for line in targets {
+            assert!(line.ends_with(&format!("= {ios};")), "{line}");
+        }
+        let gradle = include_str!("../gen/android/app/build.gradle.kts");
+        assert!(gradle.contains(&format!("minSdk = {android}\n")), "minSdk");
+    }
 }
