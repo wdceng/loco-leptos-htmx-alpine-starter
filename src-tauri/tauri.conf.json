@@ -26,6 +26,15 @@
   "bundle": {
     "active": true,
     "targets": ["app", "dmg", "appimage"],
+    "macOS": {
+      "minimumSystemVersion": "14.5"
+    },
+    "iOS": {
+      "minimumSystemVersion": "26.0"
+    },
+    "android": {
+      "minSdkVersion": 35
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
