@@ -3,6 +3,24 @@
 Day-to-day commands and a few traps. First time here? Start with "Run it in
 five minutes" in `README.md`.
 
+## Where things are
+
+| To change | Look in |
+|---|---|
+| A page | `src/views/` |
+| Something interactive (an island) | `src/islands.rs` |
+| A URL | `src/controllers/` |
+| The database | `migration/`, then refresh the query cache (below) |
+| A query | `sqlx::query!` on `sql::pool(&ctx)` (`src/sql.rs`) |
+| Loco's users model | `src/models/` |
+| The e-mails | HTML: `src/views/mail.rs`. Subject and text: `src/mailers/auth.rs` |
+| Styling | Tailwind classes in the views; app-wide in `style/tailwind.css` |
+| A static file | `public/` |
+| Settings per environment | `config/*.yaml` |
+| The app on desktops and phones | `src-tauri/` |
+
+Adding a page or an island: "Add a page or an island", below.
+
 ## Run
 
 The dev loop for this Mac only, after freeing an old loop's 5150 and 3001:
@@ -623,8 +641,8 @@ The desktops and the phones run the same app: `run` in `src-tauri/src/lib.rs`.
   with such a link before. Untested here on Windows and on a Linux
   desktop.
 - **Tauri warns that `com.example.app` ends in `.app`,** the Mac's bundle
-  extension. A project's identifier shouldn't (README, "Start a new
-  project").
+  extension. A project's identifier shouldn't ("Start a new project",
+  below).
 
 The phones:
 

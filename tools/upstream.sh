@@ -17,7 +17,7 @@
 # see "act:" lines. Exit 1: an API could not be read.
 set -euo pipefail
 
-get() { curl -sfL -A "loco-leptos-htmx-alpine-starter upstream check" "$1" || { echo "cannot read $1" >&2; exit 1; }; }
+get() { curl -sfL -A "oxisle upstream check" "$1" || { echo "cannot read $1" >&2; exit 1; }; }
 field() { tr ',' '\n' | sed -n "s/.*\"$1\": *\"\{0,1\}\([^\",}]*\)\"\{0,1\}.*/\1/p" | head -1; }
 
 # 1. leptos #5024: closed is the signal; the release with its fix is read
