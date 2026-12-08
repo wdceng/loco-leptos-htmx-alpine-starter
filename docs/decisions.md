@@ -6,6 +6,13 @@ change of mind gets a new line, and the old one moves to
 
 ## Stack
 
+- 2026-12-08: **The template is named OxIsle** (`oxisle`; the
+  maintainer's call): the name keeps only what stays, Rust (ox-, as in
+  oxidize) and the islands; the database, Loco, Leptos, htmx and Alpine
+  may change. The README cut to Laravel's shape (what it is, its parts,
+  how to run it, agentic development, the docs); its tables moved to
+  `architecture.md` (Built from, Fixed upstream) and `development.md`
+  (Where things are).
 - 2026-12-07: **The scan gives a verdict:** its forms' own bucket raised
   for the run (`E2E_AUTH_BURST`), since kept it answered 1,149 of ZAP's
   attacks on the forms with a 429; and Nuclei drops a host after 100
