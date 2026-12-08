@@ -734,9 +734,11 @@ async fn the_page_left_while_a_link_waits_comes_back_with_no_line() {
     browse(|page| async move {
         page.allow_logged("htmx:error: NetworkError when attempting to fetch resource");
         page.open("/").await?;
+        // Held twice as long as the typed address: Chrome keeps the
+        // page's requests going until that one answers.
         page.answer_with(
             RESET,
-            &format!("await original({SLOW:?}); return original(...args);"),
+            &format!("await original({SLOW:?}); await original({SLOW:?}); return original(...args);"),
         )
         .await?;
         page.eval(
