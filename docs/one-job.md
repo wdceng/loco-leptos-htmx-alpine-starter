@@ -109,6 +109,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 
 | Job | Use | Where |
 |---|---|---|
+| A page's or a post's address, and every redirect: its controller's constant, its route mounted from it. Guarded (`every_address_constant_is_a_mounted_route`, `a_redirect_goes_to_an_address_constant`) | `PATH` and its siblings | `src/controllers/*.rs`, `src/paths.rs`, `src/uploads.rs` |
 | Link a file in `public/` | its constant in `paths::assets` (generated, versioned) | `src/paths.rs`, `build.rs` |
 | The icons and the manifest | `paths::FAVICON*`, `APPLE_TOUCH_ICON`, `MANIFEST` | `src/paths.rs` |
 | The stylesheet's address, hashed or plain | `Assets::stylesheet` | `src/assets.rs` |

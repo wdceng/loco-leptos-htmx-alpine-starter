@@ -185,6 +185,19 @@ fn a_route_is_logged_one_way() {
     );
 }
 
+/// A redirect goes to an address constant, which `links.rs` checks is a
+/// mounted route: the sign-in landed on a bare `"/"` until 2026-12-08.
+/// Read a line at a time: a literal on the line after its header is not
+/// seen.
+#[test]
+fn a_redirect_goes_to_an_address_constant() {
+    let row = "an address constant (`PATH` and its siblings in the controllers)";
+    assert_one_home("LOCATION, \"", &[], row);
+    assert_one_home("redirect(\"", &[], row);
+    assert_one_home_any_case("\"hx-redirect\", \"", &[], row);
+    assert_one_home_any_case("\"hx-location\", \"", &[], row);
+}
+
 /// A field's label is `LABEL`: its look was written out in thirteen labels
 /// until 2026-12-05. No code line outside views/layout.rs spells it.
 #[test]
