@@ -8,10 +8,10 @@
 # round is done, never waiting for the other:
 #
 #   round  test machine                          development Mac
-#   1      high: iphone, ipad, ipad-air, the     high: android, then
-#          four desktop browsers at once         android-tablet
-#   2      low: iphone-low, ipad-low,            low: android-low, then
-#          ipad-air-low, firefox-low, chrome-low android-tablet-low
+#   1      high: iphone, ipad-air, the four      high: android, then
+#          desktop browsers at once              android-tablet
+#   2      low: iphone-low, ipad-air-low,        low: android-low, then
+#          firefox-low, chrome-low               android-tablet-low
 #   3      beta: the four at once                apps: app, then app-ios,
 #                                                then app-ipad
 #

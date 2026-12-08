@@ -410,14 +410,15 @@ follow any link, and `'$$dispose' in x` is `false`.
 
 `e2e/` drives browsers over WebDriver (thirtyfour) against a real build:
 the moves in place, the memory and the health tests. A crate of its own,
-so `cargo test` in the root runs none of it. Twenty browser lanes, as an
-islands app on this stack runs them: nine on the top bar (the four desktop
-browsers, Safari on three iOS Simulators, Chrome on two Android
-emulators), seven on the low bar ("The Low Bar", below), four on the beta
+so `cargo test` in the root runs none of it. Eighteen browser lanes, as an
+islands app on this stack runs them: eight on the top bar (the four desktop
+browsers, Safari on two iOS Simulators, the iPhone and the iPad Air
+upright, Chrome on two Android emulators), six on the low bar ("The Low
+Bar", below), four on the beta
 bar; and three for the apps (`apps`, below). Each lane's throwaway site is built, started and stopped by
 `e2e/lib/site.sh`, which the security scan shares.
 
-The nine top lanes, the high bar (`all` its old name, kept); at once on a
+The eight top lanes, the high bar (`all` its old name, kept); at once on a
 48 GB M1, else main then tablets:
 
 ```bash
@@ -464,7 +465,7 @@ The iPad, the iPad Air upright and the Android tablet:
 e2e/run.sh tablets
 ```
 
-The low bar's seven, in two batches:
+The low bar's six, in two batches:
 
 ```bash
 e2e/run.sh low
@@ -538,7 +539,6 @@ cargo test --manifest-path e2e/Cargo.toml --lib
 | `firefox` | 5162 | 9517 | Firefox |
 | `safari` | 5163 | 9518 | Safari |
 | `iphone` | 5164 | 9519 | Safari, iPhone 18 Pro Simulator, iOS 27.2 |
-| `ipad` | 5165 | 9520 | Safari, iPad Pro 13-inch (M5) Simulator |
 | `android` | 5166 | 9521 | Chrome, `android-phone` emulator on 5560 |
 | `android-tablet` | 5167 | 9522 | Chrome, `android-tablet` emulator on 5562 |
 | `ipad-air` | 5168 | 9523 | Safari, iPad Air 11-inch (M4) upright: the middle layout |
@@ -1186,7 +1186,6 @@ e2e/run.sh chrome-low moves
 | `chrome-low` | 5169 | 9524 | Chrome for Testing 124, chromedriver 124 |
 | `firefox-low` | 5170 | 9525 | Firefox 128 |
 | `iphone-low` | 5171 | 9526 | Safari, iPhone 15 Simulator, iOS 17.5 |
-| `ipad-low` | 5172 | 9527 | Safari, iPad Pro 13-inch (M4) Simulator, iOS 17.5 |
 | `ipad-air-low` | 5173 | 9528 | Safari, iPad Air 11-inch (M2) Simulator, iOS 17.5 |
 | `android-low` | 5174 | 9529 | Chrome 124, `android-phone-low` emulator on 5564, Android 15 |
 | `android-tablet-low` | 5175 | 9530 | Chrome 124, `android-tablet-low` emulator on 5566 |

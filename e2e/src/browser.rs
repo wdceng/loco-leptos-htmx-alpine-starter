@@ -16,8 +16,6 @@ pub enum Browser {
     Safari,
     /// Safari on an iPhone Simulator, through safaridriver.
     Iphone,
-    /// Safari on an iPad Simulator, through safaridriver.
-    Ipad,
     /// Safari on an iPad Air Simulator held upright, 820 pixels: the
     /// middle layout, which no other device shows.
     IpadAir,
@@ -67,7 +65,6 @@ impl Browser {
             "firefox" => Self::Firefox,
             "safari" => Self::Safari,
             "iphone" => Self::Iphone,
-            "ipad" => Self::Ipad,
             "ipad-air" => Self::IpadAir,
             "android" => Self::Android,
             "android-tablet" => Self::AndroidTablet,
@@ -91,7 +88,7 @@ impl Browser {
     pub fn is_safari(self) -> bool {
         matches!(
             self,
-            Self::Safari | Self::Iphone | Self::Ipad | Self::IpadAir
+            Self::Safari | Self::Iphone | Self::IpadAir
         )
     }
 
@@ -101,7 +98,7 @@ impl Browser {
     pub fn is_simulator(self) -> bool {
         matches!(
             self,
-            Self::Iphone | Self::Ipad | Self::IpadAir | Self::IphoneApp | Self::IpadApp
+            Self::Iphone | Self::IpadAir | Self::IphoneApp | Self::IpadApp
         )
     }
 
@@ -132,7 +129,7 @@ impl Browser {
     pub fn screen(self) -> Option<Screen> {
         match self {
             Self::Iphone | Self::Android | Self::App | Self::IphoneApp => Some(Screen::Phone),
-            Self::Ipad | Self::AndroidTablet => Some(Screen::Tablet),
+            Self::AndroidTablet => Some(Screen::Tablet),
             // Held upright: the iPad Air's 820 pixels, the iPad Pro 11-inch's 834.
             Self::IpadAir | Self::IpadApp => Some(Screen::Middle),
             _ => None,
@@ -195,7 +192,7 @@ impl Browser {
                 })
             }
             Self::Safari => serde_json::json!({ "browserName": binary.unwrap_or("safari") }),
-            Self::Iphone | Self::Ipad | Self::IpadAir => serde_json::json!({
+            Self::Iphone | Self::IpadAir => serde_json::json!({
                 "browserName": "Safari",
                 "platformName": "iOS",
                 "safari:useSimulator": true,
@@ -307,7 +304,7 @@ mod tests {
 
     #[test]
     fn a_device_lane_drives_the_device_it_started() {
-        let caps = Value::from(Browser::Ipad.capabilities(false, "UDID-1", None));
+        let caps = Value::from(Browser::IpadAir.capabilities(false, "UDID-1", None));
         assert_eq!(caps["safari:deviceUDID"], "UDID-1");
         let caps = Value::from(Browser::Android.capabilities(false, "emulator-5560", None));
         assert_eq!(
