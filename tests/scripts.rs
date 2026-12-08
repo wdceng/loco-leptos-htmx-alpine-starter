@@ -58,6 +58,27 @@ fn function(path: &str, name: &str) -> String {
     body
 }
 
+/// The low bar's desktop browsers are held at their floors by the version
+/// their binary says (run.sh), a binary that says none read as none.
+#[test]
+fn a_browsers_major_version_is_read_from_its_binary() {
+    let major_version = function("e2e/run.sh", "major_version");
+    let script = format!(
+        r#"chrome() {{ echo "Google Chrome for Testing 124.0.6367.207 "; }}
+firefox() {{ echo "Mozilla Firefox 128.0.3"; }}
+broken() {{ return 1; }}
+{major_version}
+echo "[$(major_version chrome)] [$(major_version firefox)] [$(major_version broken)]""#
+    );
+    let output = run(&script, &[], &[]);
+    assert_eq!(
+        stdout(&output).trim(),
+        "[124] [128] []",
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// The words of run.sh's array `name`, written on one line, indented or
 /// not.
 fn array(name: &str) -> Vec<String> {

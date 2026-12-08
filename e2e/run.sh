@@ -545,6 +545,27 @@ if [[ -n $E2E_BINARY && $browser != safari-beta && ! -x $E2E_BINARY ]]; then
   echo "no browser at $E2E_BINARY (docs/prerequisites.md, the low bar or the beta bar)" >&2
   exit 1
 fi
+# The major version a desktop browser's binary says it is, `--version`'s
+# first number ("Google Chrome for Testing 124.0.6367.207"), or nothing.
+major_version() {
+  local said
+  said=$("$1" --version 2>/dev/null || true)
+  [[ $said =~ \ ([0-9]+)\. ]] && echo "${BASH_REMATCH[1]}"
+  return 0
+}
+# The low bar's desktop browsers at their floors, read from the binary
+# itself: a folder named for one version can hold another.
+case $browser in
+  chrome-low | firefox-low)
+    floor=124
+    [[ $browser == firefox-low ]] && floor=128
+    major=$(major_version "$E2E_BINARY")
+    if [[ $major != "$floor" ]]; then
+      echo "the low bar's $browser is ${major:-of no version}, not $floor (docs/prerequisites.md, the low bar)" >&2
+      exit 1
+    fi
+    ;;
+esac
 # A path, or a name on the PATH; an emulator's lane finds its own later.
 if ((${#driver[@]})) && ! command -v "${driver[0]}" >/dev/null; then
   echo "no driver at ${driver[0]} (docs/prerequisites.md)" >&2
