@@ -2,7 +2,6 @@ package com.example.app
 
 import android.content.res.Configuration
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.view.View
@@ -129,9 +128,8 @@ class MainActivity : TauriActivity() {
   }
 
   // Whether the phone's Bold text is on: Android adds 300 to the text's
-  // weight then (`fontWeightAdjustment`, Android 12 on), none before.
+  // weight then (`fontWeightAdjustment`).
   private fun bold(config: Configuration): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
     val adjustment = config.fontWeightAdjustment
     return adjustment != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED && adjustment >= BOLD_ADJUSTMENT
   }
