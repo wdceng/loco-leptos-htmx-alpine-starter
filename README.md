@@ -72,10 +72,12 @@ set `stub: true` under `mailer:` in `config/development.yaml`.
 | [prerequisites.md](docs/prerequisites.md) | Every tool, required and optional |
 | [development.md](docs/development.md) | Commands, where things are, the apps |
 | [architecture.md](docs/architecture.md) | Why it's built this way |
+| [one-job.md](docs/one-job.md) | Every job's one component, constant or helper: read before adding one |
 | [security.md](docs/security.md) | The CSP, cross-site posts, rate limits, sessions |
 | [testing.md](docs/testing.md) | The tests and how to run them |
 | [production.md](docs/production.md) | Deploying. Before you go live: the firewall and the origin key |
-| [decisions.md](docs/decisions.md) | Every choice, dated, with its reason |
+| [decisions.md](docs/decisions.md), [tried-and-dropped.md](docs/tried-and-dropped.md) | Every choice, dated, with its reason; and what failed |
+| [skills.md](docs/skills.md) | The AI skills, and when each is used |
 
 ## Security Vulnerabilities
 
