@@ -58,6 +58,27 @@ fn function(path: &str, name: &str) -> String {
     body
 }
 
+/// The low bar's desktop browsers are held at their floors by the version
+/// their binary says (run.sh), a binary that says none read as none.
+#[test]
+fn a_browsers_major_version_is_read_from_its_binary() {
+    let major_version = function("e2e/run.sh", "major_version");
+    let script = format!(
+        r#"chrome() {{ echo "Google Chrome for Testing 124.0.6367.207 "; }}
+firefox() {{ echo "Mozilla Firefox 128.0.3"; }}
+broken() {{ return 1; }}
+{major_version}
+echo "[$(major_version chrome)] [$(major_version firefox)] [$(major_version broken)]""#
+    );
+    let output = run(&script, &[], &[]);
+    assert_eq!(
+        stdout(&output).trim(),
+        "[124] [128] []",
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// The words of run.sh's array `name`, written on one line, indented or
 /// not.
 fn array(name: &str) -> Vec<String> {
@@ -409,12 +430,16 @@ pgrep() {{ echo 99999; }}
 lsof() {{ [[ $GONE == "at lsof" ]] && return 1; echo "n$root"; }}
 ps() {{ if [[ $* == *command=* ]]; then echo "ps: no such process" >&2; return 1; fi; command ps "$@"; }}
 {lanes_running}
-running=$(lanes_running)
-echo "went on: [$running]""#
+lanes_running
+echo "went on""#
         );
+        // Called plainly, not inside `$(…)`, where bash runs a function
+        // without `set -e` and a failure inside never stops it: there the
+        // test passed without the fix (an islands app on this stack's
+        // probe, 2026-12-08).
         let output = run(&script, &[root], &[("GONE", gone)]);
         assert!(
-            output.status.success() && stdout(&output).trim() == "went on: []",
+            output.status.success() && stdout(&output).trim() == "went on",
             "gone {gone}: {:?}, {}{}",
             output.status,
             stdout(&output),

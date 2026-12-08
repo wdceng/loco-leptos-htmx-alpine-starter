@@ -1191,8 +1191,9 @@ e2e/run.sh chrome-low moves
 | `android-tablet-low` | 5175 | 9530 | Chrome 124, `android-tablet-low` emulator on 5566 |
 
 Chrome for Testing 124 with chromedriver 124, and Firefox 128, from
-`~/Library/Caches/e2e-floor/` (below), or another folder in `E2E_LOW`.
-The installed geckodriver drives Firefox from 115 on. Local only, never in
+`~/Library/Caches/e2e-floor/` (below), or another folder in `E2E_LOW`,
+each lane refusing a browser whose `--version` is not its floor. The
+installed geckodriver drives Firefox from 115 on. Local only, never in
 `ci.yaml`. Where the low Chrome's DevTools lack them, the two leak tests
 and the two inset tests skip, saying why (no `DOM.getDetachedDomNodes`,
 no safe-area insets); the rest run.
