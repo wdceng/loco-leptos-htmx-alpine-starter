@@ -40,8 +40,6 @@ inherits = "default"
 inherits = "default"
 [profile.iphone]
 inherits = "default"
-[profile.ipad]
-inherits = "default"
 [profile.android]
 inherits = "default"
 [profile.android-tablet]
@@ -54,8 +52,6 @@ inherits = "default"
 [profile.firefox-low]
 inherits = "default"
 [profile.iphone-low]
-inherits = "default"
-[profile.ipad-low]
 inherits = "default"
 [profile.ipad-air-low]
 inherits = "default"

@@ -1,6 +1,6 @@
 ---
 name: e2e
-description: Use when running, reading or fixing this starter's browser tests (e2e/run.sh, the twenty browser lanes and the three app lanes, the Simulators, emulators and Appium). They run only when the maintainer asks; while developing they are written and compiled, never run.
+description: Use when running, reading or fixing this starter's browser tests (e2e/run.sh, the eighteen browser lanes and the three app lanes, the Simulators, emulators and Appium). They run only when the maintainer asks; while developing they are written and compiled, never run.
 ---
 
 # Browser tests
@@ -15,7 +15,7 @@ What each test covers, the lanes and their ports: [docs/testing.md](../../../doc
 ## Where
 
 - A full run over two Macs: `e2e/full.sh test` on the test machine and `e2e/full.sh dev` on the development Mac, each in a checkout of its own at the commit, three rounds (docs/testing.md, Browser tests).
-- A Mac with 48 GB or more: `high` (`all` its old name) runs the nine top lanes at once; `run.sh` reads the chip and the memory by `sysctl`. Then `low` (two batches on every Mac) and `beta`, one after another, never two families at once.
+- A Mac with 48 GB or more: `high` (`all` its old name) runs the eight top lanes at once; `run.sh` reads the chip and the memory by `sysctl`. Then `low` (two batches on every Mac) and `beta`, one after another, never two families at once.
 - A smaller Mac: `main`, then `tablets`; never the nine at once (a 24 GB Mac ran out of memory, 2026-10-12).
 - Never beside another project's run: the apps on this stack share the Simulators and the emulators. `pgrep -fl e2e/run.sh` first.
 - `run.sh` refuses while Safari or Safari Technology Preview is open.

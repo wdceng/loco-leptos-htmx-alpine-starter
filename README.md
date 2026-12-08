@@ -205,7 +205,7 @@ and our own forged cross-site posts, in Docker, about 45 minutes ([security/READ
 security/scan.sh
 ```
 
-The browser tests: four desktop browsers, three Simulators, two emulators:
+The browser tests: four desktop browsers, two Simulators, two emulators:
 
 ```sh
 e2e/run.sh high

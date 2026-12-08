@@ -3,9 +3,9 @@
 # islands app on this stack runs them in:
 #
 #   e2e/run.sh chrome|edge|firefox|safari [cargo nextest's filter and flags]
-#   e2e/run.sh iphone|ipad|ipad-air|android|android-tablet [cargo nextest's filter and flags]
+#   e2e/run.sh iphone|ipad-air|android|android-tablet [cargo nextest's filter and flags]
 #   e2e/run.sh desktop|phones|tablets|main|high|all [cargo nextest's filter and flags]
-#   e2e/run.sh chrome-low|firefox-low|iphone-low|ipad-low|ipad-air-low|android-low|android-tablet-low|low [...]
+#   e2e/run.sh chrome-low|firefox-low|iphone-low|ipad-air-low|android-low|android-tablet-low|low [...]
 #   e2e/run.sh chrome-beta|edge-beta|firefox-beta|safari-beta|beta [...]
 #   e2e/run.sh app|app-ios|app-ipad [cargo nextest's filter and flags]
 #   e2e/run.sh apps (the three, one after another) [...]
@@ -25,10 +25,14 @@
 #   firefox         5162  9517
 #   safari          5163  9518
 #   iphone          5164  9519  Safari, iOS Simulator
-#   ipad            5165  9520  Safari, iOS Simulator
 #   android         5166  9521  Chrome, emulator 5560
 #   android-tablet  5167  9522  Chrome, emulator 5562
 #   ipad-air        5168  9523  Safari, iOS Simulator
+#
+# One iPad, the Air upright, the middle layout: the 13-inch iPad's lanes
+# (`ipad`, `ipad-low`; 5165 and 5172) drew the desktop layout, which the
+# Android tablet on its side and the Mac's Safari draw, as an islands app
+# on this stack has it (2026-12-08).
 #
 # The low bar: each lane's twin on the oldest version the site supports,
 # about 30 months back (docs/testing.md, "The Low Bar"), the same tests,
@@ -38,7 +42,6 @@
 #   chrome-low          5169  9524  Chrome for Testing 124, Android 15's Chrome
 #   firefox-low         5170  9525  Firefox 128, Tailwind v4's floor
 #   iphone-low          5171  9526  Safari, iOS 17.5 Simulator
-#   ipad-low            5172  9527  Safari, iOS 17.5 Simulator
 #   ipad-air-low        5173  9528  Safari, iOS 17.5 Simulator
 #   android-low         5174  9529  Chrome 124, Android 15, emulator 5564
 #   android-tablet-low  5175  9530  Chrome 124, Android 15, emulator 5566
@@ -89,18 +92,18 @@
 #
 # The devices' lanes start their device and shut it down after: an iOS
 # Simulator (E2E_IOS, the iOS whose Simulator safaridriver can drive;
-# E2E_IPHONE, E2E_IPAD, E2E_IPAD_AIR, the devices on it), an Android
+# E2E_IPHONE, E2E_IPAD_AIR, the devices on it), an Android
 # emulator (the AVDs android-phone and android-tablet, docs/prerequisites.md)
 # with the lane's port reversed to the Mac, so its Chrome reaches the site
 # at the same address, and a chromedriver of that Chrome's own version.
 #
 # `desktop` builds once, then runs the four desktop browsers side by side,
-# `phones` the two phones, `tablets` the three tablets, `main` the phones
+# `phones` the two phones, `tablets` the two tablets, `main` the phones
 # and the desktop browsers, `high` every top lane (`all` its old name, kept),
-# all nine at once on an M1 with 48 GB or more, else `main` and then
+# all eight at once on an M1 with 48 GB or more, else `main` and then
 # `tablets`; each lane's output in target/e2e/<browser>/run.txt, and one
 # summary at the end of what each passed, failed and skipped. `low` runs
-# the low bar's seven in two batches, its phones and desktop browsers and
+# the low bar's six in two batches, its phones and desktop browsers and
 # then its tablets. `beta` runs the beta bar's four side by side. Never two
 # families at once, nor beside another project's lanes: they share the
 # devices. E2E_LANES runs the lanes it names instead, in order:
@@ -162,19 +165,19 @@ source "$root/e2e/lib/site.sh"
 desktop=(firefox safari chrome edge)
 phones=(android iphone)
 main=(android iphone firefox safari chrome edge)
-tablets=(android-tablet ipad ipad-air)
+tablets=(android-tablet ipad-air)
 low_main=(android-low iphone-low firefox-low chrome-low)
-low_tablets=(android-tablet-low ipad-low ipad-air-low)
+low_tablets=(android-tablet-low ipad-air-low)
 beta=(firefox-beta safari-beta chrome-beta edge-beta)
 # The apps' lanes, one at a time: an app's lane runs alone.
 apps=(app app-ios app-ipad)
 # A full run's halves (E2E_HALF): the test machine's side by side, no
 # emulator among them; the development Mac's emulators one at a time.
-test_high=(iphone ipad ipad-air firefox safari chrome edge)
+test_high=(iphone ipad-air firefox safari chrome edge)
 dev_high=(android android-tablet)
-test_low=(iphone-low ipad-low ipad-air-low firefox-low chrome-low)
+test_low=(iphone-low ipad-air-low firefox-low chrome-low)
 dev_low=(android-low android-tablet-low)
-# The Mac it runs on: an M1 with 48 GB or more takes all nine top lanes at
+# The Mac it runs on: an M1 with 48 GB or more takes all eight top lanes at
 # once, the devices first, every gap doubled, since an M1 boots a device
 # slower than an M5 under the same load; any other Mac `main` and then
 # `tablets`, nine at once having run a 24 GB Mac out of memory (the islands
@@ -183,7 +186,7 @@ dev_low=(android-low android-tablet-low)
 # override the gaps.
 memory_gb=$(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824))
 if [[ $(sysctl -n machdep.cpu.brand_string 2>/dev/null) == *"Apple M1"* ]] && ((memory_gb >= 48)); then
-  all_at_once=(android-tablet ipad android iphone ipad-air firefox safari chrome edge)
+  all_at_once=(android-tablet android iphone ipad-air firefox safari chrome edge)
   default_gaps="20 30 40 40 40" default_stagger=5
 else
   all_at_once=()
@@ -344,7 +347,7 @@ if [[ $browser =~ ^(desktop|phones|tablets|main|high|all|low|beta|apps)$ ]]; the
       phones) browsers=("${phones[@]}") && family "${phones[@]}" ;;
       tablets) browsers=("${tablets[@]}") && family "${tablets[@]}" ;;
       main) browsers=("${main[@]}") && family "${main[@]}" ;;
-      # Every top lane: all nine at once on a big M1, else `main` and then
+      # Every top lane: all eight at once on a big M1, else `main` and then
       # `tablets`, never more than three devices at once.
       high | all)
         if [[ -n ${all_at_once[*]:-} ]]; then
@@ -386,14 +389,13 @@ case $browser in
   firefox) n=2 ;;
   safari) n=3 ;;
   iphone) n=4 ;;
-  ipad) n=5 ;;
+  # 5 and 12 were the 13-inch iPad's (`ipad`, `ipad-low`).
   android) n=6 ;;
   android-tablet) n=7 ;;
   ipad-air) n=8 ;;
   chrome-low) n=9 ;;
   firefox-low) n=10 ;;
   iphone-low) n=11 ;;
-  ipad-low) n=12 ;;
   ipad-air-low) n=13 ;;
   android-low) n=14 ;;
   android-tablet-low) n=15 ;;
@@ -406,7 +408,7 @@ case $browser in
   app-ios) n=22 ;;
   app-ipad) n=23 ;;
   *)
-    echo "unknown browser: $browser (chrome, edge, firefox, safari, iphone, ipad, ipad-air, android, android-tablet, desktop, phones, tablets, main or high (all); chrome, firefox and the devices also with -low, or low; the four desktop browsers also with -beta, or beta; app, the Android app, app-ios and app-ipad, the iOS app on an iPhone and an iPad, or apps, the three)" >&2
+    echo "unknown browser: $browser (chrome, edge, firefox, safari, iphone, ipad-air, android, android-tablet, desktop, phones, tablets, main or high (all); chrome, firefox and the devices also with -low, or low; the four desktop browsers also with -beta, or beta; app, the Android app, app-ios and app-ipad, the iOS app on an iPhone and an iPad, or apps, the three)" >&2
     exit 2
     ;;
 esac
@@ -490,7 +492,7 @@ case $kind in
     driver=("$msedgedriver" --port="$driver_port")
     ;;
   firefox) driver=(geckodriver --port "$driver_port") ;;
-  safari | iphone | ipad | ipad-air) driver=(safaridriver -p "$driver_port") ;;
+  safari | iphone | ipad-air) driver=(safaridriver -p "$driver_port") ;;
   # The emulator's Chrome's own version, or its webview's for the app,
   # known once it has booted (`start_device`).
   android | android-tablet | app) driver=() ;;
@@ -555,7 +557,6 @@ android_sdk=${ANDROID_SDK_ROOT:-/opt/homebrew/share/android-commandlinetools}
 adb="$android_sdk/platform-tools/adb"
 case $browser in
   iphone) device_name=${E2E_IPHONE:-iPhone 18 Pro} ;;
-  ipad) device_name=${E2E_IPAD:-iPad Pro 13-inch (M5)} ;;
   # Upright, as a Simulator boots: 820 pixels, the middle layout.
   ipad-air) device_name=${E2E_IPAD_AIR:-iPad Air 11-inch (M4)} ;;
   android) avd=android-phone emulator_port=5560 ;;
@@ -563,7 +564,6 @@ case $browser in
   # The low bar's: the devices iOS 17.5 came with, the iPad Air upright as
   # the top bar's; the Android 15 image's emulators, its Chrome 124.
   iphone-low) device_name=${E2E_IPHONE_LOW:-iPhone 15} ;;
-  ipad-low) device_name=${E2E_IPAD_LOW:-iPad Pro 13-inch (M4)} ;;
   ipad-air-low) device_name=${E2E_IPAD_AIR_LOW:-iPad Air 11-inch (M2)} ;;
   android-low) avd=android-phone-low emulator_port=5564 ;;
   android-tablet-low) avd=android-tablet-low emulator_port=5566 ;;
@@ -861,7 +861,7 @@ ios_boot_why() {
 # Shut the lane's device down.
 stop_device() {
   case $kind in
-    iphone | ipad | ipad-air) [[ -n $device ]] && xcrun simctl shutdown "$device" 2>/dev/null || true ;;
+    iphone | ipad-air) [[ -n $device ]] && xcrun simctl shutdown "$device" 2>/dev/null || true ;;
     # WebDriverAgent, which Appium keeps between sessions and leaves behind
     # when it stops, ended before its Simulator, and waited for: left, it
     # held the Simulator up after the lane, and ending as the Simulator went
@@ -1013,12 +1013,12 @@ restart_ios_lane() {
 
 # The boot first, alone: a session and the home page, or the lane stops
 # here with why, rather than every test failing on it. A Safari Simulator
-# lane (iphone, ipad, ipad-air) tries once, then once more with the
+# lane (iphone, ipad-air) tries once, then once more with the
 # Simulator and its driver started afresh, what it saw kept in its
 # boot-why.txt (`ios_boot_why`); every other lane, the iOS app's included,
 # takes nextest's own second try.
 case $kind in
-  iphone | ipad | ipad-air)
+  iphone | ipad-air)
     if boot_test boot-run.txt --retries 0; then
       booted=yes
     else

@@ -448,7 +448,17 @@ change of mind gets a new line, and the old one moves to
   first, a failure retried once and called flaky. What needs DevTools
   stays Chrome's and Edge's, skipped elsewhere with its reason; Firefox
   hears a page's errors through BiDi's log, Safari's driver and an
-  emulator's Chrome can't.
+  emulator's Chrome can't. The low bar's Chrome is 124 since 2026-12-08
+  (above), and the lanes eighteen (below).
+- 2026-12-08: **One iPad web lane, the Air upright** (the maintainer's
+  go, every project the same): the 13-inch iPad's lanes, `ipad` and
+  `ipad-low`, gone, `Browser::Ipad` with them, as an islands app on this
+  stack dropped them (2026-11-23). They drew the desktop layout, which the
+  Android tablet on its side draws by touch and the Mac's Safari by
+  WebKit; the Air's is the one middle layout. `ipad-low`'s iPad Pro
+  13-inch (M4) is no device of iOS 17.5's runtime, so it never booted.
+  Eighteen lanes: eight on the top bar, six on the low, four on the beta;
+  `run.sh` refuses the two names (`tests/scripts.rs`). `app-ipad` stays.
 - 2026-10-29: **A browser test changes an answer in the page itself**
   (`Page::answer_with`, `window.fetch` wrapped), as the islands app on
   this stack does, no longer through DevTools' paused answers: the newer

@@ -308,7 +308,6 @@ impl Page {
             }
             Browser::Safari
             | Browser::Iphone
-            | Browser::Ipad
             | Browser::IpadAir
             | Browser::IphoneApp
             | Browser::IpadApp => {
