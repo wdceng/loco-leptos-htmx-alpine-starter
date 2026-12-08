@@ -23,7 +23,7 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::signed::signed_in,
+    controllers::{home, signed::signed_in},
     cookies,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
@@ -176,7 +176,7 @@ async fn open_session(
         .await
         .map_err(Error::wrap)?;
     tracing::info!(pid = user.pid.to_string(), "signed in");
-    let mut res = (StatusCode::SEE_OTHER, [(LOCATION, "/")]).into_response();
+    let mut res = (StatusCode::SEE_OTHER, [(LOCATION, home::PATH)]).into_response();
     cookies::store(&mut res, &Session::cookie(&secret, cookies::secure(ctx)))?;
     Ok(res)
 }

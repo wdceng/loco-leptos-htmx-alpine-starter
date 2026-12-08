@@ -817,6 +817,17 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-08: **Every address constant is a mounted route, and every
+  redirect goes to one,** as an islands app on this stack checks them:
+  `every_address_constant_is_a_mounted_route` (`tests/requests/links.rs`)
+  reads the `pub const … = "/…"` lines from the controllers, `paths.rs`
+  and `uploads.rs`, and `a_redirect_goes_to_an_address_constant` refuses a
+  literal on the line of a `LOCATION`, `hx-redirect` or `hx-location`
+  header or a Loco `redirect`. `robots.txt` and `llms.txt` got their
+  `PATH` with it. That app keeps its addresses in a
+  shared crate, so it lists them by hand and tests the list's order; here
+  each controller's constants also mount its routes, so the source is the
+  list and no sorted list is kept.
 - 2026-11-19: **The maintainer's skills live here too, generic.**
   `.claude/skills/` holds the review, the audits (security, UX, native,
   SEO since 2026-11-29), the dependency and upgrade checks

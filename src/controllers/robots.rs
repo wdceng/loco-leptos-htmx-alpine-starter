@@ -6,6 +6,8 @@ use loco_rs::{environment::Environment, prelude::*};
 
 use crate::{controllers::sitemap, views::layout::absolute};
 
+pub const PATH: &str = "/robots.txt";
+
 /// The file body for a given environment, production's naming its sitemap
 /// on `host` (Google's sitemaps guide). Kept separate from the handler so
 /// both branches can be unit-tested without booting the app.
@@ -26,7 +28,7 @@ async fn robots(State(ctx): State<AppContext>) -> Result<Response> {
 }
 
 pub fn routes() -> Routes {
-    Routes::new().add("/robots.txt", get(robots))
+    Routes::new().add(PATH, get(robots))
 }
 
 #[cfg(test)]

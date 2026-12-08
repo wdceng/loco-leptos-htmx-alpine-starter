@@ -8,7 +8,7 @@
 //! routes are requested. `/pkg/…` is cargo-leptos's output, not in
 //! `public/`; `home.rs` pins those names.
 
-use std::path::Path;
+use std::{fs, path::Path};
 
 use app::{
     app::App,
@@ -16,7 +16,7 @@ use app::{
     paths,
     views::layout::{APP_NAME, BRAND_HEX, SHORT_NAME, SURFACE_HEX},
 };
-use loco_rs::testing::prelude::*;
+use loco_rs::{app::Hooks, testing::prelude::*};
 use regex::Regex;
 use serial_test::serial;
 
@@ -39,6 +39,82 @@ fn in_public(path: &str) -> bool {
 fn links(page: &str) -> Vec<String> {
     let re = Regex::new(r#"(?:href|src)="([^"]*)""#).expect("regex");
     re.captures_iter(page).map(|c| c[1].to_string()).collect()
+}
+
+/// The files whose addresses no test mounts, each with its reason:
+/// `parts.rs`'s pages are mounted in the e2e environment alone
+/// (`not_found.rs` checks they are absent here).
+const NOT_MOUNTED: [&str; 1] = ["parts.rs"];
+
+/// Where an address constant may be written: `paths.rs`, `uploads.rs` and
+/// the controllers.
+fn address_files() -> Vec<std::path::PathBuf> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![src.join("paths.rs"), src.join("uploads.rs")];
+    let controllers = fs::read_dir(src.join("controllers")).expect("src/controllers");
+    files.extend(
+        controllers
+            .map(|entry| entry.expect("an entry").path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "rs")),
+    );
+    files.sort();
+    files
+}
+
+/// Every address constant (`pub const NAME: &str = "/…";`) is a mounted
+/// route, exactly, or a prefix ending in `/` with a route under it: a
+/// route dropped from `src/app.rs` or a controller's `routes` while its
+/// forms still post there fails here. The redirects go to these constants
+/// (`tests/one_job.rs`), so they land on a route too.
+#[tokio::test]
+#[serial]
+async fn every_address_constant_is_a_mounted_route() {
+    request::<App, _, _>(|_request, ctx| async move {
+        let mounted: Vec<String> = App::routes(&ctx)
+            .collect()
+            .into_iter()
+            .map(|route| route.uri)
+            .collect();
+        // A constant rustfmt split after its `=` is read too.
+        let constant =
+            Regex::new(r#"(?m)^pub(?:\([a-z]+\))? const ([A-Z0-9_]+): &str =\s*"(/[^"]*)";"#)
+                .expect("regex");
+        let mut found = 0;
+        let mut unrouted = Vec::new();
+        for path in address_files() {
+            let file = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default()
+                .to_owned();
+            if NOT_MOUNTED.contains(&file.as_str()) {
+                continue;
+            }
+            let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
+            for captures in constant.captures_iter(&text) {
+                found += 1;
+                let address = &captures[2];
+                let routed = if address.ends_with('/') {
+                    mounted.iter().any(|uri| uri.starts_with(address))
+                } else {
+                    mounted.iter().any(|uri| uri == address)
+                };
+                if !routed {
+                    unrouted.push(format!("{file}: {} = {address}", &captures[1]));
+                }
+            }
+        }
+        assert!(
+            found >= 20,
+            "only {found} address constants found: the scan no longer reads them"
+        );
+        assert!(
+            unrouted.is_empty(),
+            "address constants with no mounted route:\n{}",
+            unrouted.join("\n")
+        );
+    })
+    .await;
 }
 
 #[tokio::test]

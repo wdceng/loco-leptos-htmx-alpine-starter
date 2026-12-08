@@ -13,6 +13,8 @@ use crate::{
     views::layout::{APP_NAME, absolute},
 };
 
+pub const PATH: &str = "/llms.txt";
+
 /// The Markdown for a site whose public origin is `host`, each page by its
 /// own name (`views/pages.rs`).
 #[must_use]
@@ -43,7 +45,7 @@ async fn llms(State(ctx): State<AppContext>) -> Result<Response> {
 }
 
 pub fn routes() -> Routes {
-    Routes::new().add("/llms.txt", get(llms))
+    Routes::new().add(PATH, get(llms))
 }
 
 #[cfg(test)]
