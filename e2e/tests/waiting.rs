@@ -8,6 +8,8 @@
 //! itself ([`Page::answer_with`]), so every browser runs them. As an
 //! islands app on this stack tests them.
 
+use std::time::Duration;
+
 use app_e2e::{
     HOME_LINK, NO_ANSWER_LOGGED, NOT_LOADED_SHOWN, Page, RESET, WebDriverResult, browse,
 };
@@ -297,6 +299,93 @@ async fn a_move_the_network_loses_says_so() {
     .await;
 }
 
+/// The lost link pressed, then the other once the lost one's request is on
+/// its way: two quick taps on Android lost one click (a probe, 2026-12-08).
+async fn press_both(page: &Page) -> WebDriverResult<()> {
+    page.press("#e2e-lost").await?;
+    page.until(
+        "the lost link's request on its way",
+        "return window.__e2eAsked === true",
+    )
+    .await?;
+    page.press("#e2e-link").await
+}
+
+/// Two links' moves on their way at once, the first lost and the second's
+/// page arriving at once after, within the line's wait: the line never
+/// shows, its wait called off by the page's arrival (`not_loaded`,
+/// src/islands/waiting.rs).
+#[tokio::test]
+async fn a_lost_moves_line_never_shows_when_another_moves_page_arrives_first() {
+    browse(|page| async move {
+        page.allow_logged(NO_ANSWER_LOGGED);
+        page.open("/").await?;
+        page.mark().await?;
+        page.eval(&format!(
+            "window.__e2eSecond = false;
+             window.__e2eLost = false;
+             addEventListener('htmx:before:request', event => {{
+                 if (event.detail?.ctx?.sourceElement?.id === 'e2e-link') window.__e2eSecond = true;
+             }});
+             addEventListener('htmx:error', () => {{ window.__e2eLost = true; }});
+             const a = document.createElement('a');
+             a.href = {LOST:?}; a.id = 'e2e-lost'; a.textContent = 'e2e lost';
+             document.querySelector('main').append(a)"
+        ))
+        .await?;
+        page.answer_with(
+            LOST,
+            "window.__e2eAsked = true;
+             await new Promise(done => {
+                 const wait = () => window.__e2eSecond ? done() : setTimeout(wait, 20);
+                 wait();
+             });
+             throw new TypeError('Failed to fetch');",
+        )
+        .await?;
+        page.answer_with(
+            RESET,
+            "await new Promise(done => {
+                 const started = Date.now();
+                 const wait = () => window.__e2eLost || Date.now() - started > 10000
+                     ? done() : setTimeout(wait, 5);
+                 wait();
+             });
+             return original(...args);",
+        )
+        .await?;
+        page.add_link(RESET).await?;
+        page.eval(&format!(
+            "window.__e2eLineSeen = false;
+             new MutationObserver(() => {{ if ({NOT_LOADED_SHOWN}) window.__e2eLineSeen = true; }})
+                 .observe(document.getElementById('page-not-loaded'), {{ attributes: true }});"
+        ))
+        .await?;
+        press_both(&page).await?;
+        page.until(
+            "the second move's page in place",
+            &format!("return location.pathname + location.search === {RESET:?}"),
+        )
+        .await?;
+        page.settled().await?;
+        // Past the line's wait: nothing comes after the page's arrival.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(page.in_place().await?, "the second move in place");
+        assert_eq!(
+            page.eval("return window.__e2eLost").await?,
+            Value::Bool(true),
+            "the first move lost"
+        );
+        assert_eq!(
+            page.eval("return window.__e2eLineSeen").await?,
+            Value::Bool(false),
+            "no line at any moment"
+        );
+        Ok(())
+    })
+    .await;
+}
+
 /// Two links' moves on their way at once, as htmx queues by the element:
 /// the first lost while the second waits shows the line, and the second's
 /// page arriving hides it, never left over a page that did load
@@ -320,7 +409,8 @@ async fn a_lost_moves_line_goes_when_another_moves_page_arrives() {
         .await?;
         page.answer_with(
             LOST,
-            "await new Promise(done => {
+            "window.__e2eAsked = true;
+             await new Promise(done => {
                  const wait = () => window.__e2eSecond ? done() : setTimeout(wait, 20);
                  wait();
              });
@@ -341,11 +431,18 @@ async fn a_lost_moves_line_goes_when_another_moves_page_arrives() {
         )
         .await?;
         page.add_link(RESET).await?;
-        page.press("#e2e-lost").await?;
-        page.press("#e2e-link").await?;
+        // The line shows for the few milliseconds the second page takes once
+        // let through, shorter than a poll: the page itself marks it shown.
+        page.eval(&format!(
+            "window.__e2eLineSeen = false;
+             new MutationObserver(() => {{ if ({NOT_LOADED_SHOWN}) window.__e2eLineSeen = true; }})
+                 .observe(document.getElementById('page-not-loaded'), {{ attributes: true }});"
+        ))
+        .await?;
+        press_both(&page).await?;
         page.until(
             "the first move's line, the second on its way",
-            &format!("return {NOT_LOADED_SHOWN}"),
+            "return window.__e2eLineSeen",
         )
         .await?;
         page.until(

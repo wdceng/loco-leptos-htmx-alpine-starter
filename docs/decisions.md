@@ -362,7 +362,18 @@ change of mind gets a new line, and the old one moves to
   visitor went. A `beforeunload` listener marks the leaving
   (`watch_leaving`), added only while htmx has requests on their way, as
   web.dev's back-forward cache advice says, and the mark let go with the
-  last one.
+  last one. Since 2026-12-08 the line also waits 250 ms before it shows,
+  and `pagehide` hides it or calls the wait off (`src/islands/waiting.rs`):
+  iOS's Safari fires no `beforeunload` (WebKit bug 219102), nor the
+  Navigation API's `navigate` for a typed address; it calls the requests
+  off as the next page starts loading and fires `pagehide` only once that
+  page arrives (the iPhone Simulator). So a slow next page still shows
+  the line on the page being left until it arrives; Back never does. The
+  maintainer's pick over a longer wait, which would hold a real lost
+  connection's line back as long. Back's plain load after no answer
+  waits the same and is called off the same (`restore_lost`): on iOS it
+  took the visitor back from an address typed while Back's page was on
+  its way (probed, 2026-12-08); a slow typed page can still lose to it.
 - 2026-11-12: **A form that didn't go through stays as it was and says
   so.** A 408, 429 or 5xx (`swap:none push:false` on the form, `500` and
   `50x`, as htmx looks a status up) or no answer at all keeps the form,
