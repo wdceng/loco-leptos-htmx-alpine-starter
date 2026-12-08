@@ -16,7 +16,7 @@ Read by `/test-coverage`. The whole testing doc: `docs/testing.md`. The test mac
 
 ## Floors
 
-The low bar (`docs/testing.md`, "The Low Bar"): Chrome 114, Firefox 128, Safari on iOS 17.5, Chrome 124 on Android 15. The apps: `src-tauri/tauri.conf.json` and the generated projects in `src-tauri/gen/`.
+The low bar (`docs/testing.md`, "The Low Bar"): Chrome 124, Firefox 128, Safari on iOS 17.5, Chrome 124 on Android 15. The apps: `src-tauri/tauri.conf.json` and the generated projects in `src-tauri/gen/`.
 
 ## Parts
 

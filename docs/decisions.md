@@ -434,6 +434,11 @@ change of mind gets a new line, and the old one moves to
   tests, local only. Firefox 128, iOS 17.5 and Android 15 are left to the
   apps (`docs/testing.md`, "The Low Bar"): the harness rests on Chrome's
   DevTools.
+- 2026-12-08: **The low bar's desktop Chrome is 124**, Android 15's
+  Chrome, as an islands app on this stack moved it (the maintainer's call
+  there, 2026-11-21; here 2026-12-08, every project the same): 114 drew no
+  focus ring nor backdrop, Tailwind's empty `var()` fallbacks on
+  registered properties. Replaces 114 above.
 - 2026-10-29: **The browser tests run in twenty lanes**, as an islands app
   on this stack runs them: nine on the top bar (Chrome, Edge, Firefox,
   Safari, Safari on three iOS Simulators, Chrome on two Android

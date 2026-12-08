@@ -126,7 +126,7 @@ V=$(defaults read "/Applications/Microsoft Edge.app/Contents/Info.plist" CFBundl
 - **Firefox needs Full Disk Access for the app the run starts from**
   (Terminal, or VS Code): System Settings, Privacy & Security, then a
   restart of that app. Without it: "Could not find profile folder".
-- The low bar's Chrome 114 and Firefox 128: `docs/testing.md`, "The Low
+- The low bar's Chrome 124 and Firefox 128: `docs/testing.md`, "The Low
   Bar".
 
 ### The devices

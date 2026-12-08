@@ -733,6 +733,10 @@ async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
 async fn the_page_left_while_a_link_waits_comes_back_with_no_line() {
     browse(|page| async move {
         page.allow_logged("htmx:error: NetworkError when attempting to fetch resource");
+        // Chrome 124 shows the held-back plain text in a `<pre>` styled
+        // inline (`word-wrap: break-word; white-space: pre-wrap;`, this
+        // hash), which the site's CSP refuses; newer Chromes log nothing.
+        page.allow_logged("'sha256-4Su6mBWzEIFnH4pAGMOuaeBrstwJN4Z3pq/s1Kn4/KQ='");
         page.open("/").await?;
         // Held twice as long as the typed address: Chrome keeps the
         // page's requests going until that one answers.

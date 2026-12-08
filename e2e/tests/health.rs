@@ -146,8 +146,8 @@ async fn the_skip_link_is_the_first_tab_and_leads_to_main() {
 }
 
 /// DevTools' safe-area insets set to `insets`, or the test skipped where
-/// the browser has none to set: Firefox and Safari, and Chrome 114 (the low
-/// bar), whose DevTools lack them. Whether it may go on.
+/// the browser has none to set: Firefox and Safari, and an older Chrome
+/// whose DevTools lack them (114 did). Whether it may go on.
 async fn insets(page: &Page, insets: Value) -> WebDriverResult<bool> {
     if !page.browser.has_devtools() {
         page.skip("no DevTools: no emulated safe-area insets");
@@ -167,7 +167,8 @@ async fn insets(page: &Page, insets: Value) -> WebDriverResult<bool> {
 /// Chrome 114 to 123 stopped calling the page idle after 9 to 14 whole
 /// loads in one tab, and Leptos's loader waited for that with no timeout
 /// until 0.9's (#4978): twenty loads, each one's islands awake
-/// ([`Page::open`] waits for them). It proves the timeout in the low lane.
+/// ([`Page::open`] waits for them). It proved the timeout in the low lane
+/// while that was Chrome 114; 124 has the fix.
 #[tokio::test]
 async fn the_islands_wake_on_every_load_in_one_tab() {
     browse(|page| async move {
