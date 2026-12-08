@@ -430,12 +430,16 @@ pgrep() {{ echo 99999; }}
 lsof() {{ [[ $GONE == "at lsof" ]] && return 1; echo "n$root"; }}
 ps() {{ if [[ $* == *command=* ]]; then echo "ps: no such process" >&2; return 1; fi; command ps "$@"; }}
 {lanes_running}
-running=$(lanes_running)
-echo "went on: [$running]""#
+lanes_running
+echo "went on""#
         );
+        // Called plainly, not inside `$(…)`, where bash runs a function
+        // without `set -e` and a failure inside never stops it: there the
+        // test passed without the fix (an islands app on this stack's
+        // probe, 2026-12-08).
         let output = run(&script, &[root], &[("GONE", gone)]);
         assert!(
-            output.status.success() && stdout(&output).trim() == "went on: []",
+            output.status.success() && stdout(&output).trim() == "went on",
             "gone {gone}: {:?}, {}{}",
             output.status,
             stdout(&output),
