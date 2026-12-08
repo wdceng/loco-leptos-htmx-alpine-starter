@@ -143,7 +143,8 @@ impl Drop for Scratch {
 
 /// A lane run.sh doesn't know stops with exit 2 and the lanes it does,
 /// before anything is built or started: a mistyped lane would otherwise
-/// build the site for nothing.
+/// build the site for nothing. The 13-inch iPad's lanes among them, gone
+/// since 2026-12-08.
 #[test]
 fn an_unknown_lane_is_refused_before_the_build() {
     let scratch = Scratch::new("unknown-lane");
@@ -151,6 +152,8 @@ fn an_unknown_lane_is_refused_before_the_build() {
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     for lane in [
         "nosuch",
+        "ipad",
+        "ipad-low",
         "ipad-beta",
         "app-low",
         "app-ios-low",
