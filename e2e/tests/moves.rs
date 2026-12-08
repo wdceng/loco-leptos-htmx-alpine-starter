@@ -269,11 +269,13 @@ async fn a_404_a_500_and_a_403_are_shown_in_the_region() {
         assert!(page.in_place().await?, "the 404 in place");
         page.open("/").await?;
         page.mark().await?;
+        // The app's own page, its headers kept: it names its build, as a
+        // gateway's page never does (`answer_build`, src/islands.rs).
         page.answer_with(
             RESET,
             "const real = await original(...args);
              const html = (await real.text()).replace('</main>', '<p id=\"e2e-500\">e2e 500</p></main>');
-             return new Response(html, { status: 500, headers: { 'Content-Type': 'text/html' } });",
+             return new Response(html, { status: 500, headers: real.headers });",
         )
         .await?;
         page.add_link(RESET).await?;
@@ -291,7 +293,7 @@ async fn a_404_a_500_and_a_403_are_shown_in_the_region() {
             RESET,
             "const real = await original(...args);
              const html = (await real.text()).replace('</main>', '<p id=\"e2e-403\">e2e 403</p></main>');
-             return new Response(html, { status: 403, headers: { 'Content-Type': 'text/html' } });",
+             return new Response(html, { status: 403, headers: real.headers });",
         )
         .await?;
         page.add_link(RESET).await?;
