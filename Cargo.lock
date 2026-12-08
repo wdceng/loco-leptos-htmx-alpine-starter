@@ -131,6 +131,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "console_error_panic_hook",
+ "data-encoding",
  "governor",
  "icu_normalizer",
  "idna",

@@ -528,6 +528,16 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-08: **A sign-in leads back to the page that sent it**
+  (`src/return_to.rs`), as an islands app on this stack does, and kept
+  off the address as Laravel's `intended` is: a cookie, never a `next=`
+  (OWASP's Unvalidated Redirects cheat sheet), the site's own path alone,
+  15 minutes (an admin's code lasts 10), used once, taken away at a
+  sign-out. Two parts of that app's
+  are not taken: it keeps its account page out, since its menu leads
+  there to sign in, and here the account page is the one page behind a
+  sign-in, so it is kept; and it leads back only to the side a role may
+  open, and here there are no sides.
 - 2026-12-08: **A guest's pages send a signed-in person to the account**
   (`Guest`, `src/controllers/signed.rs`), as an islands app on this stack
   does: the sign-in's page, the sign-up's page and post, so no second

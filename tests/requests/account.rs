@@ -372,13 +372,21 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             .await;
         assert_eq!(deleted.status_code(), 303);
         assert_eq!(deleted.header("location"), "/account/deleted");
-        assert!(
-            deleted
-                .header("set-cookie")
-                .to_str()
-                .expect("a cookie")
-                .contains("Max-Age=0")
-        );
+        // The session's cookie and the way back (src/return_to.rs), both
+        // taken away.
+        let taken: Vec<&str> = deleted
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .filter(|value| value.contains("Max-Age=0"))
+            .collect();
+        for name in ["session=", "return="] {
+            assert!(
+                taken.iter().any(|value| value.starts_with(name)),
+                "{name} {taken:?}"
+            );
+        }
         assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_err());
         // The database's cascade, nothing deleted by hand: the sessions,
         // the sign-in and the events went with the account's row.

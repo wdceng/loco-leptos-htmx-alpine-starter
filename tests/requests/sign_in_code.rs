@@ -64,6 +64,34 @@ async fn password_step(request: &TestServer) -> String {
     signin_cookie(set)
 }
 
+/// The page kept for the sign-in (src/return_to.rs) outlasts the code's
+/// step: the right code leads back to it.
+#[tokio::test]
+#[serial]
+async fn an_admins_code_leads_back_to_the_page_kept() {
+    request::<App, _, _>(|request, ctx| async move {
+        admin(&ctx).await;
+        let waiting = password_step(&request).await;
+        let code = last_code(&ctx);
+        // "/account" in base64url, no padding.
+        let right = request
+            .post("/login/code")
+            .add_header("cookie", format!("{waiting}; return=L2FjY291bnQ"))
+            .form(&serde_json::json!({ "code": code }))
+            .await;
+        assert_eq!(right.status_code(), 303);
+        assert_eq!(right.header("location"), "/account");
+        let spent = right
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .any(|value| value.starts_with("return=;") && value.contains("Max-Age=0"));
+        assert!(spent, "the way back used once");
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 async fn an_admin_signs_in_with_the_mailed_code() {

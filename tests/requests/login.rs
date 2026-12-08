@@ -8,7 +8,7 @@ use app::{app::App, controllers::account, models::sessions::Session, sql};
 use loco_rs::{app::AppContext, testing::prelude::*};
 use serial_test::serial;
 
-use super::prepare_data::{self, PASSWORD, sign_in};
+use super::prepare_data::{self, PASSWORD, WantsPage, sign_in};
 
 const EMAIL: &str = "signin@example.com";
 
@@ -249,6 +249,118 @@ async fn another_sites_post_signs_nobody_in_or_out() {
             1,
             "the session stays"
         );
+    })
+    .await;
+}
+
+/// The `Set-Cookie` values of `res` for the cookie `name`.
+fn set_cookies(res: &axum_test::TestResponse, name: &str) -> Vec<String> {
+    res.headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .filter(|value| value.starts_with(&format!("{name}=")))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A page refused for want of a session is kept (src/return_to.rs): the
+/// sign-in leads back to it once and takes the cookie away; the next
+/// sign-in lands home. A sign-out takes it away too.
+#[tokio::test]
+#[serial]
+async fn a_sign_in_leads_back_to_the_page_that_sent_it_once() {
+    request::<App, _, _>(|request, ctx| async move {
+        user(&ctx, EMAIL, true).await;
+        let sent = request.get("/account?x=1").wants_page().await;
+        assert_eq!(sent.status_code(), 303);
+        assert_eq!(sent.header("location"), "/login");
+        let kept = set_cookies(&sent, "return");
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        let pair = kept[0].split(';').next().expect("a pair").to_owned();
+
+        let signed = request
+            .post("/login")
+            .add_header("cookie", pair.clone())
+            .add_header("sec-fetch-site", "same-origin")
+            .form(&sign_in(EMAIL, PASSWORD))
+            .await;
+        assert_eq!(signed.status_code(), 303);
+        assert_eq!(signed.header("location"), "/account?x=1");
+        let gone = set_cookies(&signed, "return");
+        assert!(
+            gone.len() == 1 && gone[0].starts_with("return=;") && gone[0].contains("Max-Age=0"),
+            "{gone:?}"
+        );
+
+        let again = request
+            .post("/login")
+            .add_header("sec-fetch-site", "same-origin")
+            .form(&sign_in(EMAIL, PASSWORD))
+            .await;
+        assert_eq!(again.header("location"), "/");
+        assert!(set_cookies(&again, "return").is_empty());
+
+        let out = request
+            .post("/logout")
+            .add_header("cookie", pair)
+            .add_header("sec-fetch-site", "same-origin")
+            .await;
+        let gone = set_cookies(&out, "return");
+        assert!(gone.len() == 1 && gone[0].contains("Max-Age=0"), "{gone:?}");
+    })
+    .await;
+}
+
+/// Only a page load is kept: not a post, not htmx's request inside a
+/// page, not a script's.
+#[tokio::test]
+#[serial]
+async fn only_a_page_load_is_kept_for_the_sign_in() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let post = request
+            .post("/account/password")
+            .add_header("sec-fetch-site", "same-origin")
+            .wants_page()
+            .await;
+        assert_eq!(post.status_code(), 303);
+        assert!(set_cookies(&post, "return").is_empty(), "a post");
+        let part = request
+            .get("/account")
+            .wants_page()
+            .add_header("hx-request", "true")
+            .await;
+        assert_eq!(part.status_code(), 401);
+        assert!(set_cookies(&part, "return").is_empty(), "htmx's part");
+        let script = request.get("/account").await;
+        assert!(set_cookies(&script, "return").is_empty(), "a script");
+        let moved = request
+            .get("/account")
+            .wants_page()
+            .add_header("hx-request", "true")
+            .add_header("hx-boosted", "true")
+            .await;
+        assert_eq!(set_cookies(&moved, "return").len(), 1, "a move in place");
+    })
+    .await;
+}
+
+/// A planted way back to another site leads home (src/return_to.rs reads
+/// it as the site's own path or not at all).
+#[tokio::test]
+#[serial]
+async fn a_planted_way_back_leads_home() {
+    request::<App, _, _>(|request, ctx| async move {
+        user(&ctx, EMAIL, true).await;
+        // "//evil.example" in base64url, no padding.
+        let signed = request
+            .post("/login")
+            .add_header("cookie", "return=Ly9ldmlsLmV4YW1wbGU")
+            .add_header("sec-fetch-site", "same-origin")
+            .form(&sign_in(EMAIL, PASSWORD))
+            .await;
+        assert_eq!(signed.status_code(), 303);
+        assert_eq!(signed.header("location"), "/");
     })
     .await;
 }
