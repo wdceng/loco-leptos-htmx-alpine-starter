@@ -220,6 +220,8 @@ struct Jobs {
     top: Job,
     /// The new page's title read out a tick after a move.
     announce: Job,
+    /// A failed move's line shown after its wait ([`waiting`]).
+    not_loaded: Job,
 }
 
 /// `schedule` given [`Navigation`]'s jobs, where they exist: in the browser,
@@ -259,7 +261,8 @@ fn with_jobs(schedule: impl FnOnce(&Jobs)) {
 ///   out) stays on the page and says so in a line, read out, hidden again
 ///   as the next move starts or a move's page arrives ([`waiting`]). Not while the page is being left:
 ///   Firefox and Safari call off its requests then, as if the network were
-///   gone ([`watch_leaving`]).
+///   gone ([`watch_leaving`]); iOS, with no `beforeunload`, by the line's
+///   short wait, and `pagehide` hiding it or calling it off.
 /// - **A dialog's button** shows its dialog modal, the focus on Cancel, or
 ///   closes it, and a press outside closes it; a dialog whose form was
 ///   refused opens again as its answer arrives ([`dialogs`]).
@@ -282,6 +285,7 @@ pub fn Navigation() -> impl IntoView {
             rest: Job::new(keep_scroll),
             top: Job::new(to_the_top),
             announce: Job::new(announce_title),
+            not_loaded: Job::new(waiting::shown),
         }));
         ON_LEAVE.set(Some(Closure::new(|| LEFT.set(true))));
         dialogs::reopen();
@@ -353,6 +357,8 @@ pub fn Navigation() -> impl IntoView {
     let refused = window_event_listener_untyped("htmx:response:error", load_plainly);
     // No answer at all: a move says so, Back's page is loaded plainly.
     let failed = window_event_listener_untyped("htmx:error", no_answer);
+    // The page left: a failed move's line hidden, or called off waiting.
+    let hidden = window_event_listener_untyped("pagehide", |_| waiting::left());
     // A picture chosen in a field marked `data-shrink` shrunk before
     // its form goes (shrink.rs): on every page, as this island is.
     let chosen = window_event_listener_untyped("change", |ev| {
@@ -383,6 +389,7 @@ pub fn Navigation() -> impl IntoView {
         ended.remove();
         refused.remove();
         failed.remove();
+        hidden.remove();
         // Their queued calls cancelled, their callbacks freed.
         JOBS.take();
         ON_THEIR_WAY.set(0);

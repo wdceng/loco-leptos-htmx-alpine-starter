@@ -8,6 +8,8 @@
 //! itself ([`Page::answer_with`]), so every browser runs them. As an
 //! islands app on this stack tests them.
 
+use std::time::Duration;
+
 use app_e2e::{
     HOME_LINK, NO_ANSWER_LOGGED, NOT_LOADED_SHOWN, Page, RESET, WebDriverResult, browse,
 };
@@ -292,6 +294,81 @@ async fn a_move_the_network_loses_says_so() {
             page.settled().await?;
             assert!(page.in_place().await?, "{what}: the next move in place");
         }
+        Ok(())
+    })
+    .await;
+}
+
+/// Two links' moves on their way at once, the first lost and the second's
+/// page arriving at once after, within the line's wait: the line never
+/// shows, its wait called off by the page's arrival (`not_loaded`,
+/// src/islands/waiting.rs).
+#[tokio::test]
+async fn a_lost_moves_line_never_shows_when_another_moves_page_arrives_first() {
+    browse(|page| async move {
+        page.allow_logged(NO_ANSWER_LOGGED);
+        page.open("/").await?;
+        page.mark().await?;
+        page.eval(&format!(
+            "window.__e2eSecond = false;
+             window.__e2eLost = false;
+             addEventListener('htmx:before:request', event => {{
+                 if (event.detail?.ctx?.sourceElement?.id === 'e2e-link') window.__e2eSecond = true;
+             }});
+             addEventListener('htmx:error', () => {{ window.__e2eLost = true; }});
+             const a = document.createElement('a');
+             a.href = {LOST:?}; a.id = 'e2e-lost'; a.textContent = 'e2e lost';
+             document.querySelector('main').append(a)"
+        ))
+        .await?;
+        page.answer_with(
+            LOST,
+            "await new Promise(done => {
+                 const wait = () => window.__e2eSecond ? done() : setTimeout(wait, 20);
+                 wait();
+             });
+             throw new TypeError('Failed to fetch');",
+        )
+        .await?;
+        page.answer_with(
+            RESET,
+            "await new Promise(done => {
+                 const started = Date.now();
+                 const wait = () => window.__e2eLost || Date.now() - started > 10000
+                     ? done() : setTimeout(wait, 5);
+                 wait();
+             });
+             return original(...args);",
+        )
+        .await?;
+        page.add_link(RESET).await?;
+        page.eval(&format!(
+            "window.__e2eLineSeen = false;
+             new MutationObserver(() => {{ if ({NOT_LOADED_SHOWN}) window.__e2eLineSeen = true; }})
+                 .observe(document.getElementById('page-not-loaded'), {{ attributes: true }});"
+        ))
+        .await?;
+        page.press("#e2e-lost").await?;
+        page.press("#e2e-link").await?;
+        page.until(
+            "the second move's page in place",
+            &format!("return location.pathname + location.search === {RESET:?}"),
+        )
+        .await?;
+        page.settled().await?;
+        // Past the line's wait: nothing comes after the page's arrival.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(page.in_place().await?, "the second move in place");
+        assert_eq!(
+            page.eval("return window.__e2eLost").await?,
+            Value::Bool(true),
+            "the first move lost"
+        );
+        assert_eq!(
+            page.eval("return window.__e2eLineSeen").await?,
+            Value::Bool(false),
+            "no line at any moment"
+        );
         Ok(())
     })
     .await;
