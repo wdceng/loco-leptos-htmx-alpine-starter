@@ -528,6 +528,15 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-08: **A guest's pages send a signed-in person to the account**
+  (`Guest`, `src/controllers/signed.rs`), as an islands app on this stack
+  does: the sign-in's page, the sign-up's page and post, so no second
+  account is made while signed in. The sign-in's post stays open, as
+  there: a stale tab may sign in again. The sign-in's "You're signed in" page is gone
+  with it: who is signed in and the way out are on the account page. To
+  the account, not home: home's header links the sign-in, which would
+  send back. The forgotten password, the reset, the verification and the
+  code's page stay open: a link or a cookie leads there, signed in or not.
 - 2026-12-05: **A password is set in one write, with what it ends**
   (`Session::set_password`): the hash first, then the password, the
   link's token used up, the sessions, the sign-ins and the event in one

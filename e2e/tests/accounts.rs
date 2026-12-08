@@ -416,11 +416,30 @@ async fn two_forms_shrink_and_are_released_apart() {
     .await;
 }
 
+/// Signed in, the header's sign-in on the home page (which links it to
+/// everyone) leads to the account, in place, the address the account's
+/// (`Guest`, controllers/signed.rs).
+#[tokio::test]
+async fn the_sign_in_leads_a_signed_in_person_to_the_account() {
+    browse(|page| async move {
+        let email = mailbox("guest");
+        page.sign_up("Ana", &email).await?;
+        page.sign_in(&email, PASSWORD).await?;
+        page.open("/").await?;
+        page.mark().await?;
+        page.move_to("header a[href='/login']", "/account").await?;
+        assert!(page.in_place().await?, "the account without a page load");
+        assert!(page.says(&email).await?, "the account page, as the account");
+        Ok(())
+    })
+    .await;
+}
+
 /// A newer build's answer to a sign-in, whose post led on to a page, loads
 /// that page plainly: the post's redirect was followed, so a GET goes
 /// again, never the post (`newer_build`, src/islands.rs). The made answer
 /// keeps the post's address ([`Page::answer_with`]), so the page loaded is
-/// `/login`, already signed in.
+/// `/login`, already signed in, which sends on to the account.
 #[tokio::test]
 async fn a_newer_builds_answer_to_a_sign_in_loads_its_page_plainly() {
     browse(|page| async move {

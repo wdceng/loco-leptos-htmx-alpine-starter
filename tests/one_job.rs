@@ -807,7 +807,6 @@ fn every_avatar_file_change_is_in_the_turn() {
 fn every_pages_name_is_its_constant() {
     for name in [
         pages::SIGN_IN_CODE,
-        pages::SIGNED_IN,
         pages::RESEND_WELCOME,
         pages::ACCOUNT_DELETED,
         pages::NOT_FOUND_SAYS,

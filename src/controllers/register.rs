@@ -21,6 +21,7 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
+    controllers::signed::Guest,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::users::{self, RegisterParams, sign_up_problem},
@@ -58,9 +59,10 @@ fn meta() -> PageMeta {
     }
 }
 
-/// `GET /register`: the form.
+/// `GET /register`: the form; signed in already, on to the account
+/// (`Guest`).
 #[debug_handler]
-async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
+async fn page(State(ctx): State<AppContext>, _: Guest, req: Request) -> Result<Response> {
     render_private_page(&ctx, req, meta(), StatusCode::OK, || {
         view! { <RegisterForm name=String::new() email=String::new() problem=None /> }
     })
@@ -70,9 +72,11 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
 /// `POST /register`: a refused field shows the form again with the name
 /// and email typed and the one reason, its title starting "Error: ".
 /// Otherwise the account is made and its welcome mail sent, and the page
-/// says to check the mail, as it does for a taken address.
+/// says to check the mail, as it does for a taken address. Signed in
+/// already, on to the account (`Guest`), no second account made.
 async fn submit(
     State(ctx): State<AppContext>,
+    _: Guest,
     parts: Parts,
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
