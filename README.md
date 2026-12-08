@@ -30,8 +30,10 @@ An agent writes fast but guesses. Rust's compiler answers every guess
 before anything runs: the queries against the schema, the server, the
 pages and the islands, one compiler from the database to the browser and
 the app. The tests and the rules check what it can't. As little
-JavaScript as possible, none in the business logic, and no Node in the
-build.
+JavaScript as possible, and none in the business logic, so nothing slips
+past that loop: htmx and Alpine's CSP build as attributes, and two small
+helpers typed with JSDoc and checked by TypeScript, under a CSP that runs
+no other script. No Node in the build, only in the checks.
 
 Agents read [CLAUDE.md](CLAUDE.md) first: its rules apply to every
 change. [AGENTS.md](AGENTS.md) and `.claude/skills/` carry Loco's API and
