@@ -269,11 +269,13 @@ async fn a_404_a_500_and_a_403_are_shown_in_the_region() {
         assert!(page.in_place().await?, "the 404 in place");
         page.open("/").await?;
         page.mark().await?;
+        // The app's own page, its headers kept: it names its build, as a
+        // gateway's page never does (`answer_build`, src/islands.rs).
         page.answer_with(
             RESET,
             "const real = await original(...args);
              const html = (await real.text()).replace('</main>', '<p id=\"e2e-500\">e2e 500</p></main>');
-             return new Response(html, { status: 500, headers: { 'Content-Type': 'text/html' } });",
+             return new Response(html, { status: 500, headers: real.headers });",
         )
         .await?;
         page.add_link(RESET).await?;
@@ -291,7 +293,7 @@ async fn a_404_a_500_and_a_403_are_shown_in_the_region() {
             RESET,
             "const real = await original(...args);
              const html = (await real.text()).replace('</main>', '<p id=\"e2e-403\">e2e 403</p></main>');
-             return new Response(html, { status: 403, headers: { 'Content-Type': 'text/html' } });",
+             return new Response(html, { status: 403, headers: real.headers });",
         )
         .await?;
         page.add_link(RESET).await?;
@@ -534,7 +536,9 @@ async fn note_errors(page: &Page) -> WebDriverResult<()> {
 /// A link a later move took off the page is left alone when its own
 /// request fails late: the visitor stays on the page they moved to, with
 /// no line saying a page didn't load (`move_sender`, src/islands.rs). The
-/// failure is held back until the later move is in.
+/// failure is held back until the later move is in, and the later move
+/// pressed only once the link's request is on its way: two quick taps on
+/// the Android tablet lost the first one's click (a probe, 2026-12-08).
 #[tokio::test]
 async fn a_late_failure_of_a_link_a_move_took_off_the_page_is_left_alone() {
     browse(|page| async move {
@@ -544,12 +548,23 @@ async fn a_late_failure_of_a_link_a_move_took_off_the_page_is_left_alone() {
         note_errors(&page).await?;
         page.answer_with(
             RESET,
-            "await new Promise(done => setTimeout(done, 3000));
+            "window.__e2eAsked = true;
+             await new Promise(done => {
+                 const started = Date.now();
+                 const wait = () => !document.getElementById('e2e-link') || Date.now() - started > 10000
+                     ? done() : setTimeout(wait, 20);
+                 wait();
+             });
              throw new TypeError('Failed to fetch');",
         )
         .await?;
         page.add_link(RESET).await?;
         page.press("#e2e-link").await?;
+        page.until(
+            "the link's own request on its way",
+            "return window.__e2eAsked === true",
+        )
+        .await?;
         page.press(HOME_LINK).await?;
         page.until(
             "the link taken off the page by the move home",
@@ -650,9 +665,11 @@ const SLOW: &str = "/e2e/slow";
 /// Leaving the page while a link's request is still on its way goes where
 /// the visitor went, typed or from the page: Firefox and Safari call the
 /// request off then, with the same error as no network, which must not
-/// act on the page left (`watch_leaving`, src/islands.rs): no line saying
-/// a page didn't load, as the page left noted in `sessionStorage` at its
-/// error. The request is a real one, held back by the server.
+/// act on the page left (`watch_leaving`, src/islands.rs; on iOS, with no
+/// `beforeunload`, the line's wait called off by `pagehide`,
+/// src/islands/waiting.rs): no line saying a page didn't load, as the page
+/// left noted in `sessionStorage` while it was there. The request
+/// is a real one, held back by the server.
 #[tokio::test]
 async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
     browse(|page| async move {
@@ -665,13 +682,13 @@ async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
                 &format!("await original({SLOW:?}); return original(...args);"),
             )
             .await?;
-            // What the called-off request did to the page left, kept past
-            // it: read after `Navigation`'s own listener, added before.
+            // The line shown on the page left, at any moment before it
+            // went, kept past it.
             page.eval(&format!(
                 "sessionStorage.removeItem('e2eLine');
-                 addEventListener('htmx:error', () => queueMicrotask(() => {{
-                     sessionStorage.setItem('e2eLine', String({NOT_LOADED_SHOWN}));
-                 }}))"
+                 new MutationObserver(() => {{
+                     if ({NOT_LOADED_SHOWN}) sessionStorage.setItem('e2eLine', 'true');
+                 }}).observe(document.getElementById('page-not-loaded'), {{ attributes: true }})"
             ))
             .await?;
             page.add_link(RESET).await?;
@@ -701,6 +718,60 @@ async fn leaving_while_a_link_waits_goes_where_the_visitor_went() {
                 "typed: {typed}, no line on the page left"
             );
         }
+        Ok(())
+    })
+    .await;
+}
+
+/// The page left while a link waits, back from the browser's cache of
+/// pages for Back, shows no line: `pagehide` hid it as the page went
+/// (src/islands/waiting.rs). On iOS, which fires no `beforeunload`, the
+/// held-back address typed shows the line on the page left until it
+/// arrives. Skipped where Back loads the page again, with nothing kept to
+/// check.
+#[tokio::test]
+async fn the_page_left_while_a_link_waits_comes_back_with_no_line() {
+    browse(|page| async move {
+        page.allow_logged("htmx:error: NetworkError when attempting to fetch resource");
+        page.open("/").await?;
+        // Held twice as long as the typed address: Chrome keeps the
+        // page's requests going until that one answers.
+        page.answer_with(
+            RESET,
+            &format!("await original({SLOW:?}); await original({SLOW:?}); return original(...args);"),
+        )
+        .await?;
+        page.eval(
+            "sessionStorage.removeItem('e2eBack');
+             addEventListener('pageshow', event => {
+                 if (event.persisted) sessionStorage.setItem('e2eBack', 'kept');
+             })",
+        )
+        .await?;
+        page.add_link(RESET).await?;
+        page.press("#e2e-link").await?;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        // Typed, as `page.open` does; the held-back answer is no page of
+        // the app's, so nothing waits for its islands.
+        page.driver.goto(page.url(SLOW)).await?;
+        page.until(
+            "the held-back address",
+            &format!("return location.pathname === {SLOW:?}"),
+        )
+        .await?;
+        page.eval("history.back()").await?;
+        page.until(
+            "the page left, back",
+            "return location.pathname === '/' && document.readyState === 'complete'",
+        )
+        .await?;
+        if page.eval("return sessionStorage.getItem('e2eBack')").await? != "kept" {
+            page.skip("Back loads the page again here: no page kept to check");
+            return Ok(());
+        }
+        // Past the line's wait, had it run on.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(!not_loaded_shown(&page).await?, "no line on the page back");
         Ok(())
     })
     .await;
