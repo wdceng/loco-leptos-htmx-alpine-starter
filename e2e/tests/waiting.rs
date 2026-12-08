@@ -341,11 +341,19 @@ async fn a_lost_moves_line_goes_when_another_moves_page_arrives() {
         )
         .await?;
         page.add_link(RESET).await?;
+        // The line shows for the few milliseconds the second page takes once
+        // let through, shorter than a poll: the page itself marks it shown.
+        page.eval(&format!(
+            "window.__e2eLineSeen = false;
+             new MutationObserver(() => {{ if ({NOT_LOADED_SHOWN}) window.__e2eLineSeen = true; }})
+                 .observe(document.getElementById('page-not-loaded'), {{ attributes: true }});"
+        ))
+        .await?;
         page.press("#e2e-lost").await?;
         page.press("#e2e-link").await?;
         page.until(
             "the first move's line, the second on its way",
-            &format!("return {NOT_LOADED_SHOWN}"),
+            "return window.__e2eLineSeen",
         )
         .await?;
         page.until(
