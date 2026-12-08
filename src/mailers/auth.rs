@@ -3,13 +3,16 @@
 // Loco's starter rendered these mails from Tera templates. Here the HTML part
 // is a Leptos component (views/mail.rs), checked at compile time and escaped
 // by Leptos; the subject and the text part are plain `format!`. Loco's
-// `Mailer::mail` sends the finished parts, the same way `mail_template` does
-// after rendering.
+// `deliver_now` sends the finished parts, after the answer in a task a stop
+// waits for (src/after.rs) where the workers run in the background.
+
+use std::{future::Future, time::Duration};
 
 use leptos::{prelude::IntoView, view};
-use loco_rs::prelude::*;
+use loco_rs::{config::WorkerMode, prelude::*};
 
 use crate::{
+    after,
     app::stored_with,
     models::users,
     settings::Settings,
@@ -21,6 +24,27 @@ use crate::{
         },
     },
 };
+
+/// How long one mail may take to send: SMTP's own limit is a minute
+/// (lettre's), the request's 15 s (`timeout_request`), and a stop waits
+/// 15 s (`after::WITHIN`). As an islands app on this stack limits it.
+const SEND_LIMIT: Duration = Duration::from_secs(5);
+
+/// `send` within [`SEND_LIMIT`], a mail that takes longer counted as not
+/// sent, its sending dropped.
+///
+/// # Errors
+/// `send`'s own, or the limit passed.
+async fn within(send: impl Future<Output = Result<()>>) -> Result<()> {
+    cut_after(SEND_LIMIT, send).await
+}
+
+/// `send` within `limit`, dropped once it passes.
+async fn cut_after(limit: Duration, send: impl Future<Output = Result<()>>) -> Result<()> {
+    tokio::time::timeout(limit, send)
+        .await
+        .map_err(|_| Error::Message(format!("mail not sent within {limit:?}")))?
+}
 
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthMailer {}
@@ -40,7 +64,12 @@ impl AuthMailer {
         absolute(&ctx.config.server.host, path)
     }
 
-    /// One mail to `user`, from `settings.mail.from`.
+    /// One mail to `user`, from `settings.mail.from`, sent within
+    /// [`SEND_LIMIT`]. Where the workers run in the background (every
+    /// deployed config), after the answer in a task a stop waits for
+    /// (src/after.rs), a failure logged; in the foreground (the tests, the
+    /// `user:create` task), awaited, a failure the caller's; with a queue,
+    /// on Loco's queue.
     async fn send(
         ctx: &AppContext,
         user: &users::Model,
@@ -48,18 +77,27 @@ impl AuthMailer {
         text: String,
         body: impl IntoView + 'static,
     ) -> Result<()> {
-        Self::mail(
-            ctx,
-            &mailer::Email {
-                from: Some(Self::sender(ctx)?),
-                to: user.email.clone(),
-                subject,
-                text,
-                html: mail::document(body),
-                ..Default::default()
-            },
-        )
-        .await
+        let email = mailer::Email {
+            from: Some(Self::sender(ctx)?),
+            to: user.email.clone(),
+            subject,
+            text,
+            html: mail::document(body),
+            ..Default::default()
+        };
+        match ctx.config.workers.mode {
+            WorkerMode::ForegroundBlocking => within(Self::deliver_now(ctx, &email)).await,
+            WorkerMode::BackgroundAsync => {
+                let ctx = ctx.clone();
+                after::spawn(async move {
+                    if let Err(e) = within(Self::deliver_now(&ctx, &email)).await {
+                        tracing::warn!(error = %e, "auth mailer: a mail was not sent");
+                    }
+                });
+                Ok(())
+            }
+            WorkerMode::BackgroundQueue => Self::mail(ctx, &email).await,
+        }
     }
 
     /// Sending welcome email the the given user, with the verification
@@ -215,5 +253,23 @@ impl AuthMailer {
             view! { <MagicLinkMail login_link=link.clone() /> },
         )
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_mail_that_takes_too_long_is_cut() {
+        let cut = cut_after(Duration::from_millis(10), std::future::pending()).await;
+        assert!(cut.is_err_and(|e| e.to_string().contains("not sent within 10ms")));
+    }
+
+    #[tokio::test]
+    async fn a_mail_in_time_keeps_its_own_answer() {
+        assert!(cut_after(SEND_LIMIT, async { Ok(()) }).await.is_ok());
+        let refused = cut_after(SEND_LIMIT, async { Err(Error::string("refused")) }).await;
+        assert!(refused.is_err_and(|e| e.to_string() == "refused"));
     }
 }

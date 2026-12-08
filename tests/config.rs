@@ -21,7 +21,7 @@ use std::path::Path;
 use app::{settings::Settings, views::layout::APP_NAME};
 use axum::http::HeaderValue;
 use loco_rs::{
-    config::Config,
+    config::{Config, WorkerMode},
     controller::middleware::{limit_payload::DefaultBodyLimitKind, remote_ip::ClientIpSource},
     environment::Environment,
 };
@@ -282,6 +282,16 @@ fn every_todo_value_is_on_the_new_projects_checklist() {
     );
 }
 
+/// The value after `marker` on the first line of `path` holding it, its
+/// quotes aside.
+fn set_in(path: &str, marker: &str) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix(marker))
+        .map(|value| value.trim().trim_matches('"').to_string())
+        .unwrap_or_else(|| panic!("{path}: no `{marker}`"))
+}
+
 /// The folder each environment serves its files from is the one its
 /// process reads the build from (`assets::one_site_folder`, checked at
 /// boot), each read where it is set: a server's unit, in its deploy doc
@@ -291,15 +301,6 @@ fn every_todo_value_is_on_the_new_projects_checklist() {
 /// islands app on this stack pins them.
 #[test]
 fn every_environment_serves_the_folder_its_build_is_read_from() {
-    /// The value after `marker` on the first line of `path` holding it,
-    /// its quotes aside.
-    fn set_in(path: &str, marker: &str) -> String {
-        let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
-        text.lines()
-            .find_map(|line| line.trim().strip_prefix(marker))
-            .map(|value| value.trim().trim_matches('"').to_string())
-            .unwrap_or_else(|| panic!("{path}: no `{marker}`"))
-    }
     for (env, root) in [
         (
             dev_server(),
@@ -541,6 +542,35 @@ fn static_files_are_served_with_the_agreed_cache_policy(
     // Loco replaces an invalid value with a one-year default without a word.
     HeaderValue::from_str(value)
         .unwrap_or_else(|e| panic!("{env}: cache_control is not a valid header: {e}"));
+}
+
+/// A stop outlasts the longest upload and the wait for the work after the
+/// answer (`after::WITHIN`), each unit's `TimeoutStopSec` in its deploy
+/// doc; the mails go after the answer, in a task that stop waits for.
+#[rstest]
+#[case::dev_server(dev_server(), "docs/dev-server.md")]
+#[case::staging(staging(), "docs/staging.md")]
+#[case::production(Environment::Production, "docs/production.md")]
+#[case::e2e(e2e(), "")]
+fn a_stop_waits_for_the_work_after_the_answer(#[case] env: Environment, #[case] doc: &str) {
+    let config = load(&env);
+    assert_eq!(
+        config.workers.mode,
+        WorkerMode::BackgroundAsync,
+        "{env}: workers.mode"
+    );
+    if doc.is_empty() {
+        return;
+    }
+    let settings = Settings::from_config(&config).expect("settings");
+    let stop: u64 = set_in(doc, "TimeoutStopSec=")
+        .parse()
+        .unwrap_or_else(|e| panic!("{doc}: TimeoutStopSec: {e}"));
+    let needed = settings.uploads.upload_seconds + app::after::WITHIN.as_secs();
+    assert!(
+        stop > needed,
+        "{doc}: TimeoutStopSec={stop}, not above the longest upload and the wait after ({needed} s)"
+    );
 }
 
 #[rstest]
