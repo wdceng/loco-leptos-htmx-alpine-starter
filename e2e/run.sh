@@ -35,7 +35,7 @@
 # another binary (`E2E_BINARY`) or device. Edge and the Mac's Safari have
 # none: no old Edge to download, and Safari comes with macOS.
 #
-#   chrome-low          5169  9524  Chrome for Testing 114, the first with popovers
+#   chrome-low          5169  9524  Chrome for Testing 124, Android 15's Chrome
 #   firefox-low         5170  9525  Firefox 128, Tailwind v4's floor
 #   iphone-low          5171  9526  Safari, iOS 17.5 Simulator
 #   ipad-low            5172  9527  Safari, iOS 17.5 Simulator
@@ -505,8 +505,8 @@ low_browsers=${E2E_LOW:-$HOME/Library/Caches/e2e-floor}
 E2E_BINARY=
 case $browser in
   chrome-low)
-    E2E_BINARY="$low_browsers/chrome-114/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
-    driver=("$low_browsers/chromedriver-114/chromedriver" --port="$driver_port")
+    E2E_BINARY="$low_browsers/chrome-124/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+    driver=("$low_browsers/chromedriver-124/chromedriver-mac-arm64/chromedriver" --port="$driver_port")
     ;;
   firefox-low) E2E_BINARY="$low_browsers/firefox-128/Firefox.app/Contents/MacOS/firefox" ;;
 esac

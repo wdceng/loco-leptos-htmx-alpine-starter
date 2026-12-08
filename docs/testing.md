@@ -721,7 +721,7 @@ and an emulator's is the one of its Chrome's version
   a new page goes in): no sideways scroll at 360 to 1440 px, every control
   44px tall at a phone's width, nothing the accessibility audit (axe-core,
   `e2e/vendor/`) finds, a turned phone's camera side alone kept clear
-  (DevTools' safe-area insets and angle; skipped in Chrome 114), the
+  (DevTools' safe-area insets and angle; skipped where they lack them), the
   header and the skip link below a 59px status bar and back (skipped
   there too), the
   Reduce Motion rule as the browser read it and a transition stopped by
@@ -1183,7 +1183,7 @@ e2e/run.sh chrome-low moves
 
 | Lane | Site | Driver | Browser |
 |---|---|---|---|
-| `chrome-low` | 5169 | 9524 | Chrome for Testing 114, chromedriver 114 |
+| `chrome-low` | 5169 | 9524 | Chrome for Testing 124, chromedriver 124 |
 | `firefox-low` | 5170 | 9525 | Firefox 128 |
 | `iphone-low` | 5171 | 9526 | Safari, iPhone 15 Simulator, iOS 17.5 |
 | `ipad-low` | 5172 | 9527 | Safari, iPad Pro 13-inch (M4) Simulator, iOS 17.5 |
@@ -1191,44 +1191,33 @@ e2e/run.sh chrome-low moves
 | `android-low` | 5174 | 9529 | Chrome 124, `android-phone-low` emulator on 5564, Android 15 |
 | `android-tablet-low` | 5175 | 9530 | Chrome 124, `android-tablet-low` emulator on 5566 |
 
-Chrome for Testing 114 with chromedriver 114, and Firefox 128, from
+Chrome for Testing 124 with chromedriver 124, and Firefox 128, from
 `~/Library/Caches/e2e-floor/` (below), or another folder in `E2E_LOW`.
 The installed geckodriver drives Firefox from 115 on. Local only, never in
-`ci.yaml`. In Chrome 114 the two leak tests and the two inset tests skip,
-saying why (no `DOM.getDetachedDomNodes`, no safe-area insets); the rest
-run.
+`ci.yaml`. Where the low Chrome's DevTools lack them, the two leak tests
+and the two inset tests skip, saying why (no `DOM.getDetachedDomNodes`,
+no safe-area insets); the rest run.
 
 | Browser | Low bar | Why that version |
 |---|---|---|
-| desktop Chrome | 114 (May 2023) | first with popovers (the template's own dialog is a modal `<dialog>`, opened there by the islands: `command` is Chrome 135's) |
+| desktop Chrome | 124 (Apr 2024) | Android 15's Chrome, the same floor as the phones; 114 drew no ring nor backdrop (Tailwind's empty `var()` fallbacks on registered properties), as an islands app on this stack found (2026-11-21; here since 2026-12-08) |
 | Firefox | 128 (Jul 2024) | Tailwind v4's floor |
 | iOS | 17.5 (May 2024) | last iOS 17 |
 | Android | 15, Chrome 124 (Apr 2024) | Android 14's Chrome is 113, before popovers |
 
 Getting the browsers (macOS), in one folder and one shell.
 
-Chrome for Testing 114:
+Chrome for Testing 124, unpacked by `ditto`, not unzip (the app holds
+links):
 
 ```bash
-curl -O https://storage.googleapis.com/chrome-for-testing-public/114.0.5735.90/mac-arm64/chrome-mac-arm64.zip
+F=~/Library/Caches/e2e-floor && mkdir -p "$F" && curl -fL -o "$F/c.zip" https://storage.googleapis.com/chrome-for-testing-public/124.0.6367.207/mac-arm64/chrome-mac-arm64.zip && mkdir -p "$F/chrome-124" && ditto -x -k "$F/c.zip" "$F/chrome-124" && rm "$F/c.zip"
 ```
 
-Its driver (CfT's own drivers start at 115):
+Its driver, of the same build, where `run.sh` looks:
 
 ```bash
-curl -O https://chromedriver.storage.googleapis.com/114.0.5735.90/chromedriver_mac_arm64.zip
-```
-
-Chrome unpacked by `ditto`, not unzip: the app holds links:
-
-```bash
-ditto -x -k chrome-mac-arm64.zip ~/Library/Caches/e2e-floor/chrome-114
-```
-
-The driver unpacked where `run.sh` looks:
-
-```bash
-ditto -x -k chromedriver_mac_arm64.zip ~/Library/Caches/e2e-floor/chromedriver-114
+F=~/Library/Caches/e2e-floor && curl -fL -o "$F/d.zip" https://storage.googleapis.com/chrome-for-testing-public/124.0.6367.207/mac-arm64/chromedriver-mac-arm64.zip && mkdir -p "$F/chromedriver-124" && ditto -x -k "$F/d.zip" "$F/chromedriver-124" && rm "$F/d.zip"
 ```
 
 Firefox 128, Tailwind v4's floor:
