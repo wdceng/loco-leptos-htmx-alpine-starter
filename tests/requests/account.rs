@@ -70,8 +70,8 @@ fn header(body: &str) -> &str {
 }
 
 /// The header links the sign-in on a page anyone may see, never on one
-/// that knows its visitor is signed in: the account page, and the sign-in
-/// page while signed in. The page after a deleted account links it again.
+/// that knows its visitor is signed in: the account page. The page after
+/// a deleted account links it again.
 #[tokio::test]
 #[serial]
 async fn a_signed_in_page_links_no_sign_in() {
@@ -79,14 +79,12 @@ async fn a_signed_in_page_links_no_sign_in() {
         user(&ctx, EMAIL, true).await;
         let cookie = session_cookie(&request, EMAIL, MAC).await;
         let link = r#"href="/login""#;
-        for path in ["/account", "/login"] {
-            let body = request
-                .get(path)
-                .add_header("cookie", cookie.clone())
-                .await
-                .text();
-            assert!(!header(&body).contains(link), "{path}: {}", header(&body));
-        }
+        let body = request
+            .get("/account")
+            .add_header("cookie", cookie)
+            .await
+            .text();
+        assert!(!header(&body).contains(link), "/account: {}", header(&body));
         for path in ["/", "/login", "/account/deleted"] {
             let body = request.get(path).await.text();
             assert!(header(&body).contains(link), "{path}: {}", header(&body));

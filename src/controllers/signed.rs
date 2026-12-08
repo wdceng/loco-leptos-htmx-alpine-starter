@@ -4,8 +4,10 @@
 //! until it ran out. [`Signed`] is an extractor: a handler that takes it
 //! runs only for a signed-in user, anyone else being sent to the sign-in
 //! page (a page request) or answered with one line (a script's request).
-//! A page that shows something else to a visitor reads [`signed_in`]
-//! itself, as the sign-in page does. Loco's own `auth::JWT` extractor is
+//! [`Guest`] is its other side: a page for a visitor alone (the sign-in,
+//! the sign-up) sends a signed-in person to their account. Only the
+//! sign-out reads [`signed_in`] itself: it answers a visitor the same. Loco's
+//! own `auth::JWT` extractor is
 //! not used: its 401 would show the error page rather than the sign-in, and
 //! its token nothing could cancel. As an islands app on this stack does it.
 
@@ -17,7 +19,7 @@ use axum::{
 use loco_rs::prelude::*;
 
 use crate::{
-    controllers::login,
+    controllers::{account, login},
     models::{_entities::users, roles::Role, sessions::Session},
     render::accepts_html,
     sql,
@@ -67,10 +69,36 @@ impl FromRequestParts<AppContext> for Signed {
         match signed_in(ctx, &parts.headers).await {
             Ok(Some(signed)) => Ok(signed),
             Ok(None) => Err(to_sign_in(&parts.headers)),
-            Err(e) => {
-                tracing::error!(error = %e, "signed: the session could not be read");
-                Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+            Err(e) => Err(unread(&e)),
+        }
+    }
+}
+
+/// The session could not be read: logged, and a 500.
+fn unread(e: &Error) -> Response {
+    tracing::error!(error = %e, "signed: the session could not be read");
+    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+}
+
+/// Nobody signed in, a guest page's proof of it: someone signed in is sent
+/// to their account, the one first page every role has, never home, whose
+/// header links the sign-in. As an islands app on this stack does it. A
+/// plain 303, which htmx follows in place: Back to the sign-in after
+/// signing in shows the account under the sign-in's address, as
+/// `to_sign_in` accepts for [`Signed`]; `HX-Redirect` would trap Back.
+#[derive(Clone, Copy, Debug)]
+pub struct Guest;
+
+impl FromRequestParts<AppContext> for Guest {
+    type Rejection = Response;
+
+    async fn from_request_parts(parts: &mut Parts, ctx: &AppContext) -> Result<Self, Response> {
+        match signed_in(ctx, &parts.headers).await {
+            Ok(None) => Ok(Self),
+            Ok(Some(_)) => {
+                Err((StatusCode::SEE_OTHER, [(LOCATION, account::PATH)]).into_response())
             }
+            Err(e) => Err(unread(&e)),
         }
     }
 }

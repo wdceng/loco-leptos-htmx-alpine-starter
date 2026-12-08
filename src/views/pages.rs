@@ -7,9 +7,6 @@ pub const SIGN_IN: &str = "Sign in";
 /// The sign-in's code step (views/login.rs).
 pub const SIGN_IN_CODE: &str = "Your sign-in code";
 
-/// The sign-in page to someone signed in already (views/login.rs).
-pub const SIGNED_IN: &str = "You're signed in";
-
 /// The reset link's form (views/reset.rs).
 pub const NEW_PASSWORD: &str = "Choose a new password";
 

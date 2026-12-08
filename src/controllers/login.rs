@@ -1,7 +1,7 @@
 //! `/login`: the sign-in page and its form's post, which opens a session
 //! (src/models/sessions.rs) and hands its cookie over; `/logout`, whose
 //! post closes it. Plain HTML forms, so they work without the islands
-//! bundle. Signed in already, the page says as whom, with the way out.
+//! bundle. Signed in already, the page sends to the account (`Guest`).
 //!
 //! Every refusal is the same answer after the same work: an email with no
 //! account checks the password against a dummy hash (src/hashing.rs), so
@@ -23,7 +23,10 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::{home, signed::signed_in},
+    controllers::{
+        home,
+        signed::{Guest, signed_in},
+    },
     cookies,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
@@ -38,7 +41,7 @@ use crate::{
     sql,
     views::{
         layout::{LANG, PageMeta, seconds},
-        login::{CodeForm, CodeProblem, LoginForm, SignedIn},
+        login::{CodeForm, CodeProblem, LoginForm},
         pages,
     },
 };
@@ -79,29 +82,13 @@ fn meta() -> PageMeta {
     }
 }
 
-/// `GET /login`: the form, or, signed in already, who and the way out.
+/// `GET /login`: the form; signed in already, on to the account (`Guest`).
 #[debug_handler]
-async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
-    match signed_in(&ctx, req.headers()).await? {
-        Some(signed) => {
-            let name = signed.user.name;
-            let meta = PageMeta {
-                title: pages::SIGNED_IN.into(),
-                signed_in: true,
-                ..meta()
-            };
-            render_private_page(&ctx, req, meta, StatusCode::OK, move || {
-                view! { <SignedIn name=name.clone() /> }
-            })
-            .await
-        }
-        None => {
-            render_private_page(&ctx, req, meta(), StatusCode::OK, || {
-                view! { <LoginForm email=String::new() problem=None /> }
-            })
-            .await
-        }
-    }
+async fn page(State(ctx): State<AppContext>, _: Guest, req: Request) -> Result<Response> {
+    render_private_page(&ctx, req, meta(), StatusCode::OK, || {
+        view! { <LoginForm email=String::new() problem=None /> }
+    })
+    .await
 }
 
 /// `POST /login`: the session opened and its cookie handed over, then on

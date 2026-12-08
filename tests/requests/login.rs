@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use app::{app::App, models::sessions::Session, sql};
+use app::{app::App, controllers::account, models::sessions::Session, sql};
 use loco_rs::{app::AppContext, testing::prelude::*};
 use serial_test::serial;
 
@@ -45,7 +45,7 @@ async fn a_decomposed_address_signs_in_to_the_composed_account() {
 
 #[tokio::test]
 #[serial]
-async fn the_form_signs_in_and_the_page_then_says_who() {
+async fn the_form_signs_in_and_the_page_then_sends_to_the_account() {
     request::<App, _, _>(|request, ctx| async move {
         let user_id = user(&ctx, EMAIL, true).await;
 
@@ -65,7 +65,6 @@ async fn the_form_signs_in_and_the_page_then_says_who() {
         ] {
             assert!(body.contains(wanted), "{wanted}: {body}");
         }
-        assert!(!body.contains("You're signed in"), "{body}");
 
         // Our own page's post, as a browser says it.
         let signed = request
@@ -95,16 +94,13 @@ async fn the_form_signs_in_and_the_page_then_says_who() {
             1
         );
 
+        // Signed in, the sign-in sends on to the account (`Guest`).
         let page = request
             .get("/login")
             .add_header("cookie", format!("session={}", secret_from(&cookie)))
             .await;
-        assert_eq!(page.status_code(), 200);
-        assert_eq!(page.header("cache-control"), "no-store");
-        let body = page.text();
-        assert!(body.contains("You're signed in"), "{body}");
-        assert!(body.contains("As Ana."), "{body}");
-        assert!(body.contains(r#"action="/logout""#), "{body}");
+        assert_eq!(page.status_code(), 303);
+        assert_eq!(page.header("location"), account::PATH);
     })
     .await;
 }
@@ -204,9 +200,9 @@ async fn signing_out_closes_the_session_and_takes_the_cookie() {
             0
         );
 
-        // The old cookie opens nothing now.
+        // The old cookie opens nothing now: the form, not the account.
         let page = request.get("/login").add_header("cookie", cookie).await;
-        assert!(!page.text().contains("You're signed in"));
+        assert_eq!(page.status_code(), 200);
 
         // Nobody signed in: the same way out.
         let out = request.post("/logout").await;

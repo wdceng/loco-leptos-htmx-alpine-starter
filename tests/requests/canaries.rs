@@ -1,7 +1,8 @@
 //! Canaries over every route the app mounts, read from its own table
 //! (`Hooks::routes`), so a route added later is checked the day it is,
 //! with nobody having to remember a test for it: every account page asks
-//! for a signed-in person (`Signed`, controllers/signed.rs), and every POST
+//! for a signed-in person (`Signed`, controllers/signed.rs), every guest
+//! page sends one to the account (`Guest`, its list here), and every POST
 //! refuses another site's page (`CrossSite`, middleware/cross_site.rs).
 //!
 //! The routes are served without the site-wide middleware but the
@@ -10,7 +11,10 @@
 //! before the walk ends, and what is checked here is the handlers' own and
 //! the layer every route has.
 
-use app::{app::App, controllers::account};
+use app::{
+    app::App,
+    controllers::{account, login, register},
+};
 use axum::http::{Method, StatusCode};
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
@@ -50,6 +54,66 @@ async fn every_account_page_asks_a_signed_in_person() {
         // The table read as expected: the page and its five posts
         // (2026-11-12), not none.
         assert!(checked >= 6, "only {checked} pages checked");
+    })
+    .await;
+}
+
+/// The pages for a visitor alone (`Guest`, controllers/signed.rs), a line
+/// each: a new guest page gets its line here.
+const GUEST: [(Method, &str); 3] = [
+    (Method::GET, login::PATH),
+    (Method::GET, register::PATH),
+    (Method::POST, register::PATH),
+];
+
+/// Signed in, every guest page sends to the account, never to itself or a
+/// page that sends back; signed out, it answers.
+#[tokio::test]
+#[serial]
+async fn every_guest_page_sends_a_signed_in_person_to_their_own() {
+    request::<App, _, _>(|request, ctx| async move {
+        assert!(
+            !GUEST.iter().any(|(_, uri)| *uri == account::PATH),
+            "the account is where a guest page sends: not one itself"
+        );
+        let email = user(&ctx, "guest-canary@example.com", true).await.email;
+        let cookie = session_cookie(&request, &email, "Firefox on a Mac").await;
+        let server = server(&ctx);
+        for (method, uri) in GUEST {
+            let signed = server
+                .method(method.clone(), uri)
+                .add_header("cookie", cookie.clone())
+                .add_header("sec-fetch-site", "same-origin")
+                .wants_page()
+                .await;
+            let to = signed
+                .maybe_header("location")
+                .map(|to| to.to_str().unwrap_or_default().to_string());
+            assert!(
+                signed.status_code() == StatusCode::SEE_OTHER
+                    && to.as_deref() == Some(account::PATH),
+                "{method} {uri} signed in: {} {to:?}, not the account",
+                signed.status_code()
+            );
+            // Signed out: the page, or the post's own refusal of an empty
+            // form, the handler's answer.
+            let mut ask = server
+                .method(method.clone(), uri)
+                .add_header("sec-fetch-site", "same-origin")
+                .wants_page();
+            let answer = if method == Method::POST {
+                ask = ask.form(&[("name", "")]);
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::OK
+            };
+            let guest = ask.await;
+            assert_eq!(
+                guest.status_code(),
+                answer,
+                "{method} {uri} signed out: not the handler's answer"
+            );
+        }
     })
     .await;
 }
