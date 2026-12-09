@@ -1,7 +1,7 @@
 # Uncomment the next line to define a global platform for your project
 
 target 'app-native_iOS' do
-platform :ios, '15.0'
+platform :ios, '26.0'
   # Pods for app-native_iOS
 end
 
