@@ -92,9 +92,8 @@ round() {
   wait "$shown" 2>/dev/null || true
   shown=
   stamp=$(date '+%Y-%m-%d %H:%M')
-  # The passed count below zero where a lane stopped with no summary but
-  # skips of its own: red, as any lane that ran none.
-  lines=$(sed -nE 's/^== ([a-z0-9-]+): ((-?[0-9]+) passed, ([0-9]+) flaky, ([0-9]+) failed.*)$/\1 \3 \4 \5 \2/p' "$out")
+  # A lane that did not run (no summary) is red, as any lane that ran none.
+  lines=$(sed -nE 's/^== ([a-z0-9-]+): ((-?[0-9]+) passed, ([0-9]+) flaky, ([0-9]+) failed.*)$/\1 \3 \4 \5 \2/p; s/^== ([a-z0-9-]+): (did not run.*)$/\1 0 0 0 \2/p' "$out")
   {
     while read -r lane passed flaky failed counts; do
       [[ -n $lane ]] || continue

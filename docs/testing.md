@@ -667,7 +667,13 @@ and an emulator's is the one of its Chrome's version
   Safari's windows; the lane refuses to start beside one, and quits its
   own at the end.
 - **A lane that stops opening sessions is marked broken** after two tests
-  in a row: the rest fail at once, and the summary says since when.
+  in a row, or two whose page stopped answering: the rest fail at once,
+  kept in `not-run.txt`, and the summary says since when and how many.
+- **A session that won't close has its browser ended** after 15 s, by the
+  folder its own process holds (an emulator's Chrome stopped on its
+  device), so the next test opens. Every driver request waits 90 s at most.
+- **The summary names each lane's engine** as its first session's driver
+  reported it (`engine.txt`): what the tests really ran on.
 
 - **Moves** (`e2e/tests/moves.rs`): the lazy island wakes; a link moves in
   place with its title, the focus on `<main>` and the title read out; no
@@ -1170,7 +1176,7 @@ lane's twin with `-low`, the same tests on another binary or device.
 Edge and the Mac's Safari have none: no old Edge to download, and Safari
 comes with macOS.
 
-The seven: the phones and the desktop's, then the tablets:
+The six: the phones and the desktop's, then the tablets:
 
 ```bash
 e2e/run.sh low
@@ -1197,14 +1203,8 @@ each lane refusing a browser whose `--version` is not its floor. The
 installed geckodriver drives Firefox from 115 on. Local only, never in
 `ci.yaml`. Where the low Chrome's DevTools lack them, the two leak tests
 and the two inset tests skip, saying why (no `DOM.getDetachedDomNodes`,
-no safe-area insets); the rest run.
-
-| Browser | Low bar | Why that version |
-|---|---|---|
-| desktop Chrome | 124 (Apr 2024) | Android 15's Chrome, the same floor as the phones; 114 drew no ring nor backdrop (Tailwind's empty `var()` fallbacks on registered properties), as an islands app on this stack found (2026-11-21; here since 2026-12-08) |
-| Firefox | 128 (Jul 2024) | Tailwind v4's floor |
-| iOS | 17.5 (May 2024) | last iOS 17 |
-| Android | 15, Chrome 124 (Apr 2024) | Android 14's Chrome is 113, before popovers |
+no safe-area insets); the rest run. Each floor and its reason:
+`docs/architecture.md`, "Browsers".
 
 Getting the browsers (macOS), in one folder and one shell.
 

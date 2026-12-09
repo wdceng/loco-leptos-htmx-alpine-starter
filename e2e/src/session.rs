@@ -8,11 +8,18 @@
 //! when and why, where each spent a whole attempt and its retry, and the
 //! lane's summary says it once (e2e/run.sh). A failure once a test has its
 //! session never counts: only the opening does, so a lane that runs and
-//! fails tests is left alone.
+//! fails tests is left alone. A session whose page stopped answering, its
+//! closing getting no answer, has its browser ended so the next test
+//! opens at once; two such tests in a row mark the lane broken too. The
+//! tests a broken lane never ran are listed apart from its real failures
+//! (`not-run.txt`). Every request to the driver, a session's opening
+//! included, is answered within [`REQUEST_WITHIN`]; the lane's first
+//! session keeps the engine it really ran on (`engine.txt`). As the
+//! sister projects do (2026-12-09).
 
 use std::{future::Future, panic, time::Duration};
 
-use thirtyfour::prelude::*;
+use thirtyfour::{Capabilities, prelude::*};
 
 use crate::{Browser, Page};
 
@@ -172,20 +179,29 @@ where
 {
     let run = Run::from_env();
     let name = test_name();
-    // A lane marked broken: at once, saying since when and why.
+    // A lane marked broken: at once, saying since when and why, the test
+    // kept as one it never ran, unless it is one of those that broke it
+    // (its retry ran once).
     if let Ok(since) = std::fs::read_to_string(format!("{}/{NO_SESSION}", run.dir)) {
+        if !broke_the_lane(&run.dir, &name) {
+            not_run(&run.dir, &name);
+        }
         panic!(
-            "{:?}: no session on this lane since {}",
+            "{:?}: no session on this lane since {}; not run",
             run.browser,
             since.trim()
         );
     }
+    // Every request answered within REQUEST_WITHIN, thirtyfour's 120 s a
+    // frozen page's cost: one client sends a session's opening and every
+    // command.
     let session = || {
-        WebDriver::new(
+        WebDriver::builder(
             run.driver.as_str(),
             run.browser
                 .capabilities(run.headed, &run.device, run.binary.as_deref()),
         )
+        .request_timeout(REQUEST_WITHIN)
     };
     let opened = match session().await {
         Ok(driver) => Ok(driver),
@@ -227,17 +243,7 @@ where
                 "{:?}: Chrome not reachable, stopped and asked again",
                 run.browser
             );
-            let adb = std::env::var("E2E_ADB").unwrap_or_else(|_| "adb".to_owned());
-            let _ = std::process::Command::new(adb)
-                .args([
-                    "-s",
-                    &run.device,
-                    "shell",
-                    "am",
-                    "force-stop",
-                    "com.android.chrome",
-                ])
-                .status();
+            let _ = stop_android_chrome(&run);
             tokio::time::sleep(Duration::from_secs(2)).await;
             session().await.map_err(|e| e.to_string())
         }
@@ -258,6 +264,7 @@ where
     let driver = match opened {
         Ok(driver) => {
             session_opened(&run.dir);
+            engine_kept(&run.dir, driver.capabilities(), || android_release(&run));
             driver
         }
         Err(reason) => {
@@ -279,7 +286,7 @@ where
     let page = match page {
         Ok(page) => page,
         Err(e) => {
-            let _ = driver.quit().await;
+            let _ = tokio::time::timeout(QUIT_WITHIN, driver.quit()).await;
             panic!("{:?}: the page's watchers: {e}", run.browser);
         }
     };
@@ -323,17 +330,43 @@ where
             Some((said, payload)) => (format!("{said}\n\n{logged}"), payload),
         });
     }
-    if let Some((said, _)) = &failed {
-        evidence(&driver, &run.dir, &name, said).await;
-    }
+    // Whether the page still answered: a failed test's evidence asks it.
+    let page_answered = match &failed {
+        Some((said, _)) => evidence(&driver, &run.dir, &name, said).await,
+        None => true,
+    };
     page.stop();
-    // A driver that hangs on the closing too (a hung test's) is left: the
-    // next session's own recovery frees the browser.
-    match tokio::time::timeout(Duration::from_secs(15), driver.quit()).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => eprintln!("closing the {:?} session: {e}", run.browser),
-        Err(_) => eprintln!("closing the {:?} session: no answer", run.browser),
-    }
+    // Closed through a clone, so a quit that gets no answer is dropped
+    // without thirtyfour's own teardown, which blocks the test's thread on
+    // the same dead browser (its `Drop`); the session let go (`leak`) and
+    // its browser ended, so the next test opens at once (a sister project's
+    // probes, 2026-11-23: an emulator "already in use" after a frozen page,
+    // Firefox's next session refused behind geckodriver's wait).
+    let quit = tokio::time::timeout(QUIT_WITHIN, driver.clone().quit()).await;
+    let ended = match &quit {
+        Ok(Ok(())) => false,
+        Ok(Err(e)) => {
+            eprintln!("closing the {:?} session: {e}", run.browser);
+            false
+        }
+        Err(_) => {
+            let ended = end_hung_browser(&run, driver.capabilities());
+            let _ = driver.leak();
+            eprintln!(
+                "closing the {:?} session: no answer{}",
+                run.browser,
+                if ended { ", its browser ended" } else { "" }
+            );
+            ended
+        }
+    };
+    quit_counted(
+        &run.dir,
+        &name,
+        matches!(quit, Ok(Ok(()))),
+        page_answered,
+        ended,
+    );
     match failed {
         None => {}
         // The panic's own message is in its payload; the rest said here.
@@ -370,14 +403,205 @@ fn session_opened(dir: &str) {
 /// the lane marked broken once [`BROKEN_AFTER`] different tests in a row
 /// could not.
 fn session_failed(dir: &str, test: &str, reason: &str) {
-    let path = format!("{dir}/{FAILED_SESSIONS}");
+    counted_in_a_row(
+        dir,
+        FAILED_SESSIONS,
+        test,
+        reason,
+        "this lane opens no session any more: every later test fails at once",
+    );
+}
+
+/// `test` added to the tests in a row the lane's `file` in `dir` keeps, and
+/// the lane marked broken with `reason` once [`BROKEN_AFTER`] different
+/// ones are, `said` on the test's output.
+fn counted_in_a_row(dir: &str, file: &str, test: &str, reason: &str, said: &str) {
+    let path = format!("{dir}/{file}");
     let kept = std::fs::read_to_string(&path).unwrap_or_default();
     let (tests, broken) = failed_in_a_row(&kept, test);
     let _ = std::fs::write(&path, tests);
     if broken {
         let _ = std::fs::write(format!("{dir}/{NO_SESSION}"), mark(&now(), reason));
-        eprintln!("this lane opens no session any more: every later test fails at once");
+        eprintln!("{said}");
     }
+}
+
+/// The lane's file of the tests in a row whose session would not close,
+/// their page no longer answering, one name a line.
+const HUNG_SESSIONS: &str = "hung-sessions";
+
+/// How long a session's closing may take before its browser is ended.
+const QUIT_WITHIN: Duration = Duration::from_secs(15);
+
+/// How long one request to the driver may take, its session's opening
+/// included: the longest a sister project saw were 59 s an app's opening
+/// and 42 s an app's drag (2026-11-23).
+const REQUEST_WITHIN: Duration = Duration::from_secs(90);
+
+/// A test's session closing, counted: a session closed, or a page that
+/// still answered whatever its quit gave, breaks a row of hung ones; a
+/// page that stopped answering and whose browser had to be ended is
+/// counted, a slow quit after a passing test marks nothing.
+fn quit_counted(dir: &str, test: &str, closed: bool, page_answered: bool, ended: bool) {
+    if closed || page_answered {
+        let _ = std::fs::remove_file(format!("{dir}/{HUNG_SESSIONS}"));
+    } else if ended {
+        counted_in_a_row(
+            dir,
+            HUNG_SESSIONS,
+            test,
+            "the page stopped answering in two tests in a row",
+            "this lane's pages stop answering: every later test fails at once",
+        );
+    }
+}
+
+/// The lane's file of the tests it never ran once broken, one name a line,
+/// which `e2e/run.sh`'s summary counts. Taken away when a lane starts.
+const NOT_RUN: &str = "not-run.txt";
+
+/// Whether `test` is one of those whose session failed or hung in a row,
+/// the tests that broke the lane in `dir`.
+fn broke_the_lane(dir: &str, test: &str) -> bool {
+    [FAILED_SESSIONS, HUNG_SESSIONS].iter().any(|file| {
+        std::fs::read_to_string(format!("{dir}/{file}"))
+            .is_ok_and(|tests| tests.lines().any(|line| line == test))
+    })
+}
+
+/// `test` kept as one the broken lane in `dir` never ran.
+fn not_run(dir: &str, test: &str) {
+    use std::io::Write;
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(format!("{dir}/{NOT_RUN}"))
+    {
+        let _ = writeln!(file, "{test}");
+    }
+}
+
+/// The browser of a session that would not close, ended at once (`KILL`:
+/// its own polite stop is what had hung) so the next test's opens: by the
+/// folder its process alone holds ([`hung_browser_folder`]), never another
+/// lane's, an emulator's Chrome stopped on its device; whether one was.
+/// Safari's sessions keep their own recovery (`already paired`).
+fn end_hung_browser(run: &Run, capabilities: &Capabilities) -> bool {
+    if let Some(folder) = hung_browser_folder(run.browser, capabilities) {
+        std::process::Command::new("pkill")
+            .args(["-KILL", "-f", &folder])
+            .status()
+            .is_ok_and(|status| status.success())
+    } else if matches!(run.browser, Browser::Android | Browser::AndroidTablet) {
+        stop_android_chrome(run)
+    } else {
+        false
+    }
+}
+
+/// The folder only `browser`'s session's own process holds, from the
+/// capabilities its driver answered with: Firefox's profile
+/// (`moz:profile`), Chrome's and Edge's user data folder; none for any
+/// other browser or where the driver gave none.
+fn hung_browser_folder(browser: Browser, capabilities: &Capabilities) -> Option<String> {
+    let user_data = |key: &str| {
+        capabilities
+            .get(key)
+            .and_then(|value| value.get("userDataDir"))
+            .and_then(|value| value.as_str())
+    };
+    let folder = match browser {
+        Browser::Firefox => capabilities
+            .get("moz:profile")
+            .and_then(|value| value.as_str()),
+        Browser::Chrome => user_data("chrome"),
+        Browser::Edge => user_data("msedge"),
+        _ => None,
+    };
+    folder
+        .filter(|folder| !folder.is_empty())
+        .map(str::to_owned)
+}
+
+/// The adb the run uses (`E2E_ADB`), else the one on the PATH.
+fn adb() -> String {
+    std::env::var("E2E_ADB").unwrap_or_else(|_| "adb".to_owned())
+}
+
+/// The lane's emulator's Chrome stopped, the next session starting it
+/// afresh; whether adb did.
+fn stop_android_chrome(run: &Run) -> bool {
+    std::process::Command::new(adb())
+        .args([
+            "-s",
+            &run.device,
+            "shell",
+            "am",
+            "force-stop",
+            "com.android.chrome",
+        ])
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// The file a lane's engine is kept in, `run.sh` emptying it at the lane's
+/// start.
+const ENGINE: &str = "engine.txt";
+
+/// The lane's engine, as its first session's driver reports it, kept in
+/// `dir`'s [`ENGINE`] ([`engine_line`]): what the tests really talked to,
+/// which the floors are held against.
+fn engine_kept(dir: &str, capabilities: &Capabilities, system: impl FnOnce() -> Option<String>) {
+    let path = format!("{dir}/{ENGINE}");
+    if std::path::Path::new(&path).exists() {
+        return;
+    }
+    let _ = std::fs::write(
+        &path,
+        format!("{}\n", engine_line(capabilities, system().as_deref())),
+    );
+}
+
+/// An Android device's system version, as the device says it (`getprop`),
+/// which chromedriver's answer leaves out; none on any other lane.
+fn android_release(run: &Run) -> Option<String> {
+    if !run.browser.is_android() || run.device.is_empty() {
+        return None;
+    }
+    let said = std::process::Command::new(adb())
+        .args([
+            "-s",
+            &run.device,
+            "shell",
+            "getprop",
+            "ro.build.version.release",
+        ])
+        .output()
+        .ok()?;
+    let release = String::from_utf8_lossy(&said.stdout).trim().to_owned();
+    (said.status.success() && !release.is_empty()).then_some(release)
+}
+
+/// A session's engine in one line, from the capabilities its driver
+/// answered with: the browser's name and version, and the system's where
+/// the driver gives one (`platformVersion`), else the device's own
+/// (`system`, Android's `getprop`); a field left out said as unknown,
+/// never guessed.
+fn engine_line(capabilities: &Capabilities, system: Option<&str>) -> String {
+    let read = |keys: &[&str]| {
+        keys.iter()
+            .find_map(|key| capabilities.get(key).and_then(|value| value.as_str()))
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    };
+    let unknown = || "unknown".to_owned();
+    let browser = read(&["browserName"]).unwrap_or_else(unknown);
+    let version = read(&["browserVersion", "version"]).unwrap_or_else(unknown);
+    let platform = read(&["platformName", "platform"]).unwrap_or_else(unknown);
+    let system = read(&["platformVersion"])
+        .or_else(|| system.filter(|said| !said.is_empty()).map(str::to_owned))
+        .unwrap_or_else(unknown);
+    format!("{browser} {version} on {platform} {system}")
 }
 
 /// The tests that failed to open a session in a row, as the file `kept`
@@ -429,19 +653,22 @@ const SERVER_LINES: usize = 80;
 /// for a look instead of a rerun: a screenshot, the page's HTML, its
 /// address with what failed, and the server log's last lines. Each step
 /// within a few seconds, the driver perhaps the reason for the failure;
-/// whatever it will not give is left out.
-async fn evidence(driver: &WebDriver, dir: &str, test: &str, said: &str) {
+/// whatever it will not give is left out. Whether the page still answered
+/// (its address).
+async fn evidence(driver: &WebDriver, dir: &str, test: &str, said: &str) -> bool {
     let within = Duration::from_secs(10);
+    let url = match tokio::time::timeout(within, driver.current_url()).await {
+        Ok(Ok(url)) => Some(url.to_string()),
+        _ => None,
+    };
+    let answered = url.is_some();
     let folder = format!("{dir}/failures");
     if std::fs::create_dir_all(&folder).is_err() {
-        return;
+        return answered;
     }
     // `moves::a_link_moves…` as `moves.a_link_moves…`.
     let base = format!("{folder}/{}", test.replace("::", "."));
-    let url = match tokio::time::timeout(within, driver.current_url()).await {
-        Ok(Ok(url)) => url.to_string(),
-        _ => "(no answer)".to_owned(),
-    };
+    let url = url.unwrap_or_else(|| "(no answer)".to_owned());
     let _ = std::fs::write(format!("{base}.txt"), format!("{url}\n\n{said}\n"));
     if let Ok(Ok(png)) = tokio::time::timeout(within, driver.screenshot_as_png()).await {
         let _ = std::fs::write(format!("{base}.png"), png);
@@ -455,12 +682,120 @@ async fn evidence(driver: &WebDriver, dir: &str, test: &str, said: &str) {
         let _ = std::fs::write(format!("{base}.server.log"), tail);
     }
     eprintln!("what the page showed: {base}.png, .html, .txt, .server.log");
+    answered
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{failed_in_a_row, mark, the_other_apps};
+    use super::{
+        HUNG_SESSIONS, NO_SESSION, NOT_RUN, broke_the_lane, engine_line, failed_in_a_row,
+        hung_browser_folder, mark, not_run, quit_counted, session_failed, the_other_apps,
+    };
     use crate::Browser;
+    use thirtyfour::Capabilities;
+
+    fn capabilities(json: serde_json::Value) -> Capabilities {
+        serde_json::from_value(json).expect("a capabilities object")
+    }
+
+    /// A lane folder of its own under the system's temporary one.
+    fn lane(name: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("e2e-session-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a lane folder");
+        dir.to_string_lossy().into_owned()
+    }
+
+    /// A hung browser is found by the folder its own process alone holds.
+    #[test]
+    fn a_hung_browser_is_found_by_its_own_folder() {
+        let firefox = capabilities(serde_json::json!({"moz:profile": "/tmp/rust_mozprofileX"}));
+        assert_eq!(
+            hung_browser_folder(Browser::Firefox, &firefox).as_deref(),
+            Some("/tmp/rust_mozprofileX")
+        );
+        let chrome =
+            capabilities(serde_json::json!({"chrome": {"userDataDir": "/tmp/.org.chromium.X"}}));
+        assert_eq!(
+            hung_browser_folder(Browser::Chrome, &chrome).as_deref(),
+            Some("/tmp/.org.chromium.X")
+        );
+        let edge =
+            capabilities(serde_json::json!({"msedge": {"userDataDir": "/tmp/.com.microsoft.X"}}));
+        assert_eq!(
+            hung_browser_folder(Browser::Edge, &edge).as_deref(),
+            Some("/tmp/.com.microsoft.X")
+        );
+        // Another browser's key, an empty folder, or Safari: none.
+        assert!(hung_browser_folder(Browser::Edge, &chrome).is_none());
+        let empty = capabilities(serde_json::json!({"moz:profile": ""}));
+        assert!(hung_browser_folder(Browser::Firefox, &empty).is_none());
+        assert!(hung_browser_folder(Browser::Safari, &firefox).is_none());
+        assert!(hung_browser_folder(Browser::Android, &chrome).is_none());
+    }
+
+    /// The engine is said from the driver's answer, a missing field unknown.
+    #[test]
+    fn the_engine_is_said_from_the_drivers_answer() {
+        let safari = capabilities(serde_json::json!({
+            "browserName": "Safari", "browserVersion": "18.6",
+            "platformName": "iOS", "platformVersion": "18.6"
+        }));
+        assert_eq!(
+            engine_line(&safari, Some("ignored")),
+            "Safari 18.6 on iOS 18.6"
+        );
+        let android = capabilities(serde_json::json!({
+            "browserName": "chrome", "browserVersion": "131.0", "platformName": "android"
+        }));
+        assert_eq!(
+            engine_line(&android, Some("15")),
+            "chrome 131.0 on android 15"
+        );
+        assert_eq!(
+            engine_line(&capabilities(serde_json::json!({})), None),
+            "unknown unknown on unknown unknown"
+        );
+    }
+
+    /// Two different tests in a row whose page stopped answering mark the
+    /// lane; a closed session or an answering page breaks the row.
+    #[test]
+    fn hung_sessions_in_a_row_mark_the_lane() {
+        let dir = lane("hung");
+        quit_counted(&dir, "a", false, false, true);
+        quit_counted(&dir, "b", false, true, false);
+        assert!(!std::path::Path::new(&format!("{dir}/{HUNG_SESSIONS}")).exists());
+        quit_counted(&dir, "a", false, false, true);
+        // A slow quit whose browser was not ended counts nothing.
+        quit_counted(&dir, "b", false, false, false);
+        assert!(!std::path::Path::new(&format!("{dir}/{NO_SESSION}")).exists());
+        quit_counted(&dir, "c", false, false, true);
+        assert!(std::path::Path::new(&format!("{dir}/{NO_SESSION}")).exists());
+        assert!(broke_the_lane(&dir, "a") && broke_the_lane(&dir, "c"));
+        assert!(!broke_the_lane(&dir, "b"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The tests a broken lane never ran are kept, one a line; those whose
+    /// session failed are the ones that broke it.
+    #[test]
+    fn a_broken_lanes_tests_are_kept_as_not_run() {
+        let dir = lane("not-run");
+        session_failed(&dir, "a", "no session");
+        session_failed(&dir, "b", "no session");
+        assert!(broke_the_lane(&dir, "b"));
+        for test in ["c", "d"] {
+            if !broke_the_lane(&dir, test) {
+                not_run(&dir, test);
+            }
+        }
+        assert_eq!(
+            std::fs::read_to_string(format!("{dir}/{NOT_RUN}")).expect("the not-run file"),
+            "c\nd\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Each app lane runs its own app's tests alone, whatever the filter.
     #[test]

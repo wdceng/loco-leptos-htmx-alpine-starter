@@ -133,10 +133,12 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A move that never loaded (no answer), said | the line `PAGE_NOT_LOADED` in `PROBLEM`'s look, under the header, drawn hidden by the shell, shown and read out by `Navigation`'s `waiting`, hidden at the next move or a move's page | `src/views/layout.rs`, `src/islands/waiting.rs` |
 | Wake islands htmx swaps in, free the ones it takes out (Leptos's `$$dispose`), hand htmx the links, forms and `hx-*` put in later, and htmx's Chrome workaround | `public/js/htmx-islands.js`, the glue | `public/js/` |
 | Something an island schedules again and again (a timeout, a frame) | `Job`, its callback made once; never Leptos's timer helpers (a test refuses them) | `src/islands.rs` |
-| The app: a window on the live site, on desktops and phones | `src-tauri/`, `run` in `src/lib.rs`, its start page `offline/index.html`, the app's one script; the phones' projects in `gen/` | `src-tauri/` |
+| The app: a window on the live site, on desktops and phones | `src-tauri/`, `run` in `src/lib.rs`, its start page `offline/index.html` and its script `offline/start.js`, the app's one script; the phones' projects in `gen/` | `src-tauri/` |
 | A link that leaves the site in the app (a call, a mail, a text, another app, another site), handed to the system; any other scheme nowhere | `destination` in `src/lib.rs`, the system's schemes `SYSTEM_SCHEMES`, the site from `site_of` | `src-tauri/` |
 | Pictures of the app on each device `testing.md` lists, one at a time, booted where it is off | `screens.sh` | `src-tauri/` |
 | The app's links that leave it, tapped on the Android emulator | `links.sh` | `src-tauri/` |
+| Android's webview client: wry's own, wrapped, a dead renderer's answer added (the app started again, once a minute at most); never a client of the app's own beside wry's | `RenderGuard`, `guarded` and `survived` in `MainActivity.kt` | `src-tauri/gen/android/` |
+| A script the app runs in the page | a function in a file of `in-page/`, run by `inPage` (`MainActivity.kt`) | `src-tauri/` |
 | What the device scripts share: the site, the builds with it, an emulator up with the app open, the devices shut down | `devices.sh` (sourced) | `src-tauri/` |
 | The Linux app, an AppImage built in a Docker box of Ubuntu 22.04 | `linux.sh`, `linux/Dockerfile` | `src-tauri/` |
 | The site on a phone without a store | the home-screen app (the web manifest), beside the store app by choice (`decisions.md`) | `src/controllers/manifest.rs` |

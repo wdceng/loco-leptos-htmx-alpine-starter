@@ -30,7 +30,9 @@ export default defineConfig([
   },
   {
     // The hand-written helpers, public/js/ (htmx-islands.js,
-    // safe-area.js): classic scripts in a page, its globals and htmx's.
+    // safe-area.js), and the app's start page script
+    // (src-tauri/offline/start.js): classic scripts in a page, its globals
+    // and htmx's.
     files: ["**/*.{js,cjs}"],
     plugins: { js },
     extends: ["js/recommended"],

@@ -12,8 +12,9 @@
 // 465922618; measured in an islands app on this stack, 2026-10-27).
 // Before the first paint, so nothing moves on load, again at every turn and
 // every resize (Chrome changes its width as the page scrolls), and on a
-// page the browser brings back from its cache. A helper with no page
-// logic, as the islands script is (CLAUDE.md).
+// page the browser brings back from its cache. And the Android app's bars,
+// which it tells the page itself (below). A helper with no page logic, as
+// the islands script is (CLAUDE.md).
 
 // In a block, so these consts stay out of the page's global scope.
 {
@@ -41,4 +42,44 @@
   screen.orientation?.addEventListener("change", mark);
   addEventListener("resize", mark);
   addEventListener("pageshow", mark);
+
+  // The Android app's bars, its status bar's and the foot's room in CSS
+  // pixels (MainActivity.kt, `tellBars`), and a turned phone's camera at its
+  // side: a webview under 144 hands the page no `env(safe-area-inset-*)`,
+  // so the stylesheet takes the larger of the two (--app-inset-*; as an
+  // islands app on this stack, 2026-11-23). Kept for the tab, so a new
+  // document starts with them, with no slide from 0.
+  const BARS = "app-bars";
+  /** @param {{ top?: unknown, bottom?: unknown, left?: unknown, right?: unknown } | null | undefined} bars */
+  const setBars = (bars) => {
+    const style = document.documentElement.style;
+    for (const side of /** @type {const} */ ([
+      "top",
+      "bottom",
+      "left",
+      "right",
+    ])) {
+      const value = bars?.[side];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+        style.setProperty(`--app-inset-${side}`, `${value}px`);
+      }
+    }
+  };
+  try {
+    setBars(JSON.parse(sessionStorage.getItem(BARS) ?? "null"));
+  } catch {
+    // No storage, or a value not ours: the app tells them again at load.
+  }
+  addEventListener("app:bars", (event) => {
+    const bars =
+      /** @type {CustomEvent<{ top: number, bottom: number, left: number, right: number }>} */ (
+        event
+      ).detail;
+    setBars(bars);
+    try {
+      sessionStorage.setItem(BARS, JSON.stringify(bars));
+    } catch {
+      // No storage: the next document waits for the app's word.
+    }
+  });
 }

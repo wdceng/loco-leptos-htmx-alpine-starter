@@ -449,7 +449,8 @@ change of mind gets a new line, and the old one moves to
   oldest Chrome the template supports, about 30 months back: the same
   tests, local only. Firefox 128, iOS 17.5 and Android 15 are left to the
   apps (`docs/testing.md`, "The Low Bar"): the harness rests on Chrome's
-  DevTools.
+  DevTools. Its Chrome is 124 since 2026-12-08 (below); the floors are in
+  `docs/architecture.md`, "Browsers".
 - 2026-12-08: **The low bar's desktop Chrome is 124**, Android 15's
   Chrome, as an islands app on this stack moved it (the maintainer's call
   there, 2026-11-21; here 2026-12-08, every project the same): 114 drew no
@@ -467,7 +468,9 @@ change of mind gets a new line, and the old one moves to
   emulator's Chrome can't. The low bar's Chrome is 124 since 2026-12-08
   (above), and the lanes eighteen (below).
 - 2026-12-08: **One iPad web lane, the Air upright** (the maintainer's
-  go, every project the same): the 13-inch iPad's lanes, `ipad` and
+  go, every project but one, whose hamburger header shows at `lg` and
+  only that lane tests it; the maintainer's call, 2026-12-09): the
+  13-inch iPad's lanes, `ipad` and
   `ipad-low`, gone, `Browser::Ipad` with them, as an islands app on this
   stack dropped them (2026-11-23). They drew the desktop layout, which the
   Android tablet on its side draws by touch and the Mac's Safari by

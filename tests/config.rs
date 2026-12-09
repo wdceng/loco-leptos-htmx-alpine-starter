@@ -888,18 +888,25 @@ fn test_environment_has_the_burst_the_request_tests_expect() {
     assert_eq!(settings.rate_limit.auth.per_second, 30);
 }
 
-/// The app's start page (src-tauri/offline/index.html) asks `SITE` for
+/// The app's start page (src-tauri/offline/start.js) asks `SITE` for
 /// `/up`, which the app's CSP allows only to `connect-src`
 /// (src-tauri/tauri.conf.json): one address in two places. Apart, the start
-/// page's check is refused and the app waits on it for good.
+/// page's check is refused and the app waits on it for good. The page loads
+/// its script from the file, which the CSP's `script-src 'self'` allows.
 #[test]
 fn the_apps_start_page_may_ask_its_site() {
     let page = std::fs::read_to_string("src-tauri/offline/index.html").expect("the start page");
-    let site = page
+    assert!(
+        page.contains("<script src=\"start.js\"></script>") && !page.contains("<script>"),
+        "the start page runs its script from start.js alone"
+    );
+    let script =
+        std::fs::read_to_string("src-tauri/offline/start.js").expect("the start page's script");
+    let site = script
         .split_once("const SITE = \"")
         .and_then(|(_, rest)| rest.split_once('"'))
         .map(|(site, _)| site)
-        .expect("`const SITE = \"…\"` in the start page");
+        .expect("`const SITE = \"…\"` in the start page's script");
     let conf: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string("src-tauri/tauri.conf.json").expect("tauri.conf.json"),
     )

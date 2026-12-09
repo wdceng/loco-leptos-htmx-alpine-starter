@@ -13,7 +13,10 @@
 //! was no way back either. Any other scheme (`file:`, `intent:`) goes
 //! nowhere: the system opens only the ones named in `SYSTEM_SCHEMES`. On
 //! Android the status bar takes the page's colour as each page loads
-//! (`paint_status_bar`).
+//! (`page_loaded`), read by a script of `in-page/` (`in_page`).
+
+#[cfg(any(target_os = "android", test))]
+mod in_page;
 
 #[cfg(desktop)]
 use tauri::WebviewUrl;
@@ -93,7 +96,7 @@ fn watched<'a>(
         })
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
-                paint_status_bar(&window);
+                page_loaded(&window);
             }
         }))
 }
@@ -150,34 +153,41 @@ fn new_window(
     NewWindowResponse::Deny
 }
 
-/// Android's status bar takes the page's own `theme-color`, the gradient
-/// under the clock (`MainActivity.paintStatusBar`, in `gen/android`). Asked
-/// of the activity through wry's queue to the webview's thread: nothing
-/// here waits on Android's UI thread, which this hook runs on (the opener's
-/// lesson above).
+/// Android's activity told the page loaded and handed the scripts it runs
+/// in the page (`in_page::EVERY`): its status bar takes the page's own
+/// `theme-color`, the gradient under the clock, and the page its bars' room
+/// (`MainActivity.pageLoaded`, in `gen/android`). Asked of the activity
+/// through wry's queue to the webview's thread: nothing here waits on
+/// Android's UI thread, which this hook runs on (the opener's lesson
+/// above).
 #[cfg(target_os = "android")]
-fn paint_status_bar(window: &WebviewWindow) {
+fn page_loaded(window: &WebviewWindow) {
     let asked = window.with_webview(|webview| {
         webview.jni_handle().exec(|env, activity, _webview| {
-            if env
-                .call_method(activity, "paintStatusBar", "()V", &[])
-                .is_err()
-            {
+            let told = env.new_string(in_page::EVERY.as_str()).and_then(|scripts| {
+                env.call_method(
+                    activity,
+                    "pageLoaded",
+                    "(Ljava/lang/String;)V",
+                    &[(&scripts).into()],
+                )
+            });
+            if told.is_err() {
                 // A Java exception left pending would fail the next JNI call.
                 let _ = env.exception_clear();
-                eprintln!("the status bar's colour could not be asked for");
+                eprintln!("the activity could not be told the page loaded");
             }
         });
     });
     if let Err(error) = asked {
-        eprintln!("the status bar's colour could not be asked for: {error}");
+        eprintln!("the activity could not be told the page loaded: {error}");
     }
 }
 
 /// Elsewhere the system draws behind its bars itself: iOS blurs the page
 /// under the status bar, the desktops have none over the page.
 #[cfg(not(target_os = "android"))]
-fn paint_status_bar(_window: &WebviewWindow) {}
+fn page_loaded(_window: &WebviewWindow) {}
 
 /// Cloudflare's challenge, which a site behind Cloudflare may show before
 /// its pages: its box is a frame of this host's, and Apple's webviews ask
@@ -772,5 +782,141 @@ mod tests {
         }
         let gradle = include_str!("../gen/android/app/build.gradle.kts");
         assert!(gradle.contains(&format!("minSdk = {android}\n")), "minSdk");
+    }
+
+    /// A file of a crate's own sources in Cargo's registry, at the version
+    /// `Cargo.lock` holds.
+    fn crate_source(name: &str, path: &str) -> String {
+        let version = include_str!("../Cargo.lock")
+            .split_once(&format!("name = \"{name}\"\nversion = \""))
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(version, _)| version)
+            .unwrap_or_else(|| panic!("{name} in Cargo.lock"));
+        let cargo = std::env::var("CARGO_HOME").map_or_else(
+            |_| std::path::PathBuf::from(std::env::var("HOME").expect("HOME")).join(".cargo"),
+            std::path::PathBuf::from,
+        );
+        let file = std::fs::read_dir(cargo.join("registry/src"))
+            .expect("Cargo's registry")
+            .filter_map(Result::ok)
+            .map(|index| index.path().join(format!("{name}-{version}/{path}")))
+            .find(|file| file.exists())
+            .unwrap_or_else(|| panic!("{name} {version}'s {path} not in Cargo's registry"));
+        std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    }
+
+    /// The methods a Kotlin class overrides, by name, in its order.
+    fn overrides(source: &str) -> Vec<String> {
+        source
+            .split("override fun ")
+            .skip(1)
+            .filter_map(|rest| rest.split_once('(').map(|(name, _)| name.trim().to_owned()))
+            .collect()
+    }
+
+    /// Every method wry's webview client overrides is passed on by the
+    /// app's guard around it (`RenderGuard.kt`), and only the dead
+    /// renderer's added: a method wry overrides later and the guard
+    /// missed would be lost, the default answering in its place (a link
+    /// the app hands the system loaded in the webview, a page's load never
+    /// told). And the activity puts the guard on wry's webview. As an
+    /// islands app on this stack holds it.
+    #[test]
+    fn the_render_guard_passes_on_all_of_wrys_client() {
+        // The client's own body, its file holding a stream class after it.
+        let source = crate_source("wry", "src/android/kotlin/RustWebViewClient.kt");
+        let client = source
+            .split_once("class RustWebViewClient(")
+            .and_then(|(_, rest)| rest.split_once("\n}\n"))
+            .map(|(body, _)| body)
+            .unwrap_or_default();
+        let mut wry = overrides(client);
+        assert!(!wry.is_empty(), "no override read in wry's client");
+        let guard = overrides(include_str!(
+            "../gen/android/app/src/main/java/com/example/app/RenderGuard.kt"
+        ));
+        let (gone, mut passed): (Vec<_>, Vec<_>) = guard
+            .into_iter()
+            .partition(|name| name == "onRenderProcessGone");
+        assert_eq!(gone.len(), 1, "the guard handles no dead renderer");
+        wry.sort();
+        passed.sort();
+        assert_eq!(passed, wry, "the guard's passed-on methods are not wry's");
+        let activity =
+            include_str!("../gen/android/app/src/main/java/com/example/app/MainActivity.kt");
+        let set_content = activity
+            .split_once("fun setContentView(")
+            .and_then(|(_, rest)| rest.split_once("\n  }\n"))
+            .map(|(body, _)| body)
+            .unwrap_or_default();
+        assert!(
+            set_content.contains("guarded("),
+            "MainActivity's setContentView puts no guard on wry's webview"
+        );
+    }
+
+    /// No script is written in the Kotlin, the Swift or the Objective-C:
+    /// Android's activity runs the page's scripts through its one helper,
+    /// `inPage`, from the files in in-page/; every native file read, every
+    /// way of running a script counted (as an islands app on this stack).
+    #[test]
+    fn no_script_is_written_in_the_kotlin_or_the_swift() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut folders = vec![
+            root.join("gen/android/app/src/main/java"),
+            root.join("gen/apple/Sources"),
+        ];
+        let mut files = vec![root.join("opaque.swift")];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder)
+                .expect("a native folder")
+                .flatten()
+            {
+                let path = entry.path();
+                // wry's own Kotlin, written at every build and ignored by git.
+                if path.ends_with("generated") {
+                    continue;
+                }
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|extension| {
+                    ["kt", "swift", "m", "mm"].contains(&extension.to_str().unwrap_or_default())
+                }) {
+                    files.push(path);
+                }
+            }
+        }
+        assert!(
+            files.iter().any(|path| path.ends_with("MainActivity.kt")),
+            "the activity not read: {files:?}"
+        );
+        for path in files {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default()
+                .to_owned();
+            let source = std::fs::read_to_string(&path).expect("a native file");
+            let code: String = source
+                .lines()
+                .filter(|line| !line.trim_start().starts_with("//"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let runs: usize = [
+                "evaluateJavascript(",
+                "evaluateJavaScript(",
+                "callAsyncJavaScript(",
+                "WKUserScript(",
+                "\"javascript:",
+            ]
+            .iter()
+            .map(|way| code.matches(way).count())
+            .sum();
+            let allowed = usize::from(name == "MainActivity.kt");
+            assert_eq!(runs, allowed, "{name} runs a script {runs} times");
+            for written in ["dispatchEvent(", "document.", "location.", "navigator."] {
+                assert!(!code.contains(written), "{name} writes {written}");
+            }
+        }
     }
 }

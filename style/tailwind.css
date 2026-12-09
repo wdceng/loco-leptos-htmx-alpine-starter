@@ -57,6 +57,30 @@
   inherits: true;
   initial-value: 0px;
 }
+/* The Android app's own word for its bars (public/js/safe-area.js), 0
+   until it says one: here alone, since the lint misreads a fallback inside
+   `max()`. Every floor browser has `@property` (docs/architecture.md,
+   Browsers), and nothing but the Android app sets them. */
+@property --app-inset-left {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --app-inset-right {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --app-inset-top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --app-inset-bottom {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 /* eslint-enable css/use-baseline */
 
 /* The desktop's lines, `md` (768) and `lg` (1024), ask for a height of
@@ -142,22 +166,29 @@
        glass (`viewport-fit=cover`, src/views/layout.rs): the one pair
        everything at a side reads (`COLUMN`, the skip link), never
        `env(safe-area-inset-*)` itself, so they line up on a phone on its
-       side. 0 upright and on a desktop. */
-    --safe-area-left: env(safe-area-inset-left);
-    --safe-area-right: env(safe-area-inset-right);
+       side. 0 upright and on a desktop. The Android app's own word too,
+       the larger of the two (`--app-inset-*`, public/js/safe-area.js): a
+       webview under 144 says 0. */
+    --safe-area-left: max(env(safe-area-inset-left), var(--app-inset-left));
+    --safe-area-right: max(env(safe-area-inset-right), var(--app-inset-right));
     /* The top: the status bar over the app's webview (src-tauri/), which
        fills a phone's screen; read by everything at the page's top (the
        header, the skip link, the 429 page's `<main>`). 0 in a browser tab,
-       the home-screen app and on a desktop. */
-    --safe-area-top: env(safe-area-inset-top);
+       the home-screen app and on a desktop. The Android app's word as for
+       the sides. */
+    --safe-area-top: max(env(safe-area-inset-top), var(--app-inset-top));
     /* The foot: what the system keeps clear under a page that reaches the
        glass (an iPhone's home indicator, Android's gesture bar under an
        edge-to-edge view), in the app and the home-screen app alike; 0
        where a browser's bar takes its own room. What floats at the foot
        stands 12px over it, `bottom-[calc(0.75rem+var(--safe-area-bottom))]`,
        as iOS and Android place a floating button: out of the screen's
-       rounded corner (an islands app on this stack, 2026-11-02). */
-    --safe-area-bottom: env(safe-area-inset-bottom);
+       rounded corner (an islands app on this stack, 2026-11-02). The
+       Android app's word as for the sides. */
+    --safe-area-bottom: max(
+      env(safe-area-inset-bottom),
+      var(--app-inset-bottom)
+    );
     /* A change glides over 500ms: the camera's side, which the helper
        names only once the turn's angle has come, slides in rather than
        jumps; at 200ms it still read as a jump on a phone (an islands app
@@ -171,19 +202,23 @@
   /* The camera's side alone, where the helper has said which
      (public/js/safe-area.js, `data-safe-area` on <html>): iOS reports the
      inset on both sides of a phone on its side, so the other side gets the
-     design's gap back. No mark (no script, no angle): both sides keep it. */
+     design's gap back. No mark (no script, no angle): both sides keep it.
+     The Android app's own word kept on that side (`--app-inset-*`, 0 where
+     nothing sets it, iOS and the browsers): it says each side as it is, a
+     turned phone's three-button bar opposite the camera. */
   html[data-safe-area="left"] {
-    --safe-area-right: 0px;
+    --safe-area-right: var(--app-inset-right);
   }
   html[data-safe-area="right"] {
-    --safe-area-left: 0px;
+    --safe-area-left: var(--app-inset-left);
   }
   /* A browser that keeps its view clear of the camera itself (Chrome on an
      iPhone, Chromium issue 465922618) and still reports the inset: none of
-     ours, or the page would be indented twice on the camera's side. */
+     ours, or the page would be indented twice on the camera's side; the
+     Android app's word kept, as above. */
   html[data-safe-area="none"] {
-    --safe-area-left: 0px;
-    --safe-area-right: 0px;
+    --safe-area-left: var(--app-inset-left);
+    --safe-area-right: var(--app-inset-right);
   }
   /* Bold text in the phone's settings, the app's word (`data-bold-text`,
      src/views/layout.rs): every weight the views use one step up, the bold

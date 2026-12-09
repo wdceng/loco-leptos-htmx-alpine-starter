@@ -29,8 +29,8 @@
 #   android-tablet  5167  9522  Chrome, emulator 5562
 #   ipad-air        5168  9523  Safari, iOS Simulator
 #
-# One iPad, the Air upright, the middle layout: the 13-inch iPad's lanes
-# (`ipad`, `ipad-low`; 5165 and 5172) drew the desktop layout, which the
+# One iPad, the Air upright, the middle layout: the 13-inch iPad's two
+# lanes (5165 and 5172) drew the desktop layout, which the
 # Android tablet on its side and the Mac's Safari draw, as an islands app
 # on this stack has it (2026-12-08).
 #
@@ -48,7 +48,7 @@
 #
 # Their browsers in E2E_LOW (~/Library/Caches/e2e-floor), their iOS
 # E2E_IOS_LOW, their AVDs android-phone-low and android-tablet-low
-# (docs/prerequisites.md, the low bar).
+# (docs/testing.md, The Low Bar).
 #
 # The beta bar: the four desktop lanes' twins on the browsers' next
 # releases, each its own binary and driver, to see a browser's change
@@ -118,6 +118,15 @@
 # ~/Library/Caches/chromedriver (docs/prerequisites.md), else `chromedriver`
 # on the PATH; its version must match Chrome's. E2E_HEADED=1 shows the
 # browser's window; Safari always does.
+
+# Bash 4 or newer (Homebrew's): a lane's family reads its last lane as
+# `${browsers[-1]}`, which the Mac's own bash 3.2 has not, and under it the
+# run died with words that named no cause ("bad array subscript"), as an
+# islands app on this stack found (2026-11-18).
+if ((BASH_VERSINFO[0] < 4)); then
+  echo "e2e/run.sh needs bash 4 or newer (Homebrew's), not $BASH_VERSION: run it from a login shell (zsh -l) or put /opt/homebrew/bin first in PATH" >&2
+  exit 2
+fi
 set -euo pipefail
 
 # The open files every process the lane starts may hold, raised from the
@@ -128,17 +137,22 @@ set -euo pipefail
 # stack, 2026-11-24). The Mac's cap for a process is kern.maxfilesperproc.
 ulimit -n 65536 2>/dev/null || ulimit -n "$(sysctl -n kern.maxfilesperproc)" 2>/dev/null || true
 
-browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad|ipad-air|android|android-tablet|desktop|phones|tablets|main|high|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta, an app's lane (app, app-ios, app-ipad) or apps [cargo nextest arguments]"}
+browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad-air|android|android-tablet|desktop|phones|tablets|main|high|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta, an app's lane (app, app-ios, app-ipad) or apps [cargo nextest arguments]"}
 shift
 # A full run's half (e2e/full.sh): `test` or `dev`, of `high` (`all`) or
-# `low` alone; anything else stops before the build, never the whole bar
-# run in its place. A lane the bar starts (E2E_BUILT) has no half of its
-# own: the half stays this run's, never exported to the lanes it starts.
+# `low` alone, never beside E2E_LANES, which would win silently; anything
+# else stops before the build, never the whole bar run in its place. A
+# lane the bar starts (E2E_BUILT) has no half of its own: the half stays
+# this run's, never exported to the lanes it starts.
 case ${E2E_HALF:-} in
   '') ;;
   test | dev)
     if [[ -z ${E2E_BUILT:-} && ! $browser =~ ^(high|all|low)$ ]]; then
       echo "E2E_HALF splits high and low alone, not $browser" >&2
+      exit 2
+    fi
+    if [[ -z ${E2E_BUILT:-} && -n ${E2E_LANES:-} ]]; then
+      echo "E2E_HALF takes its own half's lanes, not E2E_LANES as well" >&2
       exit 2
     fi
     ;;
@@ -155,6 +169,9 @@ kind=${kind%-beta}
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
+# This script by its full path, for the lanes a bar starts: `$0` as typed
+# (`./run.sh` from e2e/) names nothing once in the repository's root.
+self="$root/e2e/run.sh"
 # The site's build, start and stop, shared with the scan (security/).
 # shellcheck source=e2e/lib/site.sh
 source "$root/e2e/lib/site.sh"
@@ -196,17 +213,40 @@ if [[ -n ${E2E_LANES:-} ]]; then
   read -ra lanes_named <<<"$E2E_LANES"
 fi
 
+# A command given `$1` seconds: its own status, or 124 once it has run out
+# of time and been stopped. macOS has no `timeout`, and `simctl bootstatus
+# -b` waits for good on a Simulator that never finishes booting, which
+# hung its lane and the run with it, as a sister project found
+# (2026-10-13).
+in_time() {
+  local seconds=$1 waited=0 pid
+  shift
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if ((waited >= seconds * 2)); then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
 # Whether a lane starts a device, a Simulator or an emulator.
 is_device() {
   local twin=${1%-low}
-  [[ $twin == iphone || $twin == ipad || $twin == ipad-air || $twin == android || $twin == android-tablet || $twin == app || $twin == app-ios || $twin == app-ipad ]]
+  [[ $twin == iphone || $twin == ipad-air || $twin == android || $twin == android-tablet || $twin == app || $twin == app-ios || $twin == app-ipad ]]
 }
 
 # A lane's last results taken away before a family starts it, so a lane
 # refused before its tests (an app lane beside another) shows none, never
 # the last run's counts under this run's hash.
 fresh_lane() {
-  rm -f "$e2e/$1/nextest.txt" "$e2e/$1/boot.txt" "$e2e/$1/skipped.txt" "$e2e/$1/no-session"
+  rm -f "$e2e/$1/nextest.txt" "$e2e/$1/boot.txt" "$e2e/$1/skipped.txt" "$e2e/$1/no-session" \
+    "$e2e/$1/not-run.txt" "$e2e/$1/engine.txt"
 }
 
 # A lane's line from nextest's summary in its output: a skipped test is a
@@ -218,6 +258,13 @@ summary() {
   local lane=$1 out=$2
   local line passed flaky failed skipped=0
   line=$(grep -sE '^ *Summary \[' "$out" | tail -1 || true)
+  # No summary: the lane stopped before its tests (no boot, a port taken),
+  # said so, never counts that read as nothing failed, as an islands app
+  # on this stack says it (2026-12-03).
+  if [[ -z $line ]]; then
+    echo "== $lane: did not run, nextest left no summary (target/e2e/$lane/run.txt)"
+    return 0
+  fi
   passed=$(grep -oE '[0-9]+ passed' <<<"$line" | grep -oE '[0-9]+' || echo 0)
   flaky=$(grep -oE '[0-9]+ flaky' <<<"$line" | grep -oE '[0-9]+' || echo 0)
   failed=$(grep -oE '[0-9]+ (exec failed|failed|timed out)' <<<"$line" | grep -oE '^[0-9]+' | paste -sd+ - | bc || echo 0)
@@ -230,11 +277,21 @@ summary() {
     skipped=$(sort -u "$e2e/$lane/skipped.txt" | wc -l | tr -d ' ')
   fi
   echo "== $lane: $((passed - flaky - skipped)) passed, $((flaky)) flaky, $((${failed:-0})) failed, $skipped skipped"
-  # A lane whose driver stopped opening sessions (e2e/src/session.rs): said
-  # once, with why, its failures the list's to read, not a line each.
+  # The engine the tests really talked to, as its first session's driver
+  # said it (e2e/src/session.rs).
+  if [[ -s $e2e/$lane/engine.txt ]]; then
+    echo "   engine: $(head -1 "$e2e/$lane/engine.txt")"
+  fi
+  # A lane whose driver stopped opening sessions, or whose pages stopped
+  # answering (e2e/src/session.rs): said once, with why, the tests it never
+  # ran counted and listed in their file, not a line each.
   if [[ -f $e2e/$lane/no-session ]]; then
+    local not_run=0
+    if [[ -f $e2e/$lane/not-run.txt ]]; then
+      not_run=$(sort -u "$e2e/$lane/not-run.txt" | wc -l | tr -d ' ')
+    fi
     echo "   BROKEN: no session on this lane since $(cat "$e2e/$lane/no-session")"
-    echo "   the tests after it failed at once; the list: target/e2e/$lane/nextest.txt"
+    echo "   $not_run tests not run after it: target/e2e/$lane/not-run.txt"
   else
     sed -n '/^ *Summary \[/,$p' "$out" 2>/dev/null | grep -E '^ *(TRY [0-9]+ )?(FAIL|XFAIL|FLAKY|TIMEOUT|SIG[A-Z]+) ' || true
   fi
@@ -248,7 +305,7 @@ summary() {
 
 # Why a lane stopped before its tests, in its own words: the first line of
 # its run.txt that says so, never the last.
-stopped_because='^(port .* is taken|the site or the driver did not start|Safari is open|Safari Technology Preview is open|no |the .* did not boot|did not boot |chromedriver |the emulator crashed|emulator [0-9.]+ crashes|the low bar.s Chrome|the (iOS )?app.s build failed|the (iOS )?app would not install)'
+stopped_because='^(port .* is taken|the site or the driver did not start|Safari is open|Safari Technology Preview is open|no |the .* did not boot|did not boot |chromedriver |the emulator crashed|emulator [0-9.]+ crashes|the low bar.s (Chrome|[a-z]+-low) is|the (iOS )?app.s build failed|the (iOS )?app would not install)'
 
 # Each lane's boot said as soon as it is known, while the others still
 # start (the lane's boot.txt, written by the lane below): "booted ipad-air
@@ -291,7 +348,7 @@ family() {
   for each in "${browsers[@]}"; do
     mkdir -p "$e2e/$each"
     fresh_lane "$each"
-    E2E_BUILT=1 "$0" "$each" "${cargo_args[@]}" >"$e2e/$each/run.txt" 2>&1 &
+    E2E_BUILT=1 "$self" "$each" "${cargo_args[@]}" >"$e2e/$each/run.txt" 2>&1 &
     lanes+=($!)
     # Started apart, as a ramp-up, not in one breath: after a device's lane
     # the next of E2E_DEVICE_GAPS, after a browser's E2E_STAGGER.
@@ -389,7 +446,7 @@ case $browser in
   firefox) n=2 ;;
   safari) n=3 ;;
   iphone) n=4 ;;
-  # 5 and 12 were the 13-inch iPad's (`ipad`, `ipad-low`).
+  # 5 and 12 were the 13-inch iPad's two lanes.
   android) n=6 ;;
   android-tablet) n=7 ;;
   ipad-air) n=8 ;;
@@ -542,7 +599,7 @@ case $browser in
     ;;
 esac
 if [[ -n $E2E_BINARY && $browser != safari-beta && ! -x $E2E_BINARY ]]; then
-  echo "no browser at $E2E_BINARY (docs/prerequisites.md, the low bar or the beta bar)" >&2
+  echo "no browser at $E2E_BINARY (docs/testing.md, The Low Bar, or docs/prerequisites.md, The beta bar)" >&2
   exit 1
 fi
 # The major version a desktop browser's binary says it is, `--version`'s
@@ -561,7 +618,7 @@ case $browser in
     [[ $browser == firefox-low ]] && floor=128
     major=$(major_version "$E2E_BINARY")
     if [[ $major != "$floor" ]]; then
-      echo "the low bar's $browser is ${major:-of no version}, not $floor (docs/prerequisites.md, the low bar)" >&2
+      echo "the low bar's $browser is ${major:-of no version}, not $floor (docs/testing.md, The Low Bar)" >&2
       exit 1
     fi
     ;;
@@ -632,7 +689,7 @@ stop_tree() {
 # version (`CHROMEDRIVER_ANDROID` to name another).
 start_device() {
   case $kind in
-    iphone | ipad | ipad-air | app-ios | app-ipad)
+    iphone | ipad-air | app-ios | app-ipad)
       # The iOS app built for the lane's site first, while nothing waits on
       # it (src-tauri/app-for.sh, a few minutes; its log in src-tauri/target),
       # installed once the Simulator is up, started by the session.
@@ -657,7 +714,8 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       fi
       local said
       said=$(xcrun simctl boot "$device" 2>&1) || true
-      if ! said+=$(xcrun simctl bootstatus "$device" -b 2>&1); then
+      # Booted within three minutes, like an emulator, or the lane stops.
+      if ! said+=$(in_time 180 xcrun simctl bootstatus "$device" -b 2>&1); then
         # Once more after the Simulator service starts afresh, and only when
         # the boot's own words say the runtime is not there (SimError 401,
         # "runtime profile not found"): after a Mac's restart the service
@@ -672,7 +730,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
         killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
         sleep 3
         xcrun simctl boot "$device" 2>/dev/null || true
-        if ! xcrun simctl bootstatus "$device" -b >/dev/null 2>&1; then
+        if ! in_time 180 xcrun simctl bootstatus "$device" -b >/dev/null 2>&1; then
           echo "the $device_name Simulator did not boot" >&2
           exit 1
         fi
@@ -749,7 +807,9 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       pids+=($!)
       local waited=0
       until [[ $("$adb" -s "$device" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; do
-        if ((waited >= 180)); then
+        # Gone, or not up in three minutes: an emulator that exits at once
+        # (its AVD already running for another lane) is not waited for.
+        if ((waited >= 180)) || ! kill -0 "$emulator_pid" 2>/dev/null; then
           echo "the $avd emulator did not boot; $lane/emulator.log:" >&2
           tail -20 "$lane/emulator.log" >&2
           exit 1
@@ -937,11 +997,13 @@ if [[ -z ${E2E_BUILT:-} ]]; then
   booting=$SECONDS
 fi
 
-# A fresh lane: the pages a failed test left, the skipped tests, and the
-# broken lane's mark and its count (e2e/src/session.rs), one run's never
-# stopping the next; its database is `start_site`'s. The start mark: the
-# reports newer than it are this lane's.
-rm -f "$lane/skipped.txt" "$lane/no-session" "$lane/session-failures"
+# A fresh lane: the pages a failed test left, the skipped tests, the
+# broken lane's mark, its counts and the tests it never ran, and the
+# engine (e2e/src/session.rs), one run's never stopping or naming the
+# next's; its database is `start_site`'s. The start mark: the reports newer
+# than it are this lane's.
+rm -f "$lane/skipped.txt" "$lane/no-session" "$lane/session-failures" "$lane/hung-sessions" \
+  "$lane/not-run.txt" "$lane/engine.txt"
 rm -rf "$lane/failures"
 touch "$lane/started"
 
