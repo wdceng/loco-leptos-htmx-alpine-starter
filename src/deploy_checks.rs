@@ -10,9 +10,11 @@
 //!   `server.host` still at it, or not `https://`: the canonicals, the
 //!   sitemap, `robots.txt` and the mails' links would name another site or
 //!   a plain-http one; and so do the app's name, description and tagline
-//!   still the template's `TODO`. Dev-server
-//!   and staging keep their mail placeholders on purpose: they boot without
-//!   a mail account, and their mail fails to send. No JWT secret is
+//!   still the template's `TODO`. Staging requires the mail secrets as
+//!   production does, its config refusing the boot without them, but takes
+//!   a `replace_me` while it sends no real mail; the dev server keeps its
+//!   mail placeholders on purpose: it boots without a mail account, and its
+//!   mail fails to send. No JWT secret is
 //!   checked: the configs carry none (src/app.rs, Loco's auth API
 //!   unmounted).
 //! - [`spawn_smtp_login`], everywhere deployed: logs in to the SMTP

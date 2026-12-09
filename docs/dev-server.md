@@ -20,9 +20,11 @@ of its own.
 Deployed: the `app` binary, `hash.txt` next to it, `config/dev-server.yaml`,
 `site/`, `secrets.env`.
 
-The dev server is staging's twin: the same settings, its own host, port,
-directory, unit, database and secrets. Deploy work in progress here and
-keep staging for what is about to go live.
+The dev server is work in progress on a server: staging's deploy, its own
+host, port, directory, unit, database and secrets, with placeholders for
+the mail, so a secrets file without mail boots, and debug logs (compact,
+backtraces on). Deploy work in progress here and keep staging, production's
+shape, for what is about to go live.
 
 | | dev-server | staging |
 |---|---|---|
@@ -31,8 +33,8 @@ keep staging for what is about to go live.
 | Directory, unit | `/srv/app/dev`, `app-dev` | `/srv/app/stg`, `app-stg` |
 | Secrets | `secrets.dev-server.env` | `secrets.staging.env` |
 
-Everything else is staging's (`docs/staging.md`), and the same differences
-from production apply. The firewall, the log retention, the backups, the
+Everything else is staging's (`docs/staging.md`), and its differences
+from production apply too. The firewall, the log retention, the backups, the
 box's hardening, disk and updates, the origin key and the mail account are
 set up once per server and described in `docs/production.md`.
 

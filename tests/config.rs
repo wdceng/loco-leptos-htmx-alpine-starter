@@ -155,24 +155,69 @@ fn load(env: &Environment) -> Config {
         .unwrap_or_else(|e| panic!("{}: not a Loco config: {e}", config_path(env).display()))
 }
 
-/// The dev server is staging's twin. Rendered with the same placeholders,
-/// which stand in for everything a deploy may set (`DATABASE_URL` in the
-/// unit, `MAILER_*` in its secrets, `HOST` and `UPLOADS_PATH` where one
-/// overrides the file's own default), the two files are the same config;
-/// only the defaults behind those variables differ.
+/// The mail secrets, which staging and production require and the dev
+/// server holds placeholders for.
+const MAIL_SECRETS: [&str; 4] = [
+    "MAILER_HOST",
+    "MAILER_USER",
+    "MAILER_PASSWORD",
+    "MAILER_FROM",
+];
+
+/// Staging takes production's shape (the maintainer's call, 2026-12-09:
+/// three servers, three jobs): the mail secrets each required with no
+/// default, so it boots only as production would, and production's logs,
+/// info and JSON with no backtraces.
 #[test]
-fn dev_server_is_staging_on_its_own_host() {
-    let yaml = |env: &Environment| -> serde_yaml::Value {
-        serde_yaml::from_str(&render(env)).expect("yaml")
-    };
-    assert_eq!(
-        yaml(&dev_server()),
-        yaml(&staging()),
-        "config/dev-server.yaml must match config/staging.yaml"
-    );
-    let raw = std::fs::read_to_string(config_path(&dev_server())).expect("dev-server.yaml");
+fn staging_is_shaped_like_production() {
+    for env in [staging(), Environment::Production] {
+        let text = std::fs::read_to_string(config_path(&env)).expect("the config");
+        for name in MAIL_SECRETS {
+            assert!(
+                required_variables(&text).contains(&name.to_owned()),
+                "{env}: {name} must be required, with no default"
+            );
+        }
+        let logger = load(&env).logger;
+        assert!(!logger.pretty_backtrace, "{env}: no backtraces");
+        assert_eq!(
+            serde_json::to_value(&logger.level).ok(),
+            Some(serde_json::json!("info")),
+            "{env}: info"
+        );
+        assert_eq!(
+            serde_json::to_value(&logger.format).ok(),
+            Some(serde_json::json!("json")),
+            "{env}: JSON"
+        );
+    }
+}
+
+/// The dev server is work in progress on a server: debug logs, readable,
+/// with backtraces, and placeholders for the mail, so it boots with no
+/// mail account and its own host (the maintainer's call, 2026-12-09).
+#[test]
+fn the_dev_server_keeps_its_debug_logs_and_placeholders() {
+    let text = std::fs::read_to_string(config_path(&dev_server())).expect("dev-server.yaml");
     assert!(
-        raw.contains(r#"name="HOST", default="https://dev.example.com""#),
+        required_variables(&text).is_empty(),
+        "dev-server: every variable has a default"
+    );
+    for name in MAIL_SECRETS {
+        assert!(
+            text.contains(&format!(r#"get_env(name="{name}", default="#)),
+            "dev-server: {name}'s placeholder"
+        );
+    }
+    let logger = load(&dev_server()).logger;
+    assert!(logger.pretty_backtrace, "dev-server: backtraces");
+    assert_eq!(
+        serde_json::to_value(&logger.level).ok(),
+        Some(serde_json::json!("debug")),
+        "dev-server: debug"
+    );
+    assert!(
+        text.contains(r#"name="HOST", default="https://dev.example.com""#),
         "dev-server's own host"
     );
 }
