@@ -230,17 +230,71 @@ fn the_parser_is_the_vendored_alpines() {
         [parser],
         "public/vendor's Alpine and package.json's"
     );
+    // Byte for byte, not by name alone: the file the pages load is the
+    // package's build the check runs (as an islands app on this stack
+    // checks it, 2026-12-09).
+    let file = |path: &str| {
+        std::fs::read(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}; `npm ci`"))
+    };
+    assert!(
+        file(&format!("public/vendor/alpinejs-csp-{parser}.min.js"))
+            == file("node_modules/@alpinejs/csp/dist/cdn.min.js"),
+        "public/vendor's Alpine is not @alpinejs/csp's build, byte for byte"
+    );
 }
 
-/// A refused expression is said with its page and why: the check is no
-/// check if it passes everything.
+/// The reader finds Alpine's attributes, unescaped, and nothing else, past
+/// a bare value and a single-quoted one.
 #[test]
-fn a_refused_expression_is_said() {
-    let (checked, failed) = parsed_by_alpine(&serde_json::json!([
-        { "page": "/", "name": "x-on:click", "value": "open = " },
-        { "page": "/", "name": "x-show", "value": "open" },
-    ]));
-    assert_eq!(checked, 2);
-    assert_eq!(failed.len(), 1, "{failed:?}");
-    assert_eq!(failed[0]["value"], "open = ");
+fn alpines_attributes_are_read_from_a_page() {
+    let page = r#"<div x-data="{ open: false }" class="a" tabindex=0><button x-on:click="open = !open &amp;&amp; ready" hidden>x</button><a href='/' :class="{ &quot;on&quot;: open }" @keydown.escape="open = false"></a></div>"#;
+    assert_eq!(
+        alpine_attributes(page),
+        [
+            ("x-data".to_owned(), "{ open: false }".to_owned()),
+            ("x-on:click".to_owned(), "open = !open && ready".to_owned()),
+            (":class".to_owned(), "{ \"on\": open }".to_owned()),
+            ("@keydown.escape".to_owned(), "open = false".to_owned()),
+        ]
+    );
+}
+
+/// Alpine's parser refuses what its CSP build cannot run and reads the
+/// rest, each refusal said with its page: the check is no check if it
+/// passes everything.
+#[test]
+fn alpines_parser_refuses_what_the_csp_build_cannot_run() {
+    let attributes = serde_json::json!([
+        { "page": "read", "name": "x-on:click", "value": "open = !open" },
+        { "page": "unfinished", "name": "x-on:click", "value": "open = " },
+        { "page": "two statements", "name": "x-show", "value": "a; b" },
+        { "page": "an arrow", "name": "x-on:click", "value": "() => open" },
+        { "page": "a mangled escape", "name": "x-text", "value": "'\\x41'" },
+        { "page": "read", "name": "x-text", "value": "'\\\\b'" },
+        { "page": "x-html", "name": "x-html", "value": "words" },
+        { "page": "read", "name": "x-ref", "value": "field" },
+        { "page": "read", "name": "x-model", "value": "words" },
+        { "page": "a model that is no place", "name": "x-model", "value": "a + b" },
+        { "page": "read", "name": "x-for", "value": "(post, at) in posts" },
+        { "page": "read", "name": "@click", "value": "open = true" },
+        { "page": "read", "name": ":class", "value": "{ on: open }" },
+        { "page": "read", "name": "x-transition:enter", "value": "duration-200 ease-out" },
+    ]);
+    let (checked, failed) = parsed_by_alpine(&attributes);
+    assert_eq!(checked, 14);
+    let pages: Vec<&str> = failed
+        .iter()
+        .filter_map(|failure| failure["page"].as_str())
+        .collect();
+    assert_eq!(
+        pages,
+        [
+            "unfinished",
+            "two statements",
+            "an arrow",
+            "a mangled escape",
+            "x-html",
+            "a model that is no place"
+        ]
+    );
 }
