@@ -7,5 +7,9 @@
     "target": "ES2022",
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "include": ["jsconfig.types.d.ts", "public/js/**/*.js"]
+  "include": [
+    "jsconfig.types.d.ts",
+    "public/js/**/*.js",
+    "src-tauri/offline/**/*.js"
+  ]
 }

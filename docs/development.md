@@ -596,7 +596,8 @@ The desktops and the phones run the same app: `run` in `src-tauri/src/lib.rs`.
   `src-tauri/offline/index.html`: "Connecting…", then the site once its
   `/up` answers `ok`. Until then it says whether the internet or the site
   is down, with "Try again" and a check every 5 s.
-- **The address is in two places:** `SITE` in the start page and
+- **The address is in two places:** `SITE` in the start page's script
+  (`src-tauri/offline/start.js`, linted and unit-tested by `npm run lint`) and
   `connect-src` in `tauri.conf.json`. `tests/config.rs` fails when they
   differ.
 - **A gated host lets `/up` past its challenge** (`dev-server.md`,
@@ -927,14 +928,14 @@ names.
 | A short name, where a home screen has room for a word or two | `SHORT_NAME` in `src/views/layout.rs` (the site's, Android's home screen); the iPhone app's `CFBundleDisplayName` in `src-tauri/gen/apple/app-native_iOS/Info.plist`, which `tauri ios build` keeps; the Android app's `app_name` and `main_activity_title` in `src-tauri/gen/android/app/src/main/res/values/strings.xml`, both, the home screen showing the second |
 | The description, for search, link previews and `/llms.txt` | `DESCRIPTION` in `src/controllers/home.rs` |
 | The link preview's picture, 1200×630 (optional) | `OG_IMAGE` in `src/views/layout.rs` |
-| The site's language, if not English | `LANG` and `OG_LOCALE` in `src/views/layout.rs`; `<html lang>` in `src-tauri/offline/index.html` |
+| The site's language, if not English | `LANG` and `OG_LOCALE` in `src/views/layout.rs`; `<html lang>` in `src-tauri/offline/index.html`, its words in `start.js` |
 | The mail sender | `config/development.yaml`, `config/test.yaml`, `config/e2e.yaml`, `config/dev-server.yaml`, `config/staging.yaml`; production reads `MAILER_FROM` |
 | The security contact | `contact:` under `security:` in `config/production.yaml`; production won't boot on `example.com` |
 | The domain | `host:` under `server:` in `config/production.yaml`; production won't boot on `example.com` |
 | The tagline, under the home page's heading and before the app's name in its title | `TAGLINE` in `src/views/home.rs` |
 | Favicon and the apps' icons | `public/favicon/`, `src-tauri/icons/`, the phones' in `gen/`: four drawings of one logo ("The app", Icons), never the site's icon run through `cargo tauri icon` |
 | Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger`; `surface` and `primary` as hex too, in `SURFACE_HEX` and `BRAND_HEX` (`src/views/layout.rs`) and their pairs in `tests/one_job.rs` |
-| The app's name, id and address | `src-tauri/tauri.conf.json` (`productName`, `mainBinaryName`, `title`, `identifier`, `connect-src`; the identifier letters, digits and dots only, not ending in `.app`); `<title>` and `SITE` in `src-tauri/offline/index.html`; then the phones' projects again ("The app") |
+| The app's name, id and address | `src-tauri/tauri.conf.json` (`productName`, `mainBinaryName`, `title`, `identifier`, `connect-src`; the identifier letters, digits and dots only, not ending in `.app`); `<title>` in `src-tauri/offline/index.html` and `SITE` in its `start.js`; then the phones' projects again ("The app") |
 
 The template's own text, which reads no `TODO`:
 
