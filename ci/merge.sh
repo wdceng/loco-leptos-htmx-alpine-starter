@@ -5,15 +5,17 @@
 #   ci/merge.sh <hash> <source-branch> <target-branch>
 #
 # A task's branch merges into its epic's (e2t7s2-words into e2-words), an
-# epic's into main (ci/lib.sh's ci_main). Refused (exit 1, one line why,
+# epic's, or the instruction files' (claude-words), into main (ci/lib.sh's
+# ci_main). Refused (exit 1, one line why,
 # nothing merged) unless the hash is the source's tip on the remote and
 # its verdict is green: its own mark, fetched from the run Mac's checkout,
 # or, for a merge that changed nothing (its tree its second parent's, as
 # an epic's merge of a task), that parent's. An epic's branch not on the
 # remote yet is made there from main first. Merged in a temporary
 # worktree (--no-ff --no-edit), the target pushed, then read back holding
-# the hash; then a task's branch deleted on the remote, here and in the
-# run Mac's checkout, an epic's kept, and the worktree removed. A cleanup
+# the hash; then a task's or the instruction files' branch deleted on the
+# remote, here and in the run Mac's checkout, an epic's kept, and the
+# worktree removed. A cleanup
 # that fails is said and the rest goes on. Exits 0 only after a merge read
 # back, 2 on a wrong call. Plain bash 3.2 too.
 set -euo pipefail
@@ -46,9 +48,10 @@ left() {
   echo "ci/merge.sh: $1" >&2
 }
 
-# The shape: a task into its own epic's branch, an epic's into main.
+# The shape: a task into its own epic's branch; an epic's, or the
+# instruction files' (claude-words), into main.
 if [[ $target == "$ci_main" ]]; then
-  [[ $source =~ ^e[0-9]+- ]] || refused "only an epic's branch (e<N>-words) merges into $ci_main"
+  [[ $source =~ ^e[0-9]+- || $source =~ ^claude- ]] || refused "only an epic's branch (e<N>-words) or the instruction files' (claude-words) merges into $ci_main"
 elif [[ $target =~ ^e([0-9]+)- ]]; then
   epic=${BASH_REMATCH[1]}
   [[ $source =~ ^e${epic}t[0-9]+ ]] || refused "only a task of epic $epic (e${epic}t<M>-words) merges into $target"
@@ -112,8 +115,9 @@ if ! git fetch -q "$ci_remote" "$target" 2>/dev/null || ! git merge-base --is-an
 fi
 echo "ci/merge.sh: $hash ($source) merged into $target, now $(git rev-parse --short=8 "refs/remotes/$ci_remote/$target")"
 
-# A task's branch, gone; an epic's stays for its next task.
-[[ $target != "$ci_main" ]] || exit 0
+# A task's or the instruction files' branch, gone; an epic's stays for its
+# next task.
+[[ ! $source =~ ^e[0-9]+- ]] || exit 0
 git push -q "$ci_remote" --delete "$source" 2>/dev/null || left "$source left on $ci_remote: its deletion failed"
 if git show-ref -q --verify "refs/heads/$source"; then
   if [[ $(git rev-parse "refs/heads/$source") != "$full" ]]; then

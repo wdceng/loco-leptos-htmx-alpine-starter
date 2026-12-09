@@ -30,9 +30,12 @@ ci_main=main
 # ci/check.sh's: the folder its builds go to (apart from the watch loop's
 # and the runs'), the browser tests' crate checked where its folder
 # changed ('' for none), and the paths whose change runs the JS and CSS
-# lint, globs ('' for none).
+# lint, globs ('' for none); the crate of the browser half, its clippy's
+# `-p` ('' for the root's).
 # shellcheck disable=SC2034 # read by ci/check.sh
 ci_check_target=target/claude
+# shellcheck disable=SC2034 # read by ci/check.sh
+ci_wasm_package=''
 # shellcheck disable=SC2034 # read by ci/check.sh
 ci_e2e=e2e
 # shellcheck disable=SC2034 # read by ci/check.sh

@@ -341,8 +341,10 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 ### Merging
 
 `ci/merge.sh` is the one way `main` and an epic's branch move: a task's
-branch into its epic's, an epic's into `main`. From the project's repo,
-it prints the merge and its new tip:
+branch into its epic's, an epic's into `main`, and the instruction
+files' (`claude-<words>`, the agent's rules written on a branch of
+their own) into `main`. From the project's repo, it prints the merge and
+its new tip:
 
 ```bash
 ci/merge.sh <hash> <source-branch> <target-branch>
@@ -350,7 +352,9 @@ ci/merge.sh <hash> <source-branch> <target-branch>
 
 - **Refused, nothing merged** (exit 1, one line why): the hash not the
   source's tip on the remote, never run, marked red, or a branch of the
-  wrong shape (a task into `main`, into another epic).
+  wrong shape (a task into `main`, into another epic; the instruction
+  files' into anything but `main`). A docs-only tip is merged on its
+  carry (`--carried-from`, above).
 - **An epic's first task makes its branch:** an epic's branch not on
   the remote is made there from `main`, then the task merged. A branch
   of that name here alone is set aside where `main` holds it all, and
@@ -364,9 +368,10 @@ ci/merge.sh <hash> <source-branch> <target-branch>
   into an epic that is behind it.
 - **Merged in a temporary worktree,** `--no-ff --no-edit`, the target
   pushed and read back holding the hash; exit 0 only then.
-- **Then the task's branch goes:** on the remote, here, and in the run
-  Mac's checkout; the worktree removed. A step that fails is said and the
-  rest goes on. A branch checked out here stays, said.
+- **Then the task's branch goes,** or the instruction files': on the
+  remote, here, and in the run Mac's checkout; the worktree removed. A
+  step that fails is said and the rest goes on. A branch checked out
+  here stays, said.
 - **An epic's branch stays** after its merge into `main`, for its next
   task.
 - **The values,** in `ci/lib.sh`'s block: the remote (`ci_remote`), the
