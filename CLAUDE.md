@@ -63,6 +63,9 @@ doing one thing.
   for what needs the server, Alpine's CSP build for small page state, an
   island only for what neither can.** Links and forms stay plain;
   `#page` boosts them.
+- **No `hx-on`, no full Alpine:** both need `'unsafe-eval'`, which the CSP
+  refuses (`tests/config.rs`). No site JavaScript beyond two
+  helpers in `public/js/` (`src/paths.rs` tests it).
 - **Islands live in `src/islands.rs`**, the one module both halves
   compile. An island anywhere else renders but never runs.
 - **Lazy (`#[island(lazy)]`) when only some pages use an island,** and
@@ -82,6 +85,8 @@ doing one thing.
   commit.
 - **Never export `DATABASE_URL`;** the tests read `TEST_DATABASE_URL`
   alone. Set either on one command only.
+- **No cargo-leptos build at all while a watch loop runs in this repo**
+  (`pgrep -fl cargo-leptos`).
 - **English** for every identifier, comment, doc, config key and CSS class.
   Only text a visitor reads on a page may be another language.
 - **Docs in a plain human voice:** short sentences, few words, one

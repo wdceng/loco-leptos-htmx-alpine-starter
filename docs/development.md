@@ -343,9 +343,6 @@ Always keep `LEPTOS_SITE_ROOT=target/site-release` too. The watch loop owns
 ones. Kept apart, both can run at once: give the release one
 `PORT=5153`.
 
-**No cargo-leptos build at all while a watch loop runs in this repo.** Check
-first (`pgrep -fl cargo-leptos`).
-
 You get `target/release/app`, `target/release/hash.txt` and
 `target/site-release/`.
 
