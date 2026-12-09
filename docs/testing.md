@@ -11,6 +11,14 @@ All, the usual way: faster than `cargo test`, the same tests:
 time cargo nextest run
 ```
 
+They use `app_test.sqlite` in the repo, emptied at every boot; another
+file by `TEST_DATABASE_URL` on the command, never `DATABASE_URL`, which
+the tests don't read:
+
+```bash
+TEST_DATABASE_URL="sqlite:///tmp/app-test.sqlite?mode=rwc" cargo nextest run
+```
+
 Those whose name holds a word:
 
 ```bash
@@ -206,8 +214,6 @@ so the suite runs in about a second.
 - `tests/requests/stack.rs`: the site's own layers where they must stand
   in the middleware stack, and the request log the site's own, since
   Loco's helpers only log a warning for a name they don't find.
-- `tests/templates.rs`: no `view!` attribute compares with `<` or `>`
-  outside braces, which cargo-leptos's hot reload reads as the tag's end.
 - Every page request says `Accept: text/html` through `wants_page`
   (`prepare_data.rs`).
 - `tests/tasks/user_create.rs`: the `user_create` CLI task.

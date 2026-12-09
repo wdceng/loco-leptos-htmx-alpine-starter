@@ -254,8 +254,9 @@ DATABASE_URL=sqlite://app_development.sqlite cargo sqlx prepare -- --all-targets
 Commit `.sqlx/` with the change: a build whose query is missing from the
 cache fails, every build being offline.
 
-- **Never `export DATABASE_URL`.** Every config reads it, so `cargo test`
-  would run against that database and wipe it. Set it on the one command.
+- **Never `export DATABASE_URL`.** Every server's config reads it. Set it
+  on the one command. The tests read `TEST_DATABASE_URL` alone, never it,
+  so `cargo test` can't wipe that database (guarded in `tests/config.rs`).
 - **Always `-- --all-targets`.** Without it the tests' queries drop out of
   the cache.
 - **Checking against the live database** while you write a query: put
@@ -416,8 +417,8 @@ from environment variables.
 | `development` | your machine (default) | `target/site` | rechecks every time | `http://localhost:5150` |
 | `test` | `cargo test` | none | none | `http://localhost:5150` |
 | `e2e` | the browser tests (`e2e/run.sh`) | `target/e2e/site` | rechecks every time | `http://localhost:5160`, a lane each from there |
-| `dev-server` | development copy online, staging's twin | `site/` | 60 s | `server.host` in the config |
-| `staging` | test copy online | `site/` | 60 s | `server.host` in the config |
+| `dev-server` | development copy online, debug logs, mail placeholders | `site/` | 60 s | `server.host` in the config |
+| `staging` | test copy online, production's shape | `site/` | 60 s | `server.host` in the config |
 | `production` | live site | `site/` | one year | `server.host` in the config |
 
 The host is where links in e-mails point. It's used exactly as written, no

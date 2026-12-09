@@ -211,8 +211,12 @@ change of mind gets a new line, and the old one moves to
 
 - 2026-10-06: **Five environments**: development, test, dev-server,
   staging, production. The dev-server is work in progress on a server,
-  staging the last look before production. `config/dev-server.yaml` stays
-  staging's copy, pinned by `tests/config.rs`.
+  staging the last look before production. Since 2026-12-09 (the
+  maintainer's call, three servers, three jobs) staging takes
+  production's shape, the mail secrets required and production's logs
+  (`staging_is_shaped_like_production`), and the dev server keeps its
+  debug logs and mail placeholders (a test of its own); until then the
+  dev server was staging's copy.
 - 2026-10-07: **The local environment is Loco's `development`**, its
   default when `LOCO_ENV` is unset. A rename to `dev-local` needed an
   export in every shell for a name alone.
@@ -887,6 +891,12 @@ change of mind gets a new line, and the old one moves to
   sets `BINDING=0.0.0.0`. As an islands app on this stack.
 
 ## Working
+
+- 2026-12-09: **No hot-reload check of the views** (the maintainer's
+  call, every project the same): `tests/templates.rs` dropped, which
+  refused a `view!` attribute comparing outside braces. No project runs
+  `--hot-reload`, and rstml 0.13.1 reads an unbraced value as the macro
+  does.
 
 - 2026-12-09: **A refused form is tested one way** (`assert_field_refused`,
   `assert_none_refused`, `tests/requests/html.rs`), as an islands app on

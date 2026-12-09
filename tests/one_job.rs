@@ -1540,6 +1540,15 @@ fn no_derived_debug_prints_a_secret() {
     );
 }
 
+/// The site's one fold is `Fold`, the browser's own `<details>`
+/// (views/parts.rs): a `<details>` of a page's own would be a second way
+/// to show and hide (the maintainer's call, 2026-12-09: one fold a
+/// project; this one keeps the native one).
+#[test]
+fn every_fold_is_the_fold() {
+    assert_one_home("<details", &["views/parts.rs"], "`Fold` (views/parts.rs)");
+}
+
 /// Every way into an account is closed through `Session::close_ways_in`
 /// alone (models/sessions.rs): a password's set and change and the account
 /// page's "sign out every other browser" each closed their own list, the
