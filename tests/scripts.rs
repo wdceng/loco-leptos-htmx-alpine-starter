@@ -1689,6 +1689,7 @@ fn ci_checkout(scratch: &Scratch) -> String {
 fn ci_checkout_with(scratch: &Scratch, lib: &str) -> String {
     let upstream = scratch.path().join("upstream");
     scratch.write("upstream/ci/run.sh", &read("ci/run.sh"));
+    scratch.write("upstream/ci/merge.sh", &read("ci/merge.sh"));
     scratch.write("upstream/ci/lib.sh", lib);
     scratch.executable("upstream/e2e/run.sh", "#!/bin/sh\nexec e2e-run \"$@\"\n");
     scratch.write(
@@ -1814,6 +1815,20 @@ fn the_runs_at_a_hash_log_a_line_each() {
         !checkout.join("target/ci/run.pid").exists(),
         "the lock let go"
     );
+    assert_eq!(
+        verdict(&checkout, &hash),
+        "green: suite, lint, app, advisories",
+        "the verdict marked on the hash"
+    );
+}
+
+/// The verdict ci/run.sh marked on `hash` in `repo`: its mark's first line.
+fn verdict(repo: &Path, hash: &str) -> String {
+    git(repo, &["notes", "--ref=ci", "show", hash])
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// A start that fails is one red `run` line, exit 1, and nothing after it
@@ -1978,6 +1993,10 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
         read(&format!("{out}/advisories.txt"))
             .contains("  error: the database could not be fetched"),
         "cargo's errors kept with its lock"
+    );
+    assert_eq!(
+        verdict(&scratch.path().join("checkout"), &hash),
+        "red: suite, lint, advisories"
     );
 }
 
@@ -2174,59 +2193,207 @@ fn the_suite_runs_the_whole_workspace() {
 }
 
 /// `--carried-from <hash> <why>`: no run, the suite's line carried from
-/// an earlier hash whose suite the results log has green, the reason in
-/// it; refused (exit 1, no line) where the log has none; a wrong call
-/// (exit 2) without the reason.
+/// an earlier hash a run of its own marked green, the reason in it, and
+/// the carry marked on the hash; refused (exit 1, no line) from a hash
+/// not marked green or itself carried; a wrong call (exit 2) without the
+/// reason.
 #[test]
-fn a_carried_line_comes_from_a_green_suite_alone() {
+fn a_carried_line_comes_from_a_green_run_alone() {
     let scratch = Scratch::new("ci-carried");
     let hash = ci_checkout(&scratch);
+    let checkout = scratch.path().join("checkout");
     let npm_ran = scratch.path().join("npm-ran");
-    let path = ci_path(
-        &scratch,
-        "exit 0",
-        &format!("touch '{}'", npm_ran.display()),
-    );
+    let carry_path =
+        |scratch: &Scratch| ci_path(scratch, "exit 0", &format!("touch '{}'", npm_ran.display()));
     let main = git(
         &scratch.path().join("upstream"),
         &["rev-parse", "--short=8", "main"],
     )
     .trim()
     .to_string();
-    let green = format!("{main} main suite M5 green: 1 passed, 0 flaky, 0 failed");
-    scratch.write("results.log", &format!("2026-12-09 10:00 {green}\n"));
+    let carry = |from: &str, path: &str| {
+        ci_launch(
+            &scratch,
+            &[&hash, "e9t1-words", "--carried-from", from, "docs", "only"],
+            path,
+        )
+    };
 
-    let ran = ci_launch(
+    let refused = carry(&main, &carry_path(&scratch));
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("is not marked green"));
+    assert!(!scratch.path().join("results.log").exists());
+
+    let green = ci_launch(
         &scratch,
-        &[
-            &hash,
-            "e9t1-words",
-            "--carried-from",
-            &main[..7],
-            "docs",
-            "only",
-        ],
-        &path,
+        &[&main, "main", "--no-app"],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
     );
+    assert!(green.status.success(), "{}", stderr(&green));
+    let path = carry_path(&scratch);
+    let ran = carry(&main[..7], &path);
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
     let carried = format!("{hash} e9t1-words suite M5 carried: from {main}, docs only");
-    assert_eq!(logged(&scratch), [green.clone(), carried.clone()]);
+    assert_eq!(logged(&scratch).last(), Some(&carried));
+    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
     assert!(!npm_ran.exists(), "a carry ran something");
-
-    let refused = ci_launch(
-        &scratch,
-        &[&hash, "e9t1-words", "--carried-from", &hash, "docs"],
-        &path,
+    assert_eq!(
+        verdict(&checkout, &hash),
+        format!("green: carried from {main}, docs only")
     );
+
+    let refused = carry(&hash, &path);
     assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
-    assert!(stderr(&refused).contains("has no green suite line"));
+    assert!(stderr(&refused).contains("is itself carried"));
     let wrong = ci_launch(
         &scratch,
         &[&hash, "e9t1-words", "--carried-from", &main],
         &path,
     );
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
-    assert_eq!(logged(&scratch), [green, carried]);
+    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
+}
+
+/// ci/merge.sh's world: `ci_checkout`'s origin `upstream` with its epic's
+/// branch `e9-words` at main, left detached as a remote is; the run Mac's
+/// checkout `checkout` (ci/lib.sh's `ci_run_repo`); the project's repo
+/// `project`, a clone of upstream on main with the task's branch here
+/// too. The task's hash.
+fn merge_world(scratch: &Scratch) -> String {
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_run_repo=Developer/oxisle-ci\n"));
+    let hash = ci_checkout_with(
+        scratch,
+        &lib.replace(
+            "\nci_run_repo=Developer/oxisle-ci\n",
+            "\nci_run_repo=checkout\n",
+        ),
+    );
+    let upstream = scratch.path().join("upstream");
+    git(&upstream, &["branch", "-q", "e9-words", "main"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    git(scratch.path(), &["clone", "-q", "upstream", "project"]);
+    let project = scratch.path().join("project");
+    git(&project, &["switch", "-q", "--detach", "origin/main"]);
+    git(
+        &project,
+        &["branch", "-q", "-f", "e9t1-words", "origin/e9t1-words"],
+    );
+    hash
+}
+
+/// ci/merge.sh with `args`, from the project's repo on an M5, the run
+/// Mac: what it did.
+fn merge_sh(scratch: &Scratch, args: &[&str]) -> Output {
+    let path = stand_ins(scratch, &[("sysctl", "echo 'Apple M5 Pro'")]);
+    Command::new("/bin/bash")
+        .arg("ci/merge.sh")
+        .args(args)
+        .current_dir(scratch.path().join("project"))
+        .env("PATH", path)
+        .env("HOME", scratch.path())
+        .env("GIT_AUTHOR_NAME", "test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.com")
+        .env("GIT_COMMITTER_NAME", "test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.com")
+        .stdin(Stdio::null())
+        .output()
+        .expect("ci/merge.sh runs")
+}
+
+/// The short hash of `rev` in `repo`.
+fn short(repo: &Path, rev: &str) -> String {
+    git(repo, &["rev-parse", "--short=8", rev])
+        .trim()
+        .to_string()
+}
+
+/// ci/merge.sh merges a task's tip whose run marked it green, and nothing
+/// else (exit 1, one line why): a hash behind the tip, one never run, one
+/// marked red, a task into main or another epic's branch. Merged, the
+/// task's branch is gone from the remote, the project's repo and the run
+/// Mac's checkout, no worktree left. The epic's merge then goes into main
+/// on the task's verdict (its tree the task's), the epic's branch kept.
+/// A wrong call exits 2.
+#[test]
+fn a_merge_takes_a_green_tip_alone() {
+    let scratch = Scratch::new("ci-merge");
+    let first = merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    let refused = |args: &[&str], why: &str| {
+        let ran = merge_sh(&scratch, args);
+        assert_eq!(ran.status.code(), Some(1), "{why}: {}", stderr(&ran));
+        assert!(stderr(&ran).contains(why), "{why}: {}", stderr(&ran));
+    };
+    let run = |hash: &str, cargo: &str| {
+        let path = ci_path(&scratch, cargo, GREEN_NPM);
+        git(&checkout, &["fetch", "-q", "origin", "e9t1-words"]);
+        ci_launch(&scratch, &[hash, "e9t1-words", "--no-app"], &path)
+    };
+
+    assert!(run(&first, GREEN_CARGO).status.success());
+    git(&upstream, &["switch", "-q", "e9t1-words"]);
+    scratch.write("upstream/src-tauri/.keep", "changed again\n");
+    git(&upstream, &["commit", "-q", "-am", "another change"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    let second = short(&upstream, "e9t1-words");
+    git(&project, &["fetch", "-q", "origin"]);
+    git(
+        &project,
+        &["branch", "-q", "-f", "e9t1-words", "origin/e9t1-words"],
+    );
+    refused(
+        &[&first, "e9t1-words", "e9-words"],
+        &format!("the tip of e9t1-words is {second}"),
+    );
+    refused(&[&second, "e9t1-words", "e9-words"], "unmarked");
+    assert_eq!(run(&second, "exit 1").status.code(), Some(1));
+    refused(&[&second, "e9t1-words", "e9-words"], "its verdict is red");
+    refused(&[&second, "e9t1-words", "main"], "only an epic's branch");
+    refused(
+        &[&second, "e9t1-words", "e8-other"],
+        "only a task of epic 8",
+    );
+    assert_eq!(
+        short(&upstream, "e9-words"),
+        short(&upstream, "main"),
+        "a refused merge moved the epic"
+    );
+
+    assert!(run(&second, GREEN_CARGO).status.success());
+    let merged = merge_sh(&scratch, &[&second, "e9t1-words", "e9-words"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", &second, "e9-words"],
+    );
+    for repo in [&upstream, &project, &checkout] {
+        assert_eq!(
+            git(
+                repo,
+                &[
+                    "for-each-ref",
+                    "refs/heads/e9t1-words",
+                    "refs/remotes/origin/e9t1-words"
+                ]
+            ),
+            "",
+            "the task's branch left in {}",
+            repo.display()
+        );
+    }
+    assert_eq!(git(&project, &["worktree", "list"]).lines().count(), 1);
+
+    let epic = short(&upstream, "e9-words");
+    let merged = merge_sh(&scratch, &[&epic, "e9-words", "main"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(&upstream, &["merge-base", "--is-ancestor", &second, "main"]);
+    assert_eq!(short(&upstream, "e9-words"), epic, "the epic's branch kept");
+
+    let wrong = merge_sh(&scratch, &[&second, "e9t1-words"]);
+    assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
 }
 
 /// A `bin` folder in the scratch with each `(name, body)` a shell program,
