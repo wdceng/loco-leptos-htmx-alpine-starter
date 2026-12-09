@@ -689,6 +689,11 @@ change of mind gets a new line, and the old one moves to
   one run a line, a hand check's too. Lines typed by hand had drifted
   into a dozen shapes. **The advisories line blocks no merge** (the
   maintainer's call): it is read the same day, not waited on.
+- 2026-12-09: **A line names its Mac, `M1` or `M5`, read from the chip,
+  and goes to the one log** (the maintainer's calls): appended on the Mac
+  that keeps it, over ssh from the other, never a second log; `test` and
+  `dev` named a role, not a machine. **A hand check's line is
+  `hand <check>`**, two fields, as the sister projects write it.
 - 2026-12-01: **A cross-site post is refused by tower-http's `CsrfLayer`
   on every route** (`CrossSite`), in place of the `SameSite` extractor
   (2026-11-17), which read `Sec-Fetch-Site` alone: a post without it was

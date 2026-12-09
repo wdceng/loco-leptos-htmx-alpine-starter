@@ -294,8 +294,9 @@ results log (below). Exits 1 when a line is red:
 git -C ~/Developer/<project>-ci fetch -q origin <branch> && git -C ~/Developer/<project>-ci checkout -q --force --detach <hash> && ~/Developer/<project>-ci/ci/run.sh <branch>
 ```
 
-- **The log on another machine:** `E2E_RESULTS_HOST` its ssh alias and
-  `E2E_RESULTS_LOG` its path there, on the command (`ci/lib.sh`).
+- **The log:** the one on the Mac that keeps it, from any Mac
+  (`ci/lib.sh`); `E2E_RESULTS_LOG` on the command names another path
+  there.
 - **The app's tests:** run where `src-tauri/` differs from `origin/main`
   (or there is none to compare with); `CI_APP=1` or `0` on the command
   says so instead.
@@ -428,24 +429,27 @@ npm run format
 
 ### The results log
 
-Each run's verdict, a line on the test machine (named in
-`CLAUDE.local.md`), one shape for every line, written by `ci/run.sh` and
-`e2e/full.sh` through `ci/lib.sh`, a hand check's by hand:
+Each run's verdict, one log on the Mac that keeps it (`ci/lib.sh`'s
+values: its chip, its ssh alias, the log's path), one shape for every
+line, written by `ci/run.sh` and `e2e/full.sh` through `ci/lib.sh`: on
+that Mac appended, from any other over ssh, never into a log of another
+Mac's own. A hand check's by hand:
 
 ```text
-2026-12-09 21:40 cd0e13a e1t2-words suite dev green: 504 passed, 0 flaky, 0 failed
-2026-12-09 21:41 cd0e13a e1t2-words advisories dev red: GHSA-xxxx-xxxx-xxxx (a-package)
-2026-12-09 22:05 cd0e13a e1t2-words hand-bold-text pixel-10 green: the page bolder at the switch
+2026-12-09 21:40 cd0e13a e1t2-words suite M5 green: 504 passed, 0 flaky, 0 failed
+2026-12-09 21:41 cd0e13a e1t2-words advisories M5 red: GHSA-xxxx-xxxx-xxxx (a-package)
+2026-12-09 22:05 cd0e13a e1t2-words hand bold-text pixel-10 green: the page bolder at the switch
 ```
 
 - **The fields, in order:** the date (`date '+%Y-%m-%d %H:%M'`), the
   hash, the branch (`-` for a hash alone), the run, where it ran, `green`
   or `red`, then a colon and what it counted.
 - **The run, one of:** `run` (a start that failed), `suite`, `lint`, `app`
-  (the app's Rust tests), `advisories`, a lane's name, `round` and `full` (a full run's, `done`
-  in place of green), `scan`, `hand-<check>`.
-- **Where:** `test` (the test machine), `dev` (the development Mac), or a
-  hand check's device.
+  (the app's Rust tests), `advisories`, a lane's name, `round` and `full`
+  (a full run's, `done` in place of green), `scan`, `hand <check>` (two
+  fields, the check's name one word).
+- **Where:** the Mac, `M1` or `M5`, read from its chip; a hand check's
+  device.
 - **One run, one line:** the suite, the app's tests, the lint and the
   advisories never share one.
 - **The count:** `N passed, N flaky, N failed`; a red line names what
@@ -498,10 +502,10 @@ e2e/full.sh test
 ```
 
 The development Mac's half, its emulators one at a time, its lines sent
-to the test machine's log:
+to the one log (`ci/lib.sh`):
 
 ```bash
-E2E_RESULTS_HOST=<the test machine's ssh alias> E2E_RESULTS_LOG=Developer/<project>-ci-results.log e2e/full.sh dev
+e2e/full.sh dev
 ```
 
 Chrome, Edge, Firefox and Safari side by side:
@@ -846,7 +850,13 @@ and every line the page logged) is in `target/e2e/<lane>/failures/`.
 ## Manual Testing
 
 Each hand check done gets its line in the results log (The results log),
-`hand-<check>` on the device it was done on.
+`hand <check>` on the device it was done on, sent to the one log the way
+the runs send theirs (`ci/lib.sh`'s `to_log`; `<check>` one word,
+`<device>` the device, then what it showed):
+
+```bash
+bash -c 'root=. && source ci/lib.sh && echo "$(stamp) <hash> <branch> hand <check> <device> green: <what it showed>" | to_log'
+```
 
 ### Full build served locally
 

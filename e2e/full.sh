@@ -23,8 +23,8 @@
 # (docs/testing.md, The results log) as its round ends: green where it ran
 # tests and none failed, red otherwise, a lane that ran none included;
 # then the round's own line with run.sh's exit, red where no lane said a
-# word; then "full <half> done". The log, its branch and its way there are
-# ci/lib.sh's (E2E_RESULTS_LOG, E2E_RESULTS_HOST, CI_BRANCH). On the test
+# word; then "full <half> done", each line naming this Mac by its chip.
+# The log, its branch and its way there are ci/lib.sh's. On the test
 # half, Safari and its Technology Preview are quit first (a lane refuses
 # while either is open), unless another run of the browser tests drives
 # them.
@@ -39,9 +39,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 # shellcheck source=ci/lib.sh
 source "$root/ci/lib.sh"
-results_checked
 hash=$(git rev-parse --short=8 HEAD)
 branch=$(branch_of)
+mac=$(mac_of)
 
 # The bar running now, stopped with this script: a TERM or a Ctrl-C reaches
 # it, never left running alone.
@@ -84,12 +84,12 @@ round() {
     while read -r lane passed flaky failed counts; do
       [[ -n $lane ]] || continue
       if ((failed == 0 && passed + flaky > 0)); then verdict=green; else verdict=red; fi
-      echo "$at $hash $branch $lane $half $verdict: $counts"
+      echo "$at $hash $branch $lane $mac $verdict: $counts"
     done <<<"$lines"
     if [[ -z $lines ]]; then
-      echo "$at $hash $branch round $half red: $name, no lane ran, exit $status"
+      echo "$at $hash $branch round $mac red: $name, no lane ran, exit $status"
     else
-      echo "$at $hash $branch round $half done: $name, exit $status"
+      echo "$at $hash $branch round $mac done: $name, exit $status"
     fi
   } | to_log
   rm -f "$out"
@@ -113,4 +113,4 @@ else
   round "2 low" low env E2E_HALF=dev
   round "3 apps" apps env
 fi
-echo "$(stamp) $hash $branch full $half done" | to_log
+echo "$(stamp) $hash $branch full $mac done: the $half half" | to_log
