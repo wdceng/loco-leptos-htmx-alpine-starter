@@ -1508,7 +1508,8 @@ fn the_lanes_emulators_crash_is_said_with_its_top_frame() {
 /// scratch folder's home: green where it ran tests and none failed, red
 /// where one failed or none ran; then a line a round with run.sh's exit,
 /// red where no lane said a word (a build that failed), and its last
-/// line; the rounds go on past a red one. Its run.sh a stand-in that
+/// line; the rounds go on past a red one; each line in the results log's
+/// one shape, the branch `CI_BRANCH`'s. Its run.sh a stand-in that
 /// prints each bar's lanes and exits as run.sh does, its checkout a git
 /// repo of its own, so its hash is read.
 #[test]
@@ -1556,6 +1557,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
         .arg("dev")
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
+        .env("CI_BRANCH", "e9t1-words")
         .env_remove("E2E_RESULTS_HOST")
         .env_remove("E2E_HALF")
         .stdin(Stdio::null())
@@ -1570,16 +1572,20 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     assert_eq!(
         logged,
         [
-            format!("{hash} android dev green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
-            format!("{hash} android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"),
-            format!("{hash} round 1 high dev done, exit 1"),
-            format!("{hash} android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
+            format!("{hash} e9t1-words android dev green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
             format!(
-                "{hash} android-tablet-low dev red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
+                "{hash} e9t1-words android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"
             ),
-            format!("{hash} round 2 low dev done, exit 0"),
-            format!("{hash} round 3 apps dev red: no lane ran, exit 101"),
-            format!("{hash} full dev done"),
+            format!("{hash} e9t1-words round dev done: 1 high, exit 1"),
+            format!(
+                "{hash} e9t1-words android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"
+            ),
+            format!(
+                "{hash} e9t1-words android-tablet-low dev red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
+            ),
+            format!("{hash} e9t1-words round dev done: 2 low, exit 0"),
+            format!("{hash} e9t1-words round dev red: 3 apps, no lane ran, exit 101"),
+            format!("{hash} e9t1-words full dev done"),
         ]
     );
 }
