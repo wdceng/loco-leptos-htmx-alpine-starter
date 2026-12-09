@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # What the runs share, sourced by ci/run.sh and the browser tests' scripts
 # (e2e/run.sh, e2e/full.sh): a results line's parts and its way to the log
-# (docs/testing.md, The results log), and nextest's summary read. The
-# caller sets `root`, the checkout's folder.
+# (docs/testing.md, The results log), a hash's verdict (ci/merge.sh reads
+# it) and nextest's summary read. The caller sets `root`, the checkout's
+# folder.
 
 # This project's own values, the one block another project changes.
 # The Mac that keeps the results log, by its chip (its ssh alias the
@@ -17,6 +18,15 @@ ci_run_mac=M5
 ci_lane=chrome
 # shellcheck disable=SC2034 # read by ci/run.sh
 ci_app=src-tauri
+# The run Mac's checkout, under its home folder, where ci/run.sh marks
+# each hash's verdict; the remote ci/merge.sh merges on; the branch the
+# epics' branches merge into, a task's merging into its epic's first.
+# shellcheck disable=SC2034 # read by ci/merge.sh
+ci_run_repo=Developer/oxisle-ci
+# shellcheck disable=SC2034 # read by ci/merge.sh
+ci_remote=origin
+# shellcheck disable=SC2034 # read by ci/run.sh and ci/merge.sh
+ci_main=main
 
 # The date and time a line opens with.
 stamp() {
@@ -47,40 +57,43 @@ branch_of() {
   echo "${branch:--}"
 }
 
-# The results log, `cat` with `to` (`>>` or `<`) run on it: here on the
-# Mac that keeps it, over ssh from any other. Plain bash 3.2 too.
-at_log() {
+# A Mac's ssh alias: its chip's name in lower case. Plain bash 3.2 too.
+alias_of() {
+  tr '[:upper:]' '[:lower:]' <<<"$1"
+}
+
+# Lines from stdin appended to the results log: here on the Mac that
+# keeps it, over ssh from any other, never into a log of this Mac's own.
+# One that does not get there is said and the run goes on.
+to_log() {
   local log=${E2E_RESULTS_LOG:-$ci_log}
   if [[ $(mac_of) == "$ci_log_mac" ]]; then
-    if [[ $1 == ">>" ]]; then cat >>~/"$log"; else cat ~/"$log"; fi
+    cat >>~/"$log"
   else
     # The log's path made here, quoted for the other side's shell.
     # shellcheck disable=SC2029
-    ssh "$(tr '[:upper:]' '[:lower:]' <<<"$ci_log_mac")" "cat $1 ~/$(printf '%q' "$log")"
-  fi
-}
-
-# Lines from stdin to the results log, never into a log of this Mac's
-# own. One that does not get there is said and the run goes on.
-to_log() {
-  at_log ">>" || echo "the results log not reached: its lines are in this output" >&2
+    ssh "$(alias_of "$ci_log_mac")" "cat >> ~/$(printf '%q' "$log")"
+  fi || echo "the results log not reached: its lines are in this output" >&2
 }
 
 # A run's line, `line <run> <verdict> <what it counted>`, to this output
-# and the log, in the one shape: the caller sets `hash`, `branch` and
-# `where`; a red one sets `red`.
+# and the log, in the one shape, and kept in `ci_said` for the hash's
+# mark: the caller sets `hash`, `branch` and `where`; a red one sets `red`.
+ci_said=''
 line() {
   local text
   text="$(stamp) $hash $branch $1 $where $2: $3"
   # shellcheck disable=SC2034 # ci/run.sh exits with it
   [[ $2 != red ]] || red=1
+  ci_said="$ci_said$text"$'\n'
   echo "$text"
   echo "$text" | to_log
 }
 
-# The results log's lines; nothing where it is not reached.
-from_log() {
-  at_log "<" 2>/dev/null || true
+# A hash's verdict, the first line of its mark (`git notes --ref=ci`, by
+# ci/run.sh): `green: …` or `red: …`; nothing where it has none.
+verdict_of() {
+  git -C "$root" notes --ref=ci show "$1" 2>/dev/null | head -1 || true
 }
 
 # A browser run's `== <lane>: …` lines in its output as "lane verdict

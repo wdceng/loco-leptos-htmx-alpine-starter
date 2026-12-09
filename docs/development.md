@@ -162,7 +162,7 @@ following what they source (`ci/lib.sh` through the scripts that source it);
 prints nothing when clean:
 
 ```bash
-shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
+shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
 ```
 
 The wasm32 clippy checks the browser half. It's the only one that sees
