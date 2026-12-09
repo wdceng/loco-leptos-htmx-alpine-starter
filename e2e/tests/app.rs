@@ -1,4 +1,4 @@
-//! The Android app's own tests, the app lane's alone (`e2e/run.sh app`):
+//! The Android app's own tests, the app lane's alone (`e2e/run.sh app-android-17`):
 //! what the app does that no browser lane sees, its start page handing
 //! over to the site, another site's link leaving the app for the system
 //! while the app stays on its page (src-tauri/src/lib.rs, `destination`),

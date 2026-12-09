@@ -13,7 +13,7 @@
 | 10 | `.into_any()` in `src/views/layout.rs` |
 | 11 | `tests/config.rs`, `config/dev-server.yaml` beside `config/staging.yaml`; `src/controllers/llms.rs` |
 | 12 | `docs/architecture.md`; `docs/dev-server.md`, `docs/staging.md`, `docs/production.md`; `docs/decisions.md` |
-| 13 | the `e2e` skill; the app's lanes `app`, `app-ios`, `app-ipad` (`apps` runs the three) |
+| 13 | the `e2e` skill; the app's lanes `app-android-17`, `app-ios-27`, `app-ipad-27`, named by their system (`apps` runs the three) |
 | 15 | `uploads.rs` and its limit |
 | 16 | `src/maintenance.rs`, `LazyLock`, `src/uploads.rs`; no background workers |
 | 17 | `group-data-*`, `aria-busy` with `busy:`, `BUTTON`; `BusyForm`'s `htmx:finally:request`; no `hx-select-oob` yet |
