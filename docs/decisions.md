@@ -240,7 +240,9 @@ change of mind gets a new line, and the old one moves to
   environment:** production X0, staging X1, the dev-server X2, a trial X3.
   Here 5150 to 5159: production 5150, Loco's default, staging 5151, the
   dev-server 5152, a release build tried locally 5153; the browser tests'
-  lanes from 5160 and the live reload's 3001 stay on the Mac. Apps share
+  lanes from 5160 stay on the Mac. The watch loop's live reload takes the
+  block's last, 5159, never a server's (2026-12-09: Leptos's 3001 was the
+  same in every copy of the template, so two copies collided). Apps share
   a box: a block an app keeps their ports apart and lets one loopback rule
   name them all ("The app's ports on loopback" in the deploy docs). A
   project made from this template takes a block of its own. As an islands
