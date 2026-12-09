@@ -7,17 +7,19 @@
 #   git show <hash>:ci/run.sh > /tmp/<name>-run.sh && bash /tmp/<name>-run.sh <hash> <branch> [flags]
 #
 #   --app, --no-app             the app's Rust tests run, or not; else they
-#                               run where src-tauri/ differs from
+#                               run where the app's folder differs from
 #                               origin/main since the branch left it
-#   --chrome none|all|<filter>  the chrome lane (e2e/run.sh), its line
-#                               the lane's own; none by default
+#   --lane none|all|<filter>    the project's browser lane (e2e/run.sh),
+#                               its line the lane's own; none by default
 #   --carried-from <hash> <why> no run: the suite's line carried from an
 #                               earlier hash whose suite was green, and why
 #
-# One run a checkout at a time, the next waiting on the lock. The hash and
-# main fetched from origin and the hash checked out, the hash's npm
-# packages installed, then the suite, the lint, the app's Rust tests, the
-# advisories and the chrome lane, each run whatever the one before found,
+# The lane and the app's folder are ci/lib.sh's values; a project with
+# neither refuses its flag. One run a checkout at a time, the next waiting
+# on the lock. The hash and main fetched from origin and the hash checked
+# out, the hash's npm packages installed, then the workspace's suite, the
+# lint, the app's Rust tests, the advisories and the lane, each run
+# whatever the one before found,
 # its output kept in target/ci/<hash>/ and its line in the results log
 # (ci/lib.sh). Every start that fails (the wrong Mac, a tool missing, the
 # lock, the checkout with changes, the fetch or the checkout, npm ci) is
@@ -27,19 +29,19 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: ci/run.sh <hash> <branch> [--app|--no-app] [--chrome none|all|<filter>] [--carried-from <hash> <why>], from its checkout" >&2
+  echo "usage: ci/run.sh <hash> <branch> [--app|--no-app] [--lane none|all|<filter>] [--carried-from <hash> <why>], from its checkout" >&2
   exit 2
 }
-hash=${1:-} branch=${2:-} app='' chrome=none from='' why=''
+hash=${1:-} branch=${2:-} app='' lane=none from='' why=''
 [[ -n $hash && -n $branch ]] || usage
 shift 2
 while (($# > 0)); do
   case $1 in
     --app) app=1 ;;
     --no-app) app=0 ;;
-    --chrome)
+    --lane)
       [[ -n ${2:-} ]] || usage
-      chrome=$2
+      lane=$2
       shift
       ;;
     --carried-from)
@@ -67,18 +69,17 @@ if ! hash=$(git rev-parse -q --verify --short=8 "$given^{commit}") || ! lib=$(gi
 fi
 # shellcheck source=ci/lib.sh
 source /dev/stdin <<<"$lib"
+if [[ $app == 1 && -z $ci_app ]]; then
+  echo "ci/run.sh: --app, but no app in ci/lib.sh (ci_app)" >&2
+  exit 2
+fi
+if [[ $lane != none && -z $ci_lane ]]; then
+  echo "ci/run.sh: --lane, but no lane in ci/lib.sh (ci_lane)" >&2
+  exit 2
+fi
 where=$(mac_of)
 name=$(basename "$root")
 red=0
-
-# A run's line, to the log and to this output.
-line() {
-  local text
-  text="$(stamp) $hash $branch $1 $where $2: $3"
-  [[ $2 != red ]] || red=1
-  echo "$text"
-  echo "$text" | to_log
-}
 
 # A start that failed: its red `run` line, and nothing after it.
 refused() {
@@ -153,15 +154,17 @@ tested() {
   fi
 }
 
-# The app's tests run after a change in src-tauri/, or on --app.
+# The app's tests run after a change in its folder, or on --app; never
+# where the project has no app.
 app_changed() {
   case $app in
     1) return 0 ;;
     0) return 1 ;;
   esac
+  [[ -n $ci_app ]] || return 1
   local base
   base=$(git merge-base origin/main HEAD 2>/dev/null) || return 0
-  ! git diff --quiet "$base" HEAD -- src-tauri/
+  ! git diff --quiet "$base" HEAD -- "$ci_app/"
 }
 
 # The hash's own npm packages first: the suite reads them too (its Alpine
@@ -172,7 +175,7 @@ npm ci --no-audit --no-fund >"$out" 2>&1 || refused "npm ci failed ($out)"
 out=$(kept suite)
 status=0
 TEST_DATABASE_URL=${TEST_DATABASE_URL:-"sqlite:///tmp/$name-test.sqlite?mode=rwc"} \
-  cargo nextest run >"$out" 2>&1 || status=$?
+  cargo nextest run --workspace >"$out" 2>&1 || status=$?
 tested suite "$out" "$status"
 
 out=$(kept lint)
@@ -189,7 +192,7 @@ fi
 if app_changed; then
   out=$(kept app)
   status=0
-  (cd src-tauri && cargo nextest run --no-fail-fast) >"$out" 2>&1 || status=$?
+  (cd "$ci_app" && cargo nextest run --no-fail-fast) >"$out" 2>&1 || status=$?
   tested app "$out" "$status"
 fi
 
@@ -205,25 +208,25 @@ else
   line advisories red "no answer, exit $status ($out)"
 fi
 
-# The chrome lane, its whole or a filter's tests: the lane's own line,
+# The project's lane, its whole or a filter's tests: the lane's own line,
 # a filter named in it.
-if [[ $chrome != none ]]; then
-  out=$(kept chrome)
+if [[ $lane != none ]]; then
+  out=$(kept "$ci_lane")
   status=0
-  if [[ $chrome == all ]]; then
-    e2e/run.sh chrome >"$out" 2>&1 || status=$?
+  if [[ $lane == all ]]; then
+    e2e/run.sh "$ci_lane" >"$out" 2>&1 || status=$?
   else
-    e2e/run.sh chrome "$chrome" >"$out" 2>&1 || status=$?
+    e2e/run.sh "$ci_lane" "$lane" >"$out" 2>&1 || status=$?
   fi
   said=$(lane_lines "$out")
   if [[ -z $said ]]; then
-    line chrome red "did not run, the lane said no word, exit $status ($out)"
+    line "$ci_lane" red "did not run, the lane said no word, exit $status ($out)"
   fi
-  while read -r lane verdict counts; do
-    [[ -n $lane ]] || continue
-    [[ $chrome == all ]] || counts="$counts; filter $chrome"
+  while read -r ran verdict counts; do
+    [[ -n $ran ]] || continue
+    [[ $lane == all ]] || counts="$counts; filter $lane"
     [[ $verdict == green ]] || counts="$counts ($out)"
-    line "$lane" "$verdict" "$counts"
+    line "$ran" "$verdict" "$counts"
   done <<<"$said"
 fi
 

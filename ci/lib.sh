@@ -8,10 +8,15 @@
 # The Mac that keeps the results log, by its chip (its ssh alias the
 # chip's name in lower case), and the log's path under its home folder
 # (E2E_RESULTS_LOG on the command for another). The Mac ci/run.sh runs on,
-# any other refused.
+# any other refused. The browser lane `--lane` runs (e2e/run.sh's), and
+# the app's folder, its Rust tests run on a change there; '' for none.
 ci_log_mac=M1
 ci_log=Developer/oxisle-ci-results.log
 ci_run_mac=M5
+# shellcheck disable=SC2034 # read by ci/run.sh
+ci_lane=chrome
+# shellcheck disable=SC2034 # read by ci/run.sh
+ci_app=src-tauri
 
 # The date and time a line opens with.
 stamp() {
@@ -59,6 +64,18 @@ at_log() {
 # own. One that does not get there is said and the run goes on.
 to_log() {
   at_log ">>" || echo "the results log not reached: its lines are in this output" >&2
+}
+
+# A run's line, `line <run> <verdict> <what it counted>`, to this output
+# and the log, in the one shape: the caller sets `hash`, `branch` and
+# `where`; a red one sets `red`.
+line() {
+  local text
+  text="$(stamp) $hash $branch $1 $where $2: $3"
+  # shellcheck disable=SC2034 # ci/run.sh exits with it
+  [[ $2 != red ]] || red=1
+  echo "$text"
+  echo "$text" | to_log
 }
 
 # The results log's lines; nothing where it is not reached.

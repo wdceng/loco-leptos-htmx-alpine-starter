@@ -1653,9 +1653,14 @@ fn logged(scratch: &Scratch) -> Vec<String> {
 /// `e9t1-words` one more commit that changes src-tauri/, cloned as
 /// `checkout`. The branch's hash.
 fn ci_checkout(scratch: &Scratch) -> String {
+    ci_checkout_with(scratch, &read("ci/lib.sh"))
+}
+
+/// `ci_checkout` with `lib` as its ci/lib.sh: another project's values.
+fn ci_checkout_with(scratch: &Scratch, lib: &str) -> String {
     let upstream = scratch.path().join("upstream");
     scratch.write("upstream/ci/run.sh", &read("ci/run.sh"));
-    scratch.write("upstream/ci/lib.sh", &read("ci/lib.sh"));
+    scratch.write("upstream/ci/lib.sh", lib);
     scratch.executable("upstream/e2e/run.sh", "#!/bin/sh\nexec e2e-run \"$@\"\n");
     scratch.write(
         "upstream/security/advisories.mjs",
@@ -1985,13 +1990,13 @@ const GREEN_CARGO: &str = "case \"$1:$PWD\" in\n  nextest:*/src-tauri) echo '   
 const GREEN_NPM: &str = "case \"$1\" in\n  run) echo 'ℹ pass 1'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{\"old-package\":{\"via\":[{\"source\":1,\"name\":\"old-package\",\"url\":\"https://github.com/advisories/GHSA-gggg-hhhh-iiii\"}]}}}' ;;\nesac";
 
 /// The flags: `--no-app` leaves the app's tests out where src-tauri/
-/// changed, `--app` runs them where it did not; `--chrome <filter>` runs
-/// the chrome lane on it, its line the lane's own with the filter named,
-/// `--chrome all` the whole lane, a lane that says no word a red line;
-/// none by default (the other tests' lines). A flag without its value, or
-/// one it does not know, exits 2.
+/// changed, `--app` runs them where it did not; `--lane <filter>` runs
+/// the project's lane (ci/lib.sh's, chrome here) on it, its line the
+/// lane's own with the filter named, `--lane all` the whole lane, a lane
+/// that says no word a red line; none by default (the other tests'
+/// lines). A flag without its value, or one it does not know, exits 2.
 #[test]
-fn the_flags_choose_the_app_and_the_chrome_lane() {
+fn the_flags_choose_the_app_and_the_lane() {
     let scratch = Scratch::new("ci-flags");
     let hash = ci_checkout(&scratch);
     let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
@@ -2008,7 +2013,7 @@ fn the_flags_choose_the_app_and_the_chrome_lane() {
     );
     let ran = ci_launch(
         &scratch,
-        &[&hash, "e9t1-words", "--no-app", "--chrome", "home"],
+        &[&hash, "e9t1-words", "--no-app", "--lane", "home"],
         &path,
     );
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
@@ -2030,11 +2035,7 @@ fn the_flags_choose_the_app_and_the_chrome_lane() {
     let main = git(&upstream, &["rev-parse", "--short=8", "main"])
         .trim()
         .to_string();
-    let ran = ci_launch(
-        &scratch,
-        &[&main, "main", "--app", "--chrome", "all"],
-        &path,
-    );
+    let ran = ci_launch(&scratch, &[&main, "main", "--app", "--lane", "all"], &path);
     assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
     let out = ci_out(&scratch, &main);
     assert_eq!(
@@ -2051,7 +2052,7 @@ fn the_flags_choose_the_app_and_the_chrome_lane() {
     );
     assert_eq!(read(asked.to_str().expect("UTF-8")).trim(), "chrome");
 
-    for wrong in [&["--chrome"][..], &["--nope"]] {
+    for wrong in [&["--lane"][..], &["--chrome", "all"], &["--nope"]] {
         let args: Vec<&str> = [main.as_str(), "main"]
             .into_iter()
             .chain(wrong.iter().copied())
@@ -2060,6 +2061,87 @@ fn the_flags_choose_the_app_and_the_chrome_lane() {
         assert_eq!(refused.status.code(), Some(2), "{wrong:?}");
         assert!(stderr(&refused).contains("usage: ci/run.sh"), "{wrong:?}");
     }
+}
+
+/// The lane and the app folder are ci/lib.sh's values, the one block
+/// another project changes: a project whose lane is firefox runs it on
+/// `--lane`; one with no app leaves the app's tests out though src-tauri/
+/// changed, and refuses `--app` (exit 2, no line); one with no lane
+/// refuses `--lane` the same.
+#[test]
+fn the_lane_and_the_app_are_the_blocks_values() {
+    let scratch = Scratch::new("ci-values");
+    let lib = read("ci/lib.sh");
+    assert!(
+        lib.contains("\nci_lane=chrome\n") && lib.contains("\nci_app=src-tauri\n"),
+        "ci/lib.sh's block names the lane and the app"
+    );
+    let other = lib
+        .replace("\nci_lane=chrome\n", "\nci_lane=firefox\n")
+        .replace("\nci_app=src-tauri\n", "\nci_app=''\n");
+    let hash = ci_checkout_with(&scratch, &other);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let asked = scratch.path().join("e2e-asked");
+    stand_ins(
+        &scratch,
+        &[(
+            "e2e-run",
+            &format!(
+                "echo \"$@\" > '{}'\necho '== firefox: 2 passed, 0 flaky, 0 failed, 0 skipped'",
+                asked.display()
+            ),
+        )],
+    );
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--lane", "all"], &path);
+    assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    assert_eq!(
+        logged(&scratch),
+        [
+            format!("{hash} e9t1-words suite M5 green: 1 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words lint M5 green: 1 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words advisories M5 green: accepted alone"),
+            format!("{hash} e9t1-words firefox M5 green: 2 passed, 0 flaky, 0 failed, 0 skipped"),
+        ]
+    );
+    assert_eq!(read(asked.to_str().expect("UTF-8")).trim(), "firefox");
+
+    let refused = ci_launch(&scratch, &[&hash, "e9t1-words", "--app"], &path);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("no app in ci/lib.sh"));
+
+    let scratch = Scratch::new("ci-values-no-lane");
+    let hash = ci_checkout_with(
+        &scratch,
+        &lib.replace("\nci_lane=chrome\n", "\nci_lane=''\n"),
+    );
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let refused = ci_launch(&scratch, &[&hash, "e9t1-words", "--lane", "all"], &path);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("no lane in ci/lib.sh"));
+    assert!(!scratch.path().join("results.log").exists());
+}
+
+/// The suite runs every crate of the workspace, `--workspace`, so a root
+/// with no default members leaves none out; the app's tests in its own
+/// folder.
+#[test]
+fn the_suite_runs_the_whole_workspace() {
+    let scratch = Scratch::new("ci-workspace");
+    let asked = scratch.path().join("cargo-asked");
+    let (_, ran) = ci_run(
+        &scratch,
+        &format!(
+            "case \"$1\" in nextest) echo \"$* @${{PWD##*/}}\" >> '{}' ;; esac\n{GREEN_CARGO}",
+            asked.display()
+        ),
+        GREEN_NPM,
+        &[],
+    );
+    assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    assert_eq!(
+        read(asked.to_str().expect("UTF-8")),
+        "nextest run --workspace @checkout\nnextest run --no-fail-fast @src-tauri\n"
+    );
 }
 
 /// `--carried-from <hash> <why>`: no run, the suite's line carried from
