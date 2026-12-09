@@ -70,6 +70,32 @@ mod tests {
             assert_eq!(version.len(), 16, "{url}");
             assert!(version.chars().all(|c| c.is_ascii_hexdigit()), "{url}");
         }
+        // The other way: every file in `public/` on the list, so none is
+        // left out of build.rs's walk, which the JavaScript check below
+        // reads too.
+        let mut folders = vec![root().join("public")];
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(&folder).expect("public/").flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                if path.file_name().is_some_and(|name| name == ".DS_Store") {
+                    continue;
+                }
+                let relative = path
+                    .strip_prefix(root().join("public"))
+                    .expect("under public/")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let plain = format!("/{relative}");
+                assert!(
+                    versioned(&plain).is_some(),
+                    "{plain} is in public/ but has no versioned address"
+                );
+            }
+        }
     }
 
     /// No JavaScript of the project's own: the libraries in `public/vendor/`,

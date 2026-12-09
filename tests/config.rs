@@ -21,7 +21,7 @@ use std::path::Path;
 use app::{settings::Settings, views::layout::APP_NAME};
 use axum::http::HeaderValue;
 use loco_rs::{
-    config::{Config, WorkerMode},
+    config::{Config, MailerTls, WorkerMode},
     controller::middleware::{limit_payload::DefaultBodyLimitKind, remote_ip::ClientIpSource},
     environment::Environment,
 };
@@ -272,6 +272,15 @@ fn the_dev_server_keeps_its_debug_logs_and_placeholders() {
 /// refuse the boot when unset: its code lines alone, a comment naming one
 /// left out.
 fn required_variables(config: &str) -> Vec<String> {
+    variables(config)
+        .into_iter()
+        .filter_map(|(name, required)| required.then_some(name))
+        .collect()
+}
+
+/// Every variable a config reads with `get_env`, and whether it has no
+/// `default`: its code lines alone.
+fn variables(config: &str) -> Vec<(String, bool)> {
     config
         .lines()
         .filter(|line| !line.trim_start().starts_with('#'))
@@ -279,7 +288,7 @@ fn required_variables(config: &str) -> Vec<String> {
         .filter_map(|call| {
             let call = call.split(')').next()?;
             let name = call.split("name=\"").nth(1)?.split('"').next()?;
-            (!call.contains("default=")).then(|| name.to_owned())
+            Some((name.to_owned(), !call.contains("default=")))
         })
         .collect()
 }
@@ -322,6 +331,18 @@ fn every_required_variable_is_in_the_example_secrets(#[case] env: Environment) {
         assert!(
             named.contains(&name.as_str()),
             "{env}: config/{env}.yaml requires {name} (no default), which {path} doesn't name"
+        );
+    }
+    // The other way: every name the example sets is one the config reads,
+    // so a renamed or dropped variable leaves no line that sets nothing.
+    let read: Vec<String> = variables(&config)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    for name in named {
+        assert!(
+            read.iter().any(|read| read == name),
+            "{path} names {name}, which config/{env}.yaml never reads"
         );
     }
 }
@@ -502,6 +523,50 @@ fn every_environment_keeps_the_security_baseline(#[case] env: Environment) {
         HeaderValue::from_str(value)
             .unwrap_or_else(|e| panic!("{env}: override {name} is not a valid header: {e}"));
     }
+    // The agreed eight and no more, `X-Robots-Tag` beside them on the test
+    // servers alone (`only_the_online_test_copies_hide_from_search_engines`):
+    // a ninth, an `Access-Control-Allow-Origin` say, would go on every
+    // answer (as an islands app on this stack holds it).
+    let mut named: Vec<&str> = overrides
+        .keys()
+        .map(String::as_str)
+        .filter(|name| *name != "X-Robots-Tag")
+        .collect();
+    named.sort_unstable();
+    assert_eq!(
+        named,
+        [
+            "Content-Security-Policy",
+            "Cross-Origin-Embedder-Policy",
+            "Cross-Origin-Opener-Policy",
+            "Cross-Origin-Resource-Policy",
+            "Permissions-Policy",
+            "Referrer-Policy",
+            "Strict-Transport-Security",
+            "X-Frame-Options",
+        ],
+        "{env}: the headers every answer carries"
+    );
+
+    // Loco's middlewares no file writes stay as Loco has them: no CORS, a
+    // handler's panic caught as a 500, the request log and its id on. A
+    // block switching one, in any file, fails here.
+    assert!(
+        mw.cors.as_ref().is_none_or(|cors| !cors.enable),
+        "{env}: CORS on"
+    );
+    assert!(
+        mw.catch_panic.as_ref().is_none_or(|catch| catch.enable),
+        "{env}: a handler's panic not caught"
+    );
+    assert!(
+        mw.logger.as_ref().is_none_or(|logger| logger.enable),
+        "{env}: the request log off"
+    );
+    assert!(
+        mw.request_id.as_ref().is_none_or(|id| id.enable),
+        "{env}: the request id off"
+    );
 
     let timeout = mw
         .timeout_request
@@ -931,6 +996,151 @@ fn the_browser_tests_run_locally_against_their_own_build() {
         !raw.contains(r#"name="DATABASE_URL""#),
         "e2e: never the shell's DATABASE_URL"
     );
+    // Its own site by default, nothing set: the lanes' first port, above
+    // the block's 5150 to 5159, so never the watch loop's or the reload's;
+    // its host that port's; its database a lane's file under target/e2e,
+    // never development's.
+    let defaults: Config = serde_yaml::from_str(&render_defaults(&e2e())).expect("e2e");
+    assert_eq!(defaults.server.port, 5160, "e2e: the lanes' first port");
+    assert_eq!(defaults.server.binding, "localhost", "e2e: binding");
+    assert_eq!(
+        defaults.server.host, "http://localhost:5160",
+        "e2e: host on its own port"
+    );
+    assert_eq!(
+        defaults.database.uri, "sqlite://target/e2e/chrome/app_e2e.sqlite?mode=rwc",
+        "e2e: a lane's own database file"
+    );
+}
+
+/// The timeouts in order, each answered before the one waiting on it: a
+/// mail's send (`SEND_LIMIT`) inside the request's 15 s, the request
+/// inside htmx's own wait (`defaultTimeout`, the vendored file's unless
+/// `HTMX_CONFIG` sets it), an upload's 110 s on the server inside its
+/// form's 115 s, and that inside the reference CDN's 125 s origin limit
+/// (docs/architecture.md). Out of order, the browser gives up first and the
+/// person sees nothing of the server's answer.
+#[rstest]
+#[case::development(Environment::Development)]
+#[case::test_env(Environment::Test)]
+#[case::e2e(e2e())]
+#[case::dev_server(dev_server())]
+#[case::staging(staging())]
+#[case::production(Environment::Production)]
+fn the_timeouts_are_in_order(#[case] env: Environment) {
+    let config = load(&env);
+    let request = config
+        .server
+        .middlewares
+        .timeout_request
+        .as_ref()
+        .unwrap_or_else(|| panic!("{env}: timeout_request block missing"))
+        .timeout;
+    let mail = u64::try_from(app::mailers::auth::SEND_LIMIT.as_millis()).expect("ms");
+    assert!(
+        mail < request,
+        "{env}: a mail's {mail} ms, the request's {request} ms"
+    );
+
+    let htmx: serde_json::Value =
+        serde_json::from_str(app::views::layout::HTMX_CONFIG).expect("htmx's config");
+    let vendored = std::fs::read_dir("public/vendor")
+        .expect("public/vendor")
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("htmx-") && name.ends_with(".min.js"))
+        })
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .expect("the vendored htmx");
+    let wait = htmx["defaultTimeout"].as_f64().unwrap_or_else(|| {
+        vendored
+            .split_once("defaultTimeout:")
+            .and_then(|(_, rest)| rest.split(',').next())
+            .and_then(|value| value.parse().ok())
+            .expect("htmx's own defaultTimeout")
+    });
+    let request_ms = f64::from(u32::try_from(request).expect("a request's ms"));
+    assert!(
+        request_ms < wait,
+        "{env}: the request's {request} ms, htmx's wait {wait} ms"
+    );
+
+    let settings = Settings::from_config(&config).expect("settings");
+    let upload = settings.uploads.upload_seconds * 1000;
+    let form: serde_json::Value =
+        serde_json::from_str(app::views::layout::UPLOAD_CONFIG).expect("JSON");
+    let form = form["timeout"].as_u64().expect("the upload form's wait");
+    assert!(
+        upload < form && form < 125_000,
+        "{env}: an upload's {upload} ms, its form's {form} ms, the CDN's 125 000 ms"
+    );
+}
+
+/// Development and the browser tests' site listen on this Mac alone and
+/// never wipe their database: beside them `config/test.yaml` truncates and
+/// recreates on purpose, so a database block copied from it would empty
+/// development's (as an islands app on this stack holds both).
+#[rstest]
+#[case::development(Environment::Development)]
+#[case::e2e(e2e())]
+fn a_local_site_listens_locally_and_keeps_its_database(#[case] env: Environment) {
+    let config: Config = serde_yaml::from_str(&render_defaults(&env))
+        .unwrap_or_else(|e| panic!("{}: not a Loco config: {e}", config_path(&env).display()));
+    assert_eq!(config.server.binding, "localhost", "{env}");
+    assert!(!config.database.dangerously_truncate, "{env}");
+    assert!(!config.database.dangerously_recreate, "{env}");
+}
+
+/// Every environment runs its migrations at its start, the servers with
+/// `DB_AUTO_MIGRATE` unset: no deploy doc runs a migrate step, so a false
+/// default would boot a binary without its new tables.
+#[rstest]
+#[case::development(Environment::Development)]
+#[case::test_env(Environment::Test)]
+#[case::e2e(e2e())]
+#[case::dev_server(dev_server())]
+#[case::staging(staging())]
+#[case::production(Environment::Production)]
+fn every_environment_migrates_at_its_start(#[case] env: Environment) {
+    let config: Config = serde_yaml::from_str(&render_defaults(&env))
+        .unwrap_or_else(|e| panic!("{}: not a Loco config: {e}", config_path(&env).display()));
+    assert!(config.database.auto_migrate, "{env}: auto_migrate");
+}
+
+/// A deployed server mails over TLS (`STARTTLS`, or implicit on 465) and
+/// logs no SQL by default; staging and production log at info, the dev
+/// server's debug its own test's. `secure: false` or `DB_LOGGING=true` as a
+/// default would pass every boot check: the transport builds for every
+/// mode, cleartext too.
+#[rstest]
+#[case::dev_server(dev_server())]
+#[case::staging(staging())]
+#[case::production(Environment::Production)]
+fn a_deployed_server_mails_over_tls_and_logs_no_sql(#[case] env: Environment) {
+    let config: Config = serde_yaml::from_str(&render_defaults(&env))
+        .unwrap_or_else(|e| panic!("{}: not a Loco config: {e}", config_path(&env).display()));
+    let smtp = config
+        .mailer
+        .as_ref()
+        .and_then(|mailer| mailer.smtp.as_ref())
+        .unwrap_or_else(|| panic!("{env}: no SMTP block"));
+    assert!(smtp.enable, "{env}: SMTP off");
+    assert_ne!(
+        smtp.tls_mode(),
+        MailerTls::None,
+        "{env}: mail sent in cleartext"
+    );
+    assert!(!config.database.enable_logging, "{env}: SQL logged");
+    if env != dev_server() {
+        assert_eq!(
+            format!("{:?}", config.logger.level),
+            "Info",
+            "{env}: log level"
+        );
+    }
 }
 
 #[test]
@@ -1119,6 +1329,20 @@ fn the_apps_start_page_may_ask_its_site() {
         connect,
         [site],
         "`connect-src` in tauri.conf.json must be the start page's `SITE`, alone"
+    );
+    // The rest whole: its own script and style alone, nothing else. The
+    // lanes swap only the site, so an `'unsafe-inline'` added here, or
+    // `default-src 'none'` dropped, would pass every one of them.
+    let directives: Vec<&str> = csp.split(';').map(str::trim).collect();
+    assert_eq!(
+        directives,
+        [
+            "default-src 'none'",
+            format!("connect-src {site}").as_str(),
+            "script-src 'self'",
+            "style-src 'self'",
+        ],
+        "the app's CSP, directive by directive"
     );
 }
 
