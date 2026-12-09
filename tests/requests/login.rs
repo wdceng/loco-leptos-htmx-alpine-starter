@@ -8,7 +8,10 @@ use app::{app::App, controllers::account, models::sessions::Session, sql};
 use loco_rs::{app::AppContext, testing::prelude::*};
 use serial_test::serial;
 
-use super::prepare_data::{self, PASSWORD, WantsPage, sign_in};
+use super::{
+    html::assert_field_refused,
+    prepare_data::{self, PASSWORD, WantsPage, sign_in},
+};
 
 const EMAIL: &str = "signin@example.com";
 
@@ -128,7 +131,7 @@ async fn every_refused_sign_in_answers_alike() {
             assert!(body.contains("<title>Error: Sign in"), "{email}: {body}");
             assert!(body.contains("match a verified account"), "{email}: {body}");
             assert!(body.contains(&format!(r#"value="{email}""#)), "{body}");
-            assert!(body.contains(r#"aria-invalid="true""#), "{body}");
+            assert_field_refused(&body, "password", "sign-in-problem");
         }
         assert_eq!(
             Session::count(sql::pool(&ctx), unverified_id)

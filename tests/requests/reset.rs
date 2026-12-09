@@ -10,7 +10,10 @@ use app::{
 use loco_rs::{app::AppContext, testing::prelude::*};
 use serial_test::serial;
 
-use super::prepare_data::{PASSWORD, signs_in, user};
+use super::{
+    html::{assert_field_refused, assert_none_refused},
+    prepare_data::{PASSWORD, signs_in, user},
+};
 
 const EMAIL: &str = "reset@example.com";
 
@@ -88,7 +91,7 @@ async fn the_reset_page_changes_the_password_once() {
             "{body}"
         );
         assert!(!body.contains("autofocus"), "a first visit takes no focus");
-        assert!(!body.contains(r#"aria-invalid="true""#), "{body}");
+        assert_none_refused(&body);
         assert!(!body.contains("<title>Error: "), "{body}");
         // Marked as the visitor leaves a changed field.
         for wanted in [
@@ -142,19 +145,12 @@ async fn the_reset_page_changes_the_password_once() {
         let body = refused.text();
         assert!(body.contains("must be 8 to 128 characters"), "{body}");
         assert!(body.contains(&format!(r#"value="{token}""#)), "{body}");
-        // The field keeps the focus for the next try.
-        assert!(
-            body.contains(r#"id="password""#) && body.contains("autofocus"),
-            "{body}"
-        );
-        // Refused: the title says so first, the field is marked and points
-        // at its line.
+        // Refused: the title says so first; the field is marked, keeps the
+        // focus for the next try and points at its line.
+        assert_field_refused(&body, "password", "password-problem");
         let title = format!("<title>Error: {} | ", app::views::pages::NEW_PASSWORD);
         for wanted in [
             title.as_str(),
-            r#"id="password-problem" role="alert""#,
-            r#"aria-invalid="true""#,
-            r#"aria-describedby="password-problem""#,
             r#"x-data="{ invalid: true }""#,
             // The line goes with the mark once the password passes.
             r#"x-show="invalid""#,
