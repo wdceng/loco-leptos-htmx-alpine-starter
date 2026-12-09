@@ -74,6 +74,10 @@ settings:
     auth:
       per_second: 30
       burst: 10
+    # The second step's code, its own bucket, production's numbers.
+    code:
+      per_second: 60
+      burst: 10
   # The static files: off, the test environment serves none.
   file_rate_limit:
     enable: false

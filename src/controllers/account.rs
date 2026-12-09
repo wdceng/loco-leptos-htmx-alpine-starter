@@ -277,9 +277,9 @@ async fn close(
 }
 
 /// `POST /account/browsers/close-others`: every browser but this one
-/// signed out, then the page again.
+/// signed out, a sign-in waiting for its code too, then the page again.
 async fn close_others(State(ctx): State<AppContext>, signed: Signed) -> Result<Response> {
-    Session::close_others(sql::pool(&ctx), signed.user.id, signed.session.id)
+    Session::close_other_ways_in(sql::pool(&ctx), signed.user.id, signed.session.id)
         .await
         .map_err(Error::wrap)?;
     tracing::info!(

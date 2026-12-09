@@ -30,7 +30,7 @@ use crate::{
     cookies,
     hashing::Password,
     mailers::auth::AuthMailer,
-    middleware::rate_limit::auth_limited,
+    middleware::rate_limit::{auth_limited, code_limited},
     models::{
         auth_events::{self, Event},
         roles::Role,
@@ -418,15 +418,15 @@ async fn logout(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<Res
     Ok(res)
 }
 
-/// The page, its post on the auth bucket (`auth_limited`), and the
-/// sign-out.
+/// The page, its post on the auth bucket (`auth_limited`), the code's on
+/// their own (`code_limited`), and the sign-out.
 pub fn routes(ctx: &AppContext) -> Routes {
     Routes::new()
         .add(PATH, get(page).merge(auth_limited(ctx, post(submit))))
         .add(
             CODE,
-            get(code_page).merge(auth_limited(ctx, post(code_submit))),
+            get(code_page).merge(code_limited(ctx, post(code_submit))),
         )
-        .add(CODE_AGAIN, auth_limited(ctx, post(code_again)))
+        .add(CODE_AGAIN, code_limited(ctx, post(code_again)))
         .add(LOGOUT, post(logout))
 }

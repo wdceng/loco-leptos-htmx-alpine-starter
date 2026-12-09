@@ -176,6 +176,12 @@ pub struct RateLimitSettings {
     /// any address and the sign-in takes a password, so those posts get a
     /// fraction of the site-wide rate. Off together with `enable`.
     pub auth: RouteRateLimit,
+    /// The second step's own bucket, on its code's posts and a new code's
+    /// alone, in place of `auth`: room for two sign-ins' tries
+    /// (`sign_ins::CODE_TRIES`), so the tries end before the limit does,
+    /// and a code guessed spends none of the password's. Off together with
+    /// `enable`.
+    pub code: RouteRateLimit,
 }
 
 impl RateLimitSettings {
@@ -189,11 +195,12 @@ impl RateLimitSettings {
                     .into(),
             ));
         }
-        if self.auth.per_second == 0 || self.auth.burst == 0 {
-            return Err(Error::Message(
-                "config: settings.rate_limit.auth.per_second and .burst must be at least 1 when enabled"
-                    .into(),
-            ));
+        for (name, bucket) in [("auth", &self.auth), ("code", &self.code)] {
+            if bucket.per_second == 0 || bucket.burst == 0 {
+                return Err(Error::Message(format!(
+                    "config: settings.rate_limit.{name}.per_second and .burst must be at least 1 when enabled"
+                )));
+            }
         }
         Ok(())
     }
@@ -326,7 +333,8 @@ mod tests {
                 "enable": true,
                 "per_second": 1,
                 "burst": 120,
-                "auth": { "per_second": 30, "burst": 10 }
+                "auth": { "per_second": 30, "burst": 10 },
+                "code": { "per_second": 60, "burst": 10 }
             },
             "security": { "content_security_policy": CSP, "contact": CONTACT },
             "mail": { "from": FROM }
@@ -354,6 +362,8 @@ mod tests {
         assert_eq!(s.rate_limit.burst, 120);
         assert_eq!(s.rate_limit.auth.per_second, 30);
         assert_eq!(s.rate_limit.auth.burst, 10);
+        assert_eq!(s.rate_limit.code.per_second, 60);
+        assert_eq!(s.rate_limit.code.burst, 10);
         assert_eq!(s.security.content_security_policy, CSP);
         assert_eq!(s.security.contact, CONTACT);
         assert_eq!(s.mail.from, FROM);
@@ -455,13 +465,30 @@ mod tests {
     }
 
     #[test]
+    fn code_bucket_is_required_and_needs_positive_numbers_when_enabled() {
+        let mut block = base();
+        block["rate_limit"]
+            .as_object_mut()
+            .expect("an object")
+            .remove("code");
+        let err = parse(&block).expect_err("the code bucket is not optional");
+        assert!(err.to_string().contains("code"), "{err}");
+
+        let mut block = base();
+        block["rate_limit"]["code"]["per_second"] = json!(0);
+        let err = parse(&block).expect_err("zero code refill must fail");
+        assert!(err.to_string().contains("rate_limit.code"), "{err}");
+    }
+
+    #[test]
     fn zero_values_are_fine_when_disabled() {
         let mut block = base();
         block["rate_limit"] = json!({
             "enable": false,
             "per_second": 0,
             "burst": 0,
-            "auth": { "per_second": 0, "burst": 0 }
+            "auth": { "per_second": 0, "burst": 0 },
+            "code": { "per_second": 0, "burst": 0 }
         });
         parse(&block).expect("disabled limiter needs no numbers");
     }

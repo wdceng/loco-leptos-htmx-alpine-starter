@@ -22,7 +22,8 @@
 //! files, and [`auth_bucket`] for
 //! the auth forms' stricter one (`settings.rate_limit.auth`), built in
 //! `after_context` and attached to each auth form's POST alone
-//! ([`auth_limited`]).
+//! ([`auth_limited`]); the second step's code has its own,
+//! [`code_bucket`] ([`code_limited`]).
 //!
 //! An answer let through carries no `x-ratelimit-*` header: a bot would
 //! read its tries left from it and pace itself just under the limit (the
@@ -308,10 +309,48 @@ pub fn auth_bucket(ctx: &AppContext) -> Result<Option<Bucket>> {
     .map(Some)
 }
 
+/// The second step's own bucket (`settings.rate_limit.code`), `None` when
+/// the limiter is off: built and parked as [`CodeLimit`] beside the auth
+/// bucket, and attached to the code's posts in its place
+/// ([`code_limited`]).
+///
+/// # Errors
+/// As [`site_bucket`].
+pub fn code_bucket(ctx: &AppContext) -> Result<Option<Bucket>> {
+    let limits = stored::<Settings>(ctx)?.rate_limit;
+    if !limits.enable {
+        return Ok(None);
+    }
+    bucket(
+        ctx,
+        Duration::from_secs(limits.code.per_second),
+        limits.code.burst,
+    )
+    .map(Some)
+}
+
 /// The auth bucket ([`auth_bucket`]) in the shared store, because
 /// `Hooks::routes` cannot fail. `None` when the limiter is off.
 #[derive(Clone)]
 pub struct AuthLimit(pub Option<Bucket>);
+
+/// The code's bucket ([`code_bucket`]) in the shared store, as
+/// [`AuthLimit`].
+#[derive(Clone)]
+pub struct CodeLimit(pub Option<Bucket>);
+
+/// A code's post under the code's bucket ([`CodeLimit`]), when the limiter
+/// is on: the code typed and a new code asked for. As [`auth_limited`].
+pub fn code_limited(ctx: &AppContext, route: MethodRouter<AppContext>) -> MethodRouter<AppContext> {
+    match stored::<CodeLimit>(ctx) {
+        Ok(CodeLimit(Some(bucket))) => route.route_layer(bucket),
+        Ok(CodeLimit(None)) => route,
+        Err(e) => {
+            tracing::error!(error = %e, "rate limit: a code's post has only the site-wide limit");
+            route
+        }
+    }
+}
 
 /// An auth form's POST under the auth bucket ([`AuthLimit`]), when the
 /// limiter is on: the sign-in, the sign-up, the forgotten password and a
