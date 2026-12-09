@@ -1,6 +1,8 @@
 //! The hand-written scripts' own rules, run: `e2e/run.sh`'s refusal of a
-//! lane it doesn't know, a full run's two halves, an app lane's lock, a
-//! lane's summary, an emulator's crash, and `e2e/full.sh`'s lines to the
+//! lane it doesn't know, off its floor, beside an open Safari, on a taken
+//! port or a running scan, a full run's two halves, every bar's lanes once,
+//! an app lane's lock, a lane's summary, an emulator's crash, and
+//! `e2e/full.sh`'s lines to the
 //! results log, read by running the scripts' own lines in bash. Nothing
 //! here starts a site, a browser or a device: a script that is run is a
 //! copy in a folder of its own, its lanes stand-ins. As an islands app on
@@ -647,6 +649,474 @@ fn an_app_lane_runs_alone() {
             "{started} beside {running}: {}",
             stderr(&refused)
         );
+    }
+}
+
+/// A copy of run.sh, its site's file and the app's config (every lane reads
+/// the app's id) in a folder of its own: no lane of the repo's is seen
+/// beside it, and nothing of the repo's is touched.
+fn with_run_sh(name: &str) -> Scratch {
+    let scratch = Scratch::new(name);
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write(
+        "src-tauri/tauri.conf.json",
+        &read("src-tauri/tauri.conf.json"),
+    );
+    scratch
+}
+
+/// The copy's run.sh started with `args`, the caller's lane variables taken
+/// out, `env` added.
+fn run_sh(scratch: &Scratch, args: &[&str], env: &[(&str, &str)]) -> Output {
+    let mut command = Command::new(bash());
+    command
+        .arg(scratch.path().join("e2e/run.sh"))
+        .args(args)
+        .current_dir(scratch.path())
+        .env_remove("E2E_LANES")
+        .env_remove("E2E_HALF")
+        .env_remove("E2E_BUILT")
+        .env_remove("E2E_LOW")
+        .env_remove("E2E_BETA")
+        .stdin(Stdio::null());
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    command.output().expect("the copy of run.sh runs")
+}
+
+/// Whether every port in `ports` is free on this Mac: where a run holds
+/// one, run.sh stops at it first, and a test past it has nothing to show.
+fn ports_free(ports: &[u16]) -> bool {
+    ports
+        .iter()
+        .all(|port| std::net::TcpListener::bind(("127.0.0.1", *port)).is_ok())
+}
+
+/// The low bar's folder under the scratch copy (`E2E_LOW`), its Chrome and
+/// Firefox stand-ins saying `chrome` and `firefox` to `--version`, and the
+/// low Chrome's driver.
+fn low_browsers(scratch: &Scratch, chrome: &str, firefox: &str) -> String {
+    for (binary, said) in [
+        (
+            "chrome-124/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            chrome,
+        ),
+        ("firefox-128/Firefox.app/Contents/MacOS/firefox", firefox),
+        ("chromedriver-124/chromedriver-mac-arm64/chromedriver", ""),
+    ] {
+        scratch.executable(
+            &format!("low/{binary}"),
+            &format!("#!/bin/sh\necho '{said}'\n"),
+        );
+    }
+    format!("{}/low", scratch.str())
+}
+
+/// What a refused lane must not have started: its site, its Mailpit, its
+/// driver, its start mark.
+fn assert_nothing_started(scratch: &Scratch, lane: &str, why: &str) {
+    let folder = scratch.path().join("target/e2e").join(lane);
+    for started in ["started", "server.log", "mailpit.db", "driver.log"] {
+        assert!(
+            !folder.join(started).exists(),
+            "{lane}: {started}, the lane started {why}"
+        );
+    }
+}
+
+/// A low-bar desktop lane whose binary is another version than its floor
+/// stops with both and exit 1, before its ports and its build: a folder
+/// named for one version can hold another.
+#[test]
+fn a_low_bar_browser_off_its_floor_is_refused_before_its_build() {
+    let scratch = with_run_sh("floor-off");
+    let low = low_browsers(
+        &scratch,
+        "Google Chrome for Testing 125.0.6422.60",
+        "Mozilla Firefox 127.0",
+    );
+    for (lane, said) in [
+        ("chrome-low", "the low bar's chrome-low is 125, not 124"),
+        ("firefox-low", "the low bar's firefox-low is 127, not 128"),
+    ] {
+        let refused = run_sh(&scratch, &[lane], &[("E2E_LOW", low.as_str())]);
+        assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+        assert!(
+            stderr(&refused).contains(&format!("{said} (docs/testing.md, The Low Bar)")),
+            "{}",
+            stderr(&refused)
+        );
+        assert_nothing_started(&scratch, lane, "off its floor");
+    }
+    assert!(
+        !scratch.path().join("target/e2e/debug").exists(),
+        "a lane off its floor built the site"
+    );
+}
+
+/// The low bar's Android lanes stop on another Chrome than the floor's,
+/// the one chrome-low runs: the Play Store moved an islands app's low
+/// emulators to 156 without a word (2026-10-29), and the lanes ran on it
+/// as if on 124. Read from run.sh: the check runs only on a booted
+/// emulator.
+#[test]
+fn the_low_android_lanes_stop_on_another_chrome() {
+    let run = read("e2e/run.sh");
+    assert!(
+        run.contains(
+            r#"if [[ $browser == *-low && $chrome != "${E2E_ANDROID_LOW_CHROME:-124}" ]]; then"#
+        ),
+        "run.sh: the low Android lanes take whatever Chrome the emulator has"
+    );
+    assert!(
+        run.contains("$low_browsers/chrome-124/"),
+        "run.sh: chrome-low and the low Android lanes name two floors"
+    );
+}
+
+/// A lane run alone stops at its build, exit 1, while the scan of its repo
+/// runs: they share one site, and a build rewrites its CSS and WASM under
+/// it. Shown on the low Chrome's lane at its floor beside a stand-in scan;
+/// where a run of the Mac's holds the lane's ports, run.sh stops at them
+/// first, and the test has nothing to show.
+#[test]
+fn a_lane_run_alone_is_refused_at_its_build_while_the_scan_runs() {
+    if !ports_free(&[5169, 9524, 1109, 8109]) {
+        eprintln!("chrome-low's ports are held on this Mac: the build is not reached");
+        return;
+    }
+    let scratch = with_run_sh("build-beside-scan");
+    let low = low_browsers(
+        &scratch,
+        "Google Chrome for Testing 124.0.6367.207",
+        "Mozilla Firefox 128.0.3",
+    );
+    // A bash that stays one (no `exec`) and ends within a tenth of a
+    // second of its kill.
+    let scan = scratch.write(
+        "security/scan.sh",
+        "for _ in $(seq 200); do sleep 0.1; done\n",
+    );
+    let mut scanning = Command::new(bash())
+        .arg(&scan)
+        .current_dir(scratch.path())
+        .stdin(Stdio::null())
+        .spawn()
+        .expect("the stand-in scan starts");
+    let refused = run_sh(&scratch, &["chrome-low"], &[("E2E_LOW", low.as_str())]);
+    let _ = scanning.kill();
+    let _ = scanning.wait();
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("a lane or the scan is running in this repo (scan "),
+        "{}",
+        stderr(&refused)
+    );
+    assert_nothing_started(&scratch, "chrome-low", "beside the scan");
+    assert!(
+        !scratch.path().join("target/e2e/debug").exists(),
+        "the lane built beside the scan"
+    );
+}
+
+/// `lanes_running` and `cargo` as stand-ins for `build`: the runs going are
+/// `$going` (never `$others`, which `build` declares its own), each cargo
+/// command a line in `$calls`.
+const BUILD_STAND_INS: &str = r#"lanes_running() { [[ -z $going ]] || printf '%s\n' "$going"; }
+cargo() { echo "cargo $*" >>"$calls"; }
+"#;
+
+/// `build` names each run going once and builds nothing beside them; with
+/// none, it builds the site and the tests, then runs the harness's own unit
+/// tests, so a broken harness stops the run before any lane.
+#[test]
+fn build_refuses_beside_a_run_going_and_otherwise_builds_the_site_and_the_tests() {
+    let scratch = Scratch::new("build");
+    let calls = scratch.path().join("calls.txt");
+    let calls_at = calls.to_str().expect("UTF-8");
+    let build = function("e2e/lib/site.sh", "build");
+    let script = format!("going=$1 calls=$2\n{BUILD_STAND_INS}{build}\nbuild");
+
+    let refused = run(&script, &["edge\nedge\nscan", calls_at], &[]);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("a lane or the scan is running in this repo (edge scan )"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(!calls.exists(), "cargo ran beside a run going");
+
+    let built = run(&script, &["", calls_at], &[]);
+    assert!(built.status.success(), "{}", stderr(&built));
+    let text = read(calls_at);
+    let ran: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        ran,
+        [
+            "cargo leptos build --split",
+            "cargo test --manifest-path e2e/Cargo.toml --no-run",
+            "cargo test --manifest-path e2e/Cargo.toml --lib"
+        ],
+        "{ran:?}"
+    );
+}
+
+/// A lane whose site's port something else holds stops with the port and
+/// exit 1 (`ports_free`), before its build and its database: two sites on
+/// one port would be one lane's tests on another's. Shown on the low
+/// Firefox's lane, its browser a stand-in; its site's port held here,
+/// unless a run of the Mac's holds it already.
+#[test]
+fn a_lane_whose_port_is_taken_refuses_before_its_build() {
+    let scratch = with_run_sh("port-taken");
+    let low = low_browsers(
+        &scratch,
+        "Google Chrome for Testing 124.0.6367.207",
+        "Mozilla Firefox 128.0.3",
+    );
+    let held = std::net::TcpListener::bind(("127.0.0.1", 5170)).ok();
+    let refused = run_sh(
+        &scratch,
+        &["firefox-low"],
+        &[("E2E_LOW", low.as_str()), ("E2E_BUILT", "1")],
+    );
+    drop(held);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("port 5170 is taken"),
+        "{}",
+        stderr(&refused)
+    );
+    assert_nothing_started(&scratch, "firefox-low", "over a taken port");
+    assert!(
+        read(
+            scratch
+                .path()
+                .join("target/e2e/firefox-low/boot.txt")
+                .to_str()
+                .expect("UTF-8")
+        )
+        .starts_with("did not boot firefox-low"),
+        "the lane's boot.txt does not say it did not boot"
+    );
+}
+
+/// The lanes of run.sh's numbers' table (`chrome) n=0 ;;`), in its order.
+fn run_sh_lanes() -> Vec<String> {
+    read("e2e/run.sh")
+        .lines()
+        .filter_map(|line| {
+            let (name, rest) = line.trim().split_once(") n=")?;
+            let number = rest.strip_suffix(" ;;")?;
+            (number.parse::<u32>().is_ok()
+                && name.chars().all(|c| c.is_ascii_lowercase() || c == '-'))
+            .then(|| name.to_string())
+        })
+        .collect()
+}
+
+/// The bars of run.sh's bars' line (`if [[ $browser =~ ^(desktop|…)$ ]]`),
+/// none on any other line.
+fn bars_on(line: &str) -> Option<Vec<String>> {
+    let (bars, _) = line
+        .strip_prefix("if [[ $browser =~ ^(")?
+        .split_once(")$ ]]; then")?;
+    Some(bars.split('|').map(str::to_string).collect())
+}
+
+/// The bars run.sh takes, from its bars' line.
+fn bars() -> Vec<String> {
+    read("e2e/run.sh")
+        .lines()
+        .find_map(bars_on)
+        .expect("run.sh: the bars' line")
+}
+
+fn sorted(mut lanes: Vec<String>) -> Vec<String> {
+    lanes.sort();
+    lanes
+}
+
+/// The arrays `code` spreads (`"${name[@]}"`), in order.
+fn arrays_in(code: &str) -> Vec<String> {
+    code.split("\"${")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("[@]}"))
+        .map(|(name, _)| name)
+        .filter(|name| name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// A bar's arm: its names, the arrays it hands to `family` (started) and to
+/// `browsers` (summed up), each sorted, once.
+type Arm = (Vec<String>, Vec<String>, Vec<String>);
+
+/// Each arm of the bars' `case`.
+fn bar_arms() -> Vec<Arm> {
+    let text = read("e2e/run.sh");
+    let mut arms: Vec<Arm> = Vec::new();
+    for line in text
+        .lines()
+        .skip_while(|line| bars_on(line).is_none())
+        .skip_while(|line| line.trim() != "case $browser in")
+        .skip(1)
+        .take_while(|line| line.trim() != "esac")
+    {
+        let mut code = line.trim();
+        if code.starts_with('#') || code.is_empty() {
+            continue;
+        }
+        if let Some((names, rest)) = code.split_once(')')
+            && names
+                .split('|')
+                .all(|name| name.trim().chars().all(|c| c.is_ascii_lowercase()))
+        {
+            let names = names.split('|').map(|name| name.trim().to_string());
+            arms.push((names.collect(), Vec::new(), Vec::new()));
+            code = rest;
+        }
+        let Some((_, started, summed)) = arms.last_mut() else {
+            panic!("run.sh: a line before the bars' first arm: {code}");
+        };
+        if code.contains("family ") {
+            started.extend(arrays_in(code));
+        }
+        if let Some((_, rest)) = code.split_once("browsers=(") {
+            summed.extend(arrays_in(rest.split(')').next().unwrap_or_default()));
+        }
+    }
+    for (_, started, summed) in &mut arms {
+        started.sort();
+        started.dedup();
+        summed.sort();
+        summed.dedup();
+    }
+    arms
+}
+
+/// Every bar starts its own lanes and sums up the same: an arm that names
+/// one array and starts another would run lanes and report others. `high`
+/// and `all`, one arm: all at once on a big M1, else `main` then `tablets`.
+#[test]
+fn every_bar_starts_and_sums_up_its_own_lanes() {
+    let arms = bar_arms();
+    let bars = bars();
+    for bar in &bars {
+        let found: Vec<_> = arms.iter().filter(|arm| arm.0.contains(bar)).collect();
+        assert_eq!(
+            found.len(),
+            1,
+            "{bar}: {} arms in the bars' case",
+            found.len()
+        );
+        let expected: Vec<&str> = match bar.as_str() {
+            "high" | "all" => vec!["all_at_once", "main", "tablets"],
+            "low" => vec!["low_main", "low_tablets"],
+            name => vec![name],
+        };
+        assert_eq!(found[0].1, expected, "{bar} starts other lanes");
+        assert_eq!(found[0].2, expected, "{bar} sums up other lanes");
+    }
+    assert_eq!(arms.len(), bars.len() - 1, "an arm no bar takes");
+}
+
+/// Every lane of the numbers' table is in its bar once: the top lanes in
+/// `main` and `tablets` and all at once, `main` the phones and the desktop
+/// browsers; each low lane once, the twin of a top lane; each beta lane
+/// once, a desktop lane's twin; each app lane once. A lane added to the
+/// table and to no bar would never run in a full run.
+#[test]
+fn the_bars_hold_every_lane_once() {
+    let lanes = run_sh_lanes();
+    assert!(lanes.len() >= 18, "run.sh's numbers' table not found");
+    let kind = |suffix: &str| -> Vec<String> {
+        sorted(
+            lanes
+                .iter()
+                .filter(|lane| lane.ends_with(suffix))
+                .cloned()
+                .collect(),
+        )
+    };
+    let (low, beta) = (kind("-low"), kind("-beta"));
+    let apps = sorted(
+        lanes
+            .iter()
+            .filter(|lane| *lane == "app" || lane.starts_with("app-"))
+            .cloned()
+            .collect(),
+    );
+    let top = sorted(
+        lanes
+            .iter()
+            .filter(|&lane| !low.contains(lane) && !beta.contains(lane) && !apps.contains(lane))
+            .cloned()
+            .collect(),
+    );
+    assert_eq!(sorted(array("beta")), beta, "the beta bar");
+    for lane in &beta {
+        let twin = lane.trim_end_matches("-beta").to_owned();
+        assert!(array("desktop").contains(&twin), "{lane}: no desktop twin");
+    }
+    assert_eq!(
+        sorted([array("low_main"), array("low_tablets")].concat()),
+        low,
+        "the low bar is not its phones and desktop browsers, then its tablets"
+    );
+    for lane in &low {
+        let twin = lane.trim_end_matches("-low").to_owned();
+        assert!(top.contains(&twin), "{lane}: no top lane twin");
+    }
+    assert_eq!(
+        sorted(array("main")),
+        sorted([array("phones"), array("desktop")].concat()),
+        "main is not the phones and the desktop browsers"
+    );
+    assert_eq!(
+        sorted([array("main"), array("tablets")].concat()),
+        top,
+        "main then tablets"
+    );
+    assert_eq!(sorted(array("all_at_once")), top, "all at once");
+    assert_eq!(sorted(array("apps")), apps, "the apps");
+}
+
+/// An open Safari stops Safari's lane with why, before its port check and
+/// its build (safaridriver's session waits behind its windows), and no
+/// other lane: Firefox's goes on to its ports. Safari's state a stand-in
+/// `pgrep`, every port taken by a stand-in `lsof`: the Mac's own are never
+/// asked.
+#[test]
+fn an_open_safari_stops_the_safari_lane_alone() {
+    let scratch = with_run_sh("safari-open");
+    scratch.executable("bin/pgrep", "#!/bin/sh\nexit 0\n");
+    scratch.executable("bin/lsof", "#!/bin/sh\nexit 0\n");
+    let path = format!(
+        "{}/bin:{}",
+        scratch.str(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let env = [("PATH", path.as_str()), ("E2E_BUILT", "1")];
+    let safari = run_sh(&scratch, &["safari"], &env);
+    assert_eq!(safari.status.code(), Some(1), "{}", stderr(&safari));
+    assert!(
+        stderr(&safari).contains("Safari is open: quit it first")
+            && !stderr(&safari).contains("is taken"),
+        "{}",
+        stderr(&safari)
+    );
+    let firefox = run_sh(&scratch, &["firefox"], &env);
+    assert_eq!(firefox.status.code(), Some(1), "{}", stderr(&firefox));
+    assert!(
+        stderr(&firefox).contains("is taken") && !stderr(&firefox).contains("is open"),
+        "{}",
+        stderr(&firefox)
+    );
+    for lane in ["safari", "firefox"] {
+        assert_nothing_started(&scratch, lane, "its site");
     }
 }
 
