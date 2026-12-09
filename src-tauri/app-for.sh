@@ -9,7 +9,7 @@
 #   src-tauri/app-for.sh android <address>                a debug APK, its path
 #   src-tauri/app-for.sh ios <address>                    the Simulators' debug app, its path
 #
-# The site in an app: a copy of the start page with its SITE, and
+# The site in an app: a copy of the start page with its SITE (start.js), and
 # tauri.conf.json's CSP with its connect-src, both merged over the config
 # for this build alone (the CLI's `--config`), while offline/index.html and
 # tauri.conf.json stay as they are. Prints the path on standard output and
@@ -29,9 +29,9 @@ site_config() {
   mkdir -p "$here/target"
   rm -rf "$start"
   cp -R offline "$start"
-  sed -i '' -E "s#const SITE = \"[^\"]*\";#const SITE = \"$address\";#" "$start/index.html"
-  grep -q "const SITE = \"$address\";" "$start/index.html" || {
-    echo "the start page's SITE not found in offline/index.html" >&2
+  sed -i '' -E "s#const SITE = \"[^\"]*\";#const SITE = \"$address\";#" "$start/start.js"
+  grep -q "const SITE = \"$address\";" "$start/start.js" || {
+    echo "the start page's SITE not found in offline/start.js" >&2
     exit 1
   }
   python3 -I -c '
