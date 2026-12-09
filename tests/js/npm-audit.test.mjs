@@ -1,0 +1,114 @@
+// tools/npm-audit.mjs's reading of npm's answer and of .claude/deps.md's
+// accepted list, and its verdict. `npm test` runs it.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { accepted, reported, verdict } from "../../tools/npm-audit.mjs";
+
+/** @param {Record<string, unknown>} vulnerabilities */
+const answer = (vulnerabilities) =>
+  JSON.stringify({ auditReportVersion: 2, vulnerabilities, metadata: {} });
+
+const crossSpawn = {
+  name: "cross-spawn",
+  via: [
+    {
+      source: 1,
+      name: "cross-spawn",
+      url: "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+    },
+    {
+      source: 2,
+      name: "cross-spawn",
+      url: "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
+    },
+  ],
+};
+
+const deps = `# Dependency check
+
+## Accepted advisories
+
+- RUSTSEC-2024-0436, \`paste\`.
+- GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f, \`cross-spawn\`.
+
+## Workarounds
+
+- GHSA-aaaa-bbbb-cccc, named here, not accepted.
+`;
+
+test("every advisory npm reports is read with its package", () => {
+  const found = reported(
+    answer({
+      "cross-spawn": crossSpawn,
+      eslint: { name: "eslint", via: ["cross-spawn"] },
+    })
+  );
+  assert.deepEqual(
+    [...found],
+    [
+      ["GHSA-ghv9-86vm-4v8m", "cross-spawn"],
+      ["GHSA-w3gc-668g-rf8f", "cross-spawn"],
+    ]
+  );
+});
+
+test("an advisory without a GHSA id is still read, by its address or number", () => {
+  const found = reported(
+    answer({
+      a: {
+        name: "a",
+        via: [{ source: 7, name: "a", url: "https://npmjs.com/advisories/7" }],
+      },
+      b: { name: "b", via: [{ source: 8, name: "b" }] },
+    })
+  );
+  assert.deepEqual(
+    [...found.keys()],
+    ["https://npmjs.com/advisories/7", "npm 8"]
+  );
+});
+
+test("a clean answer reads none, a failed one throws", () => {
+  assert.equal(reported(answer({})).size, 0);
+  assert.throws(
+    () =>
+      reported(JSON.stringify({ error: { summary: "getaddrinfo ENOTFOUND" } })),
+    /ENOTFOUND/
+  );
+});
+
+test("the accepted ids are the Accepted advisories section's alone", () => {
+  assert.deepEqual(
+    [...accepted(deps)],
+    ["GHSA-ghv9-86vm-4v8m", "GHSA-w3gc-668g-rf8f"]
+  );
+  assert.throws(() => accepted("# Dependency check\n"), /Accepted advisories/);
+});
+
+test("green while only accepted ones remain, red on a new one, an ended one named", () => {
+  const known = accepted(deps);
+  const only = verdict(reported(answer({ "cross-spawn": crossSpawn })), known);
+  assert.equal(only.fresh.length, 0);
+  assert.equal(only.kept.length, 2);
+  assert.deepEqual(only.gone, []);
+
+  const fresh = verdict(
+    reported(
+      answer({
+        minimatch: {
+          name: "minimatch",
+          via: [
+            {
+              source: 3,
+              name: "minimatch",
+              url: "https://github.com/advisories/GHSA-3924-r96c-gp9w",
+            },
+          ],
+        },
+      })
+    ),
+    known
+  );
+  assert.deepEqual(fresh.fresh, [["GHSA-3924-r96c-gp9w", "minimatch"]]);
+  assert.deepEqual(fresh.gone, ["GHSA-ghv9-86vm-4v8m", "GHSA-w3gc-668g-rf8f"]);
+});
