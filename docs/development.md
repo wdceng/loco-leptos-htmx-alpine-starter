@@ -156,8 +156,18 @@ unit tests and Prettier's check (`npm install` once, Node 24+):
 npm run lint
 ```
 
+The hand-written scripts by shellcheck (`docs/prerequisites.md`), `-x`
+following what they source; prints nothing when clean:
+
+```bash
+shellcheck -x -S warning e2e/run.sh e2e/full.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
+```
+
 The wasm32 clippy checks the browser half. It's the only one that sees
 island code.
+
+- **`links.sh` and `screens.sh` are left out:** they read their names from
+  `devices.sh` at run time, so shellcheck takes those for unassigned.
 
 - **A Baseline finding on a feature a browser can do without** gets
   `/* eslint-disable css/use-baseline */` … `/* eslint-enable … */`

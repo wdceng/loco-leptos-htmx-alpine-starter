@@ -1,12 +1,14 @@
 # ZAP's plan for security/scan.sh (its Automation Framework, `zap.sh -cmd
 # -autorun`; ZAP's maintainers' way for any scan past the packaged
-# baseline; as an islands app on this stack scans its own). The throwaway
-# site, signed in as its seeded admin by a session cookie scan.sh puts on
-# every request (ZAP_AUTH_HEADER, ZAP_AUTH_HEADER_VALUE); the classic
-# spider, then a browser's (htmx's and Alpine's links), the passive rules,
-# then the active scan's attacks, then a summary and two reports in
-# /zap/wrk (target/security/). Every rule below was decided, its reason on
-# the line above it.
+# baseline; as an islands app on this stack scans its own). First the
+# signed-out forms, posted by a second name for the site, which the
+# admin's cookie never reaches, and attacked on their own; then the
+# throwaway site signed in as its seeded admin by a session cookie scan.sh
+# puts on every request to its own name (ZAP_AUTH_HEADER, _VALUE, _SITE):
+# the classic spider, then a browser's (htmx's and Alpine's links), the
+# passive rules, then the active scan's attacks, then a summary and two
+# reports in /zap/wrk (target/security/). Every rule below was decided,
+# its reason on the line above it.
 
 env:
   contexts:
@@ -20,6 +22,13 @@ env:
         - .*/account/delete.*
         - .*/account/password.*
         - .*/account/browsers.*
+    # The same site by a second name, which the admin's cookie never
+    # reaches (ZAP_AUTH_HEADER_SITE, scan.sh): the signed-out forms, which
+    # a signed-in visitor never sees (2026-12-07: the cookie rode every
+    # request, and the sign-in form was never attacked).
+    - name: visitor
+      urls:
+        - http://visitor.internal:5181
   parameters:
     failOnError: true
     failOnWarning: false
@@ -75,36 +84,61 @@ jobs:
         url: https?://[^/]+/(.*/)?\.DS_Store$
         urlRegex: true
 
-  # The signed-out pages and their forms, sent once into ZAP's tree for the
-  # spiders and the attacks: the only page linking them, /login, shows a
-  # signed-in visitor no links, so the first scan reached none of them
-  # (2026-12-07: 18 routes). Every token and address made up; a mail goes
-  # to the scan's own Mailpit.
+  # The signed-out pages and their forms, each posted once, signed out, by
+  # the visitor's name, then attacked in a scan of their own: a signed-in
+  # visitor sees none of them (2026-12-07: 18 routes). Every token and
+  # address made up; a mail goes to the scan's own Mailpit, and the
+  # sign-in's wrong password signs nobody in.
   - type: requestor
     requests:
-      - url: http://host.docker.internal:5181/register
-      - url: http://host.docker.internal:5181/forgot
-      - url: http://host.docker.internal:5181/forgot
+      - url: http://visitor.internal:5181/login
+      - url: http://visitor.internal:5181/login
+        method: POST
+        headers:
+          - "Content-Type: application/x-www-form-urlencoded"
+        data: email=zap%40example.com&password=not-the-password
+      - url: http://visitor.internal:5181/register
+      - url: http://visitor.internal:5181/register
+        method: POST
+        headers:
+          - "Content-Type: application/x-www-form-urlencoded"
+        data: name=Zap+Visitor&email=zap%40example.com&password=zap-password-1
+      - url: http://visitor.internal:5181/forgot
+      - url: http://visitor.internal:5181/forgot
         method: POST
         headers:
           - "Content-Type: application/x-www-form-urlencoded"
         data: email=zap%40example.com
-      - url: http://host.docker.internal:5181/reset?token=zap
-      - url: http://host.docker.internal:5181/reset
+      - url: http://visitor.internal:5181/reset?token=zap
+      - url: http://visitor.internal:5181/reset
         method: POST
         headers:
           - "Content-Type: application/x-www-form-urlencoded"
         data: token=zap&password=zap-password-1
-      - url: http://host.docker.internal:5181/verify?token=zap
-      - url: http://host.docker.internal:5181/verify
-      - url: http://host.docker.internal:5181/verify/resend
+      - url: http://visitor.internal:5181/verify?token=zap
+      - url: http://visitor.internal:5181/verify
+        method: POST
+        headers:
+          - "Content-Type: application/x-www-form-urlencoded"
+        data: token=zap
+      - url: http://visitor.internal:5181/verify/resend
         method: POST
         headers:
           - "Content-Type: application/x-www-form-urlencoded"
         data: email=zap%40example.com
+  - type: activeScan
+    parameters:
+      context: visitor
+      maxScanDurationInMins: 15
+      maxRuleDurationInMins: 3
+      threadPerHost: 2
+    policyDefinition:
+      defaultStrength: Medium
+      defaultThreshold: Medium
 
   - type: spider
     parameters:
+      context: site
       maxDuration: 3
   # Strict: the browser's requests outside the context stopped at ZAP's
   # proxy, so a click on "Sign out", which its logout avoidance may take
@@ -113,6 +147,7 @@ jobs:
   # nothing else is lost.
   - type: spiderClient
     parameters:
+      context: site
       maxDuration: 3
       scopeCheck: Strict
   - type: passiveScan-wait
@@ -124,6 +159,7 @@ jobs:
   # an hour at most, five minutes a rule.
   - type: activeScan
     parameters:
+      context: site
       maxScanDurationInMins: 30
       maxRuleDurationInMins: 5
       threadPerHost: 2
