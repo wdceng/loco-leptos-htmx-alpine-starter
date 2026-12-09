@@ -113,7 +113,7 @@ fi
 
 out=$(kept advisories)
 status=0
-node ci/advisories.mjs >"$out" 2>&1 || status=$?
+node security/advisories.mjs >"$out" 2>&1 || status=$?
 last=$(tail -1 "$out")
 if ((status == 0)) && [[ $last == "green: "* ]]; then
   line advisories green "${last#green: }"

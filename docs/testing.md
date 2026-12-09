@@ -308,14 +308,14 @@ warnings printed; the last line green while only accepted advisories
 remain, else red with every id no one accepted, exit 1:
 
 ```bash
-node ci/advisories.mjs
+node security/advisories.mjs
 ```
 
 - **It blocks no merge:** a red line is read, not waited on (below).
 - **Audited afresh at every hash,** never carried over from another
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.
-- **npm has no ignore file:** `ci/advisories.mjs` holds `npm audit`'s
+- **npm has no ignore file:** `security/advisories.mjs` holds `npm audit`'s
   ids against `.claude/deps.md`'s accepted list, names a new one, and
   names an accepted one npm no longer reports.
 - **A red line is read the same day:** the advisory checked against the

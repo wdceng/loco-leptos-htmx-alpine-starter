@@ -679,7 +679,9 @@ change of mind gets a new line, and the old one moves to
   alone: accepted until 7.1.0's two weeks (`.claude/deps.md`).
 - 2026-12-09: **The advisories line is green while only accepted ones
   remain** (the maintainer's go): npm has no ignore file, so
-  `ci/advisories.mjs` holds its ids against `.claude/deps.md`. A line
+  `security/advisories.mjs` (in `ci/` until the maintainer's call of the
+  same day, one path for every project) holds its ids against
+  `.claude/deps.md`. A line
   red every day on known ones read the same on the day a new one landed.
   Audited afresh at every hash, never carried over from another.
 - 2026-12-09: **The results log has one line shape** (testing.md, The
