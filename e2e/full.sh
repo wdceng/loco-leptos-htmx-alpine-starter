@@ -20,8 +20,9 @@
 # commit to test (the test machine's `<project>-ci`, the development Mac's
 # spare checkout, never the maintainer's folder), in the background, its
 # output to a file as it goes. Each lane's line goes into the results log
-# (docs/testing.md, The results log) as its round ends: green where it ran
-# tests and none failed, red otherwise, a lane that ran none included;
+# (docs/testing.md, The results log) as its round ends: green where it
+# booted, ran tests and none failed, red otherwise, a lane that did not
+# boot, passed fewer than none or ran none included (ci/lib.sh);
 # then the round's own line with run.sh's exit, red where no lane said a
 # word; then "full <half> done", each line naming this Mac by its chip.
 # Each line written by ci/lib.sh's `line`, as ci/run.sh writes its own;
