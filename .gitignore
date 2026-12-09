@@ -36,6 +36,9 @@ CLAUDE.local.md
 # MSVC Windows builds of rustc generate these, which store debugging information
 *.pdb
 
+# rustc's crash reports, where RUSTC_ICE (.cargo/config.toml) does not reach
+rustc-ice-*.txt
+
 *.sqlite
 *.sqlite-*
 *.db

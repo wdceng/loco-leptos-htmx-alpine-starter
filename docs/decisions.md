@@ -1000,6 +1000,11 @@ change of mind gets a new line, and the old one moves to
   having no age rule; npm 11.20 has one. A fresh resolve under it takes
   brace-expansion 5.1.0, without it 5.1.4. A fix under two weeks old
   lifts it on its one command (`prerequisites.md`, Updates).
+- 2026-12-09: **The JS tests and `ci/` type-checked** by a config of their
+  own, `jsconfig.node.json` with Node's types (`@types/node`, Node 24's
+  line): in `jsconfig.json` Node's globals would reach the page's
+  scripts. **One Rust floor, 1.100** (`prerequisites.md`), the cargo the
+  two weeks need. **rustc's crash reports into `target/`** (`RUSTC_ICE`).
 - 2026-10-03: **Generators run in a scratch `git worktree`**, their files
   brought over with editing tools, so every change shows as a diff.
 - 2026-10-05: **The maintainer commits:**

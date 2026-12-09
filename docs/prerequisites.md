@@ -16,7 +16,7 @@ Install commands are each tool's own. Your package manager works too.
 | # | Tool | Purpose | Install |
 |-----|------|---------|---------|
 | 1.1 | **C toolchain** | Linker and system libraries for the native build | Xcode Command Line Tools on macOS (`xcode-select --install`), `build-essential` on Debian/Ubuntu, Visual Studio Build Tools on Windows |
-| 1.2 | **Rust**, stable 1.94+ | Compiles both halves. Loco 1.3 and Sea-ORM 2.0.4 need 1.94+ | https://rustup.rs |
+| 1.2 | **Rust**, stable 1.100+ | Compiles both halves. Cargo 1.100 holds the two weeks (`.cargo/config.toml`); Loco 1.3 and Sea-ORM 2.0.4 need 1.94+. `rustup update` keeps stable current | https://rustup.rs |
 | 1.3 | **wasm32 target** | Compiles the islands bundle | `rustup target add wasm32-unknown-unknown` |
 | 1.4 | **cargo-leptos** 0.3.12 or newer | Builds both halves, runs Tailwind and the live-reload dev loop. 0.3.12 has the two split fixes lazy islands need, taken with `--locked` (`development.md`, "Lazy islands") | `cargo install --locked cargo-leptos --version 0.3.12` |
 
