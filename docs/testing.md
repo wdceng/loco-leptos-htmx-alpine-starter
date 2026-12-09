@@ -302,8 +302,14 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 - **The Mac:** the one `ci_run_mac` names in `ci/lib.sh`; another is
   refused.
 - **The app's tests:** run where `src-tauri/` differs from `origin/main`
-  since the branch left it (or there is none to compare with); `CI_APP=1`
-  or `0` on the command says so instead.
+  since the branch left it (or there is none to compare with); `--app`
+  or `--no-app` after the branch says so instead.
+- **The chrome lane:** `--chrome <filter>` runs a browser change's own
+  tests, the filter named in the lane's line; `--chrome all` the whole
+  lane; none by default.
+- **A commit that needs no run** (docs or the test scripts alone):
+  `--carried-from <hash> <why>` writes its `suite … carried:` line from
+  the earlier hash, refused unless the log has that hash's suite green.
 - **A failed start is one red `run` line,** `did not run:` and why, and
   nothing after it: another Mac, a tool not on the PATH (over ssh,
   `bash -lc` gives the login PATH), the lock that cannot be made, the
@@ -413,8 +419,8 @@ view whose Alpine no page there renders fails it too. It needs `npm ci`.
 `tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
 doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
-`ci/run.sh`'s runs at a hash, green and red, its failed starts and its
-lock, with cargo and npm stand-ins; each script's own lines run in bash on copies; no site,
+`ci/run.sh`'s runs at a hash, green and red, its failed starts, its
+lock, its flags and a carried line, with cargo and npm stand-ins; each script's own lines run in bash on copies; no site,
 browser or device.
 
 ### Format
@@ -449,9 +455,11 @@ Mac's own. A hand check's by hand:
 
 - **The fields, in order:** the date (`date '+%Y-%m-%d %H:%M'`), the
   hash, the branch (`-` for a hash alone), the run, where it ran, `green`
-  or `red`, then a colon and what it counted.
-- **The run, one of:** `run` (a start that failed), `suite`, `lint`, `app`
-  (the app's Rust tests), `advisories`, a lane's name, `round` and `full`
+  or `red` (`done` or `carried` where below), then a colon and what it
+  counted.
+- **The run, one of:** `run` (a start that failed), `suite` (`carried`
+  from a green hash, its reason after it), `lint`, `app` (the app's Rust
+  tests), `advisories`, a lane's name, `round` and `full`
   (a full run's, `done` in place of green), `scan`, `hand <check>` (two
   fields, the check's name one word).
 - **Where:** the Mac, `M1` or `M5`, read from its chip; a hand check's

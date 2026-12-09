@@ -42,18 +42,43 @@ branch_of() {
   echo "${branch:--}"
 }
 
-# Lines from stdin to the results log: appended on the Mac that keeps it,
-# over ssh from any other, never into a log of this Mac's own. One that
-# does not get there is said and the run goes on. Plain bash 3.2 too.
-to_log() {
+# The results log, `cat` with `to` (`>>` or `<`) run on it: here on the
+# Mac that keeps it, over ssh from any other. Plain bash 3.2 too.
+at_log() {
   local log=${E2E_RESULTS_LOG:-$ci_log}
   if [[ $(mac_of) == "$ci_log_mac" ]]; then
-    cat >>~/"$log"
+    if [[ $1 == ">>" ]]; then cat >>~/"$log"; else cat ~/"$log"; fi
   else
     # The log's path made here, quoted for the other side's shell.
     # shellcheck disable=SC2029
-    ssh "$(tr '[:upper:]' '[:lower:]' <<<"$ci_log_mac")" "cat >> ~/$(printf '%q' "$log")"
-  fi || echo "the results log not reached: its lines are in this output" >&2
+    ssh "$(tr '[:upper:]' '[:lower:]' <<<"$ci_log_mac")" "cat $1 ~/$(printf '%q' "$log")"
+  fi
+}
+
+# Lines from stdin to the results log, never into a log of this Mac's
+# own. One that does not get there is said and the run goes on.
+to_log() {
+  at_log ">>" || echo "the results log not reached: its lines are in this output" >&2
+}
+
+# The results log's lines; nothing where it is not reached.
+from_log() {
+  at_log "<" 2>/dev/null || true
+}
+
+# A browser run's `== <lane>: …` lines in its output as "lane verdict
+# counts": green where the lane ran tests and none failed, red otherwise,
+# a lane that did not run (no summary) among them.
+lane_lines() {
+  local lane passed flaky failed counts
+  sed -nE 's/^== ([a-z0-9-]+): ((-?[0-9]+) passed, ([0-9]+) flaky, ([0-9]+) failed.*)$/\1 \3 \4 \5 \2/p; s/^== ([a-z0-9-]+): (did not run.*)$/\1 0 0 0 \2/p' "$1" |
+    while read -r lane passed flaky failed counts; do
+      if ((failed == 0 && passed + flaky > 0)); then
+        echo "$lane green $counts"
+      else
+        echo "$lane red $counts"
+      fi
+    done
 }
 
 # nextest's last summary in a run's output as "passed flaky failed", a
