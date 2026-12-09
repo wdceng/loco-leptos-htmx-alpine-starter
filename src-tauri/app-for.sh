@@ -9,6 +9,12 @@
 #   src-tauri/app-for.sh android <address>                a debug APK, its path
 #   src-tauri/app-for.sh ios <address>                    the Simulators' debug app, its path
 #
+# With E2E_APP_RELEASE=1, a release build in the debug one's place, as
+# only a release shows what R8 strips: Android's signed with the Mac's
+# debug key and its site on the lane's plain http (build.gradle.kts), the
+# iOS app's Release configuration for the Simulator; both with the
+# `devtools` feature, so a driver still reaches the webview.
+#
 # The site in an app: a copy of the start page with its SITE (start.js), and
 # tauri.conf.json's CSP with its connect-src, both merged over the config
 # for this build alone (the CLI's `--config`), while offline/index.html and
@@ -20,6 +26,14 @@ set -euo pipefail
 usage="usage: src-tauri/app-for.sh config apple|android <address> | android <address> | ios <address>"
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here"
+
+# The build's profile, debug or, with E2E_APP_RELEASE=1, release (above).
+profile=debug
+build_flags=(--debug)
+if [[ ${E2E_APP_RELEASE:-} == 1 ]]; then
+  profile=release
+  build_flags=(--features devtools)
+fi
 
 # The merged config for `platform` and `address`, written under target/;
 # its path printed.
@@ -68,8 +82,8 @@ case $1 in
   ios)
     (($# == 2)) || { echo "$usage" >&2; exit 2; }
     config=$(site_config apple "$2")
-    echo "== building the iOS app for $2" >&2
-    built "$here/target/app-build-ios.log" cargo tauri ios build --debug --target aarch64-sim --config "$config"
+    echo "== building the iOS app ($profile) for $2" >&2
+    built "$here/target/app-build-ios.log" cargo tauri ios build "${build_flags[@]}" --target aarch64-sim --config "$config"
     name=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["productName"])' tauri.conf.json)
     app="$here/gen/apple/build/arm64-sim/$name.app"
     [[ -d $app ]] || { echo "no app at $app" >&2; exit 1; }
@@ -89,9 +103,9 @@ case $1 in
     export NDK_HOME=${NDK_HOME:-$(find "$android_sdk/ndk" -maxdepth 1 -mindepth 1 -type d | sort | tail -1)}
     JAVA_HOME=${JAVA_HOME:-$(/usr/libexec/java_home -v 21 2>/dev/null || true)}
     export JAVA_HOME
-    echo "== building the Android app for $2" >&2
-    built "$here/target/app-build-android.log" cargo tauri android build --debug --apk --target aarch64 --config "$config"
-    apk=$(find "$here/gen/android/app/build/outputs/apk" -name '*-debug.apk' -print0 | xargs -0 ls -t | head -1)
+    echo "== building the Android app ($profile) for $2" >&2
+    built "$here/target/app-build-android.log" cargo tauri android build "${build_flags[@]}" --apk --target aarch64 --config "$config"
+    apk=$(find "$here/gen/android/app/build/outputs/apk" -name "*-$profile.apk" -print0 | xargs -0 ls -t | head -1)
     [[ -f $apk ]] || { echo "no APK under gen/android/app/build/outputs/apk" >&2; exit 1; }
     echo "$apk"
     ;;

@@ -515,6 +515,13 @@ moved to this commit and builds once Android's tests begin:
 E2E_IOS_CHECKOUT=~/Developer/oxisle-ios e2e/run.sh apps
 ```
 
+An app's lane on a release build, the tests R8 or a store's build could
+break, in `target/e2e/app-release/`:
+
+```bash
+E2E_APP_RELEASE=1 e2e/run.sh app
+```
+
 - **Each app lane starts the app twice first:** over the last green build
   (kept in `target/e2e/kept/<lane>`), then fresh. Each start is a line in
   the lane's `started.txt`; a crash fails the lane.

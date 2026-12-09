@@ -32,6 +32,12 @@ tauri-plugin-opener = "2.7.3"
 # JSON object (src/in_page.rs); already in the tree through Tauri.
 serde_json = "1.0.157"
 
+[features]
+# The app lanes' release build (app-for.sh, E2E_APP_RELEASE=1): the
+# webview's inspector on, which debug builds alone have, so a driver
+# reaches it. Never in a store's build.
+devtools = ["tauri/devtools"]
+
 [profile.release]
 # A small app that only opens a window: size over link time. The strip is
 # also what keeps the phones' library small on Android: Tauri's Gradle
