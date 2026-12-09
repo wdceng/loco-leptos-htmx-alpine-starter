@@ -68,10 +68,10 @@ inherits = "default"
 inherits = "default"
 [profile.safari-beta]
 inherits = "default"
-# The apps' lanes (e2e/run.sh).
-[profile.app]
+# The apps' lanes, named by their system (e2e/run.sh, `app_systems`).
+[profile.app-android-17]
 inherits = "default"
-[profile.app-ios]
+[profile.app-ios-27]
 inherits = "default"
-[profile.app-ipad]
+[profile.app-ipad-27]
 inherits = "default"

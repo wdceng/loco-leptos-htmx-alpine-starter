@@ -489,18 +489,22 @@ the lane's site, the boot and the app's tests, about 10 minutes with the
 builds:
 
 ```bash
-e2e/run.sh app
+e2e/run.sh app-android-17
 ```
 
 The iOS app's lanes, the iPhone's, then the iPad's, never side by side:
 
 ```bash
-e2e/run.sh app-ios
+e2e/run.sh app-ios-27
 ```
 
 ```bash
-e2e/run.sh app-ipad
+e2e/run.sh app-ipad-27
 ```
+
+- **An app's lane is named by its system:** each platform's newest alone
+  (`app_systems` in `run.sh`); a lane named for another system is refused
+  with the apps' lanes, and a new major renames its lane.
 
 The three app lanes, one after another:
 
@@ -516,10 +520,10 @@ E2E_IOS_CHECKOUT=~/Developer/oxisle-ios e2e/run.sh apps
 ```
 
 An app's lane on a release build, the tests R8 or a store's build could
-break, in `target/e2e/app-release/`:
+break, in `target/e2e/app-android-17-release/`:
 
 ```bash
-E2E_APP_RELEASE=1 e2e/run.sh app
+E2E_APP_RELEASE=1 e2e/run.sh app-android-17
 ```
 
 - **Each app lane starts the app twice first:** over the last green build
@@ -565,9 +569,9 @@ cargo test --manifest-path e2e/Cargo.toml --lib
 | `edge-beta` | 5177 | 9532 | Edge Beta |
 | `firefox-beta` | 5178 | 9533 | Firefox Developer Edition |
 | `safari-beta` | 5179 | 9534 | Safari Technology Preview |
-| `app` | 5180 | 9535 | the Android app, `android-phone-full` emulator on 5570 |
-| `app-ios` | 5182 | 9537 | the iOS app, Appium, iPhone 18 Pro Max Simulator; WebDriverAgent on 8222 |
-| `app-ipad` | 5183 | 9538 | the iOS app, Appium, iPad Pro 11-inch (M5) Simulator; WebDriverAgent on 8223 |
+| `app-android-17` | 5180 | 9535 | the Android app, Android 17, `android-phone-full` emulator on 5570 |
+| `app-ios-27` | 5182 | 9537 | the iOS app, Appium, iPhone 18 Pro Max Simulator, iOS 27.2; WebDriverAgent on 8222 |
+| `app-ipad-27` | 5183 | 9538 | the iOS app, Appium, iPad Pro 11-inch (M5) Simulator, iPadOS 27.2; WebDriverAgent on 8223 |
 
 5181 is the security scan's site (`security/scan.sh`).
 
@@ -603,8 +607,8 @@ As an islands app on this stack tests its own.
   or site header stands.
 
 **The iOS app's lanes:** the iOS app on an iPhone Simulator of its own
-(`app-ios`), and the same universal app on an iPad Simulator in the iPad's
-own layout (`app-ipad`). The debug build for the lane's site
+(`app-ios-27`), and the same universal app on an iPad Simulator in the iPad's
+own layout (`app-ipad-27`). The debug build for the lane's site
 (`src-tauri/app-for.sh ios http://localhost:5182`), installed afresh on the
 booted Simulator; Appium's XCUITest driver starts the app for each test
 (`forceAppLaunch`), the page in the app's own webview, the system's side
@@ -624,7 +628,7 @@ tests its own.
 - **The site is paused, not cut** (`kill -STOP` on the lane's
   `server.pid`, resumed whatever happens): a Simulator shares the Mac's
   network and has no airplane mode.
-- **One app lane of a platform at a time:** `app-ios` and `app-ipad` build
+- **One app lane of a platform at a time:** `app-ios-27` and `app-ipad-27` build
   into the same folder, and a lock in `target/e2e` refuses the second.
 - **WebDriverAgent on 8200 plus the lane's number** (`E2E_WDA_PORT`):
   Appium's default 8100 is the chrome lane's Mailpit.

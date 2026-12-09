@@ -1,5 +1,5 @@
-//! The iOS app's own tests, the iOS app lanes' alone (`e2e/run.sh app-ios`,
-//! then `app-ipad`, the same app on an iPad): what the app does that no
+//! The iOS app's own tests, the iOS app lanes' alone (`e2e/run.sh app-ios-27`,
+//! then `app-ipad-27`, the same app on an iPad): what the app does that no
 //! browser lane sees, its start page handing over to the site and its
 //! "Try again", another site's link and a new tab's leaving the app while
 //! the app stays on its page, and a scheme the app hands to nobody
