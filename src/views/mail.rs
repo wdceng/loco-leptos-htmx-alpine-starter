@@ -86,6 +86,23 @@ pub fn CodeFailuresMail(tries: i64, browser: String) -> impl IntoView {
     }
 }
 
+/// Wrong passwords asked again in a signed-in browser
+/// (`AuthMailer::password_failures`): how many, in which browser, and what
+/// to do if it wasn't the person.
+#[component]
+pub fn PasswordFailuresMail(tries: i64, browser: String) -> impl IntoView {
+    view! {
+        <p>
+            {format!(
+                "{tries} wrong tries in a row were typed for your account, the last a password asked again in {browser}, which is signed in to it.",
+            )}
+        </p>
+        <p>
+            "If that wasn't you, sign out every other browser and change your password on your account page."
+        </p>
+    }
+}
+
 /// A new password on the account (`AuthMailer::password_changed`): in which
 /// browser, and the way to another if it wasn't the person.
 #[component]

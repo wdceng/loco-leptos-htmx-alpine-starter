@@ -57,12 +57,13 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A browser's name, from its `User-Agent` | `label_of`, `label_from` | `src/models/sessions.rs` |
 | A sign-in's end, a session opened and its cookie handed over, after the password or its code | `open_session` | `src/controllers/login.rs` |
 | A second step after the password: the mailed code, its tries and a new one | `SignIn` (`sign_ins`, the `signin` cookie), `CodeForm`, `AuthMailer::sign_in_code` | `src/models/sign_ins.rs`, `src/controllers/login.rs`, `src/views/login.rs` |
-| What happened at the sign-in, and the account's wait after wrong codes; the person told at the fifth | `auth_events` (`record`, `code_waiting`, `code_failures`, `purge` at start), `AuthMailer::code_failures` | `src/models/auth_events.rs`, `src/controllers/login.rs` |
+| What happened at the sign-in, and the account's wait after wrong codes and passwords asked again; the person told at the fifth. The wait's one line | `auth_events` (`record`, `waiting`, `failures`, `password_try`, `purge` at start), `AuthMailer::code_failures`, `login::too_many_tries` | `src/models/auth_events.rs`, `src/controllers/login.rs` |
 | A new password, in one write with what it ends: the link's token, the other sessions, a sign-in waiting for its code, the count of wrong codes. Guarded | `Session::set_password` (`NewPassword::Set` from the mail's link, `Changed` on the account page) | `src/models/sessions.rs` |
 | The person told their password changed: the account page's or the reset link's | `AuthMailer::password_changed`, `PasswordChangedMail` | `src/mailers/auth.rs`, `src/views/mail.rs` |
 | A code drawn, two digests compared | `secret::drawn`, `secret::same` | `src/secret.rs` |
 | What a user may do; a page for one role. Another role's request is a 403, the error page's | `Role` (`users.role`, read by SQLx); the extractor `Admin`, one an app adds a role | `src/models/roles.rs`, `src/controllers/signed.rs` |
 | Asking for the password before a sensitive step, unless the person proved who they are within 15 minutes | `Session::proven`, `Session::prove` (`PROVEN_MINUTES`) | `src/models/sessions.rs` |
+| A password asked again in a session: counted per account, the wait, the owner mailed at the fifth, the session proven when right. Guarded | `Signed::confirm_password` (`Confirmed`), `AuthMailer::password_failures`, `PasswordFailuresMail` | `src/controllers/signed.rs`, `src/mailers/auth.rs`, `src/views/mail.rs` |
 | Sign up: the form, "check your mail" | `RegisterForm`, `RegisterSent`; the address `register::PATH` | `src/views/register.rs`, `src/controllers/register.rs` |
 | A forgotten password: the form that mails the reset link | `ForgotForm`, `ForgotSent`; the address `forgot::PATH` | `src/views/forgot.rs`, `src/controllers/forgot.rs` |
 | A link on its own line, the next step from a page; an auth form's ways on, under it | `LINK`; `NextSteps` | `src/views/layout.rs` |
