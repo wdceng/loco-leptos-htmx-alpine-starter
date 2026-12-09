@@ -704,6 +704,13 @@ change of mind gets a new line, and the old one moves to
   `lockf`; it reads a missing file as a held lock, so the runner looks
   for the file first. `ci/lib.sh` runs on plain bash 3.2 too, the one
   file the other projects copy whole.
+- 2026-12-09: **The runner's choices are flags, not variables:**
+  `--app`/`--no-app` in place of `CI_APP`, `--chrome none|all|<filter>`
+  (none by default: a browser change's own tests, never a lane unasked),
+  `--carried-from <hash> <why>`. A carried line only from a hash whose
+  suite the log has green, with its reason, so "no run needed" is never
+  written of a hash that was red. The lane's line is the lane's own, read
+  by `ci/lib.sh` as `e2e/full.sh` reads it.
 - 2026-12-01: **A cross-site post is refused by tower-http's `CsrfLayer`
   on every route** (`CrossSite`), in place of the `SameSite` extractor
   (2026-11-17), which read `Sec-Fetch-Site` alone: a post without it was

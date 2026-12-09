@@ -4,35 +4,65 @@
 # own copy, so a run waiting on the lock never runs a script another
 # checkout changed under it:
 #
-#   git show <hash>:ci/run.sh > /tmp/<name>-run.sh && bash /tmp/<name>-run.sh <hash> <branch>
+#   git show <hash>:ci/run.sh > /tmp/<name>-run.sh && bash /tmp/<name>-run.sh <hash> <branch> [flags]
+#
+#   --app, --no-app             the app's Rust tests run, or not; else they
+#                               run where src-tauri/ differs from
+#                               origin/main since the branch left it
+#   --chrome none|all|<filter>  the chrome lane (e2e/run.sh), its line
+#                               the lane's own; none by default
+#   --carried-from <hash> <why> no run: the suite's line carried from an
+#                               earlier hash whose suite was green, and why
 #
 # One run a checkout at a time, the next waiting on the lock. The hash and
 # main fetched from origin and the hash checked out, the hash's npm
-# packages installed, then the suite, the lint, the app's Rust tests after
-# a change in src-tauri/, and the advisories, each run whatever the one
-# before found, its output kept in target/ci/<hash>/ and its line in the
-# results log (ci/lib.sh). Every start that fails (the wrong Mac, a tool
-# missing, the lock, the checkout with changes, the fetch or the checkout,
-# npm ci) is one red `run` line, and nothing after it. CI_APP=1 or 0 runs
-# the app's tests or not; else they run where src-tauri/ differs from
-# origin/main since the branch left it. CI_LOCK_POLL is the seconds between
-# two looks at the lock (20; the tests' 1). Plain bash 3.2 too. Exits 1
-# when a line is red, 2 on a wrong call.
+# packages installed, then the suite, the lint, the app's Rust tests, the
+# advisories and the chrome lane, each run whatever the one before found,
+# its output kept in target/ci/<hash>/ and its line in the results log
+# (ci/lib.sh). Every start that fails (the wrong Mac, a tool missing, the
+# lock, the checkout with changes, the fetch or the checkout, npm ci) is
+# one red `run` line, and nothing after it. CI_LOCK_POLL is the seconds
+# between two looks at the lock (20; the tests' 1). Plain bash 3.2 too.
+# Exits 1 when a line is red or a carry is refused, 2 on a wrong call.
 set -euo pipefail
 
-hash=${1:-} branch=${2:-}
-if [[ -z $hash || -z $branch ]]; then
-  echo "usage: ci/run.sh <hash> <branch>, from its checkout" >&2
+usage() {
+  echo "usage: ci/run.sh <hash> <branch> [--app|--no-app] [--chrome none|all|<filter>] [--carried-from <hash> <why>], from its checkout" >&2
   exit 2
-fi
+}
+hash=${1:-} branch=${2:-} app='' chrome=none from='' why=''
+[[ -n $hash && -n $branch ]] || usage
+shift 2
+while (($# > 0)); do
+  case $1 in
+    --app) app=1 ;;
+    --no-app) app=0 ;;
+    --chrome)
+      [[ -n ${2:-} ]] || usage
+      chrome=$2
+      shift
+      ;;
+    --carried-from)
+      # The reason is every word after the hash, as a shell over ssh splits it.
+      from=${2:-}
+      shift 2 || usage
+      why=$*
+      [[ -n $from && -n $why ]] || usage
+      break
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
 if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
   echo "ci/run.sh: run it from its checkout, the working folder a git repo" >&2
   exit 2
 fi
 cd "$root"
 # The hash's own lib, before its checkout.
-if ! hash=$(git rev-parse -q --verify --short=8 "$hash^{commit}") || ! lib=$(git show "$hash:ci/lib.sh"); then
-  echo "ci/run.sh: ${1} is not in $root: fetch it first" >&2
+given=$hash
+if ! hash=$(git rev-parse -q --verify --short=8 "$given^{commit}") || ! lib=$(git show "$hash:ci/lib.sh"); then
+  echo "ci/run.sh: $given is not in $root: fetch it first" >&2
   exit 2
 fi
 # shellcheck source=ci/lib.sh
@@ -45,7 +75,7 @@ red=0
 line() {
   local text
   text="$(stamp) $hash $branch $1 $where $2: $3"
-  [[ $2 == green ]] || red=1
+  [[ $2 != red ]] || red=1
   echo "$text"
   echo "$text" | to_log
 }
@@ -57,6 +87,21 @@ refused() {
 }
 
 on_run_mac || refused "on $where, the runs are on $ci_run_mac (ci/lib.sh)"
+
+# A carried line: only from a hash whose suite the log has green.
+if [[ -n $from ]]; then
+  if ! carried=$(git rev-parse -q --verify --short=8 "$from^{commit}"); then
+    echo "ci/run.sh: $from is not in $root" >&2
+    exit 2
+  fi
+  if ! grep -qE "^[0-9-]+ [0-9:]+ $carried [^ ]+ suite [^ ]+ green: " <<<"$(from_log)"; then
+    echo "ci/run.sh: $carried has no green suite line in the results log: nothing to carry" >&2
+    exit 1
+  fi
+  line suite carried "from $carried, $why"
+  exit 0
+fi
+
 missing=()
 for tool in cargo cargo-nextest cargo-audit npm node bc; do
   command -v "$tool" >/dev/null || missing+=("$tool")
@@ -108,9 +153,9 @@ tested() {
   fi
 }
 
-# The app's tests run after a change in src-tauri/.
+# The app's tests run after a change in src-tauri/, or on --app.
 app_changed() {
-  case ${CI_APP:-} in
+  case $app in
     1) return 0 ;;
     0) return 1 ;;
   esac
@@ -158,6 +203,28 @@ elif [[ $last == "red: "* ]]; then
   line advisories red "${last#red: } ($out)"
 else
   line advisories red "no answer, exit $status ($out)"
+fi
+
+# The chrome lane, its whole or a filter's tests: the lane's own line,
+# a filter named in it.
+if [[ $chrome != none ]]; then
+  out=$(kept chrome)
+  status=0
+  if [[ $chrome == all ]]; then
+    e2e/run.sh chrome >"$out" 2>&1 || status=$?
+  else
+    e2e/run.sh chrome "$chrome" >"$out" 2>&1 || status=$?
+  fi
+  said=$(lane_lines "$out")
+  if [[ -z $said ]]; then
+    line chrome red "did not run, the lane said no word, exit $status ($out)"
+  fi
+  while read -r lane verdict counts; do
+    [[ -n $lane ]] || continue
+    [[ $chrome == all ]] || counts="$counts; filter $chrome"
+    [[ $verdict == green ]] || counts="$counts ($out)"
+    line "$lane" "$verdict" "$counts"
+  done <<<"$said"
 fi
 
 exit "$red"

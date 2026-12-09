@@ -63,7 +63,7 @@ trap stop INT TERM
 # `== <lane>: …` line logged green or red, then the round's line with
 # run.sh's exit, whatever the bar found.
 round() {
-  local name=$1 bar=$2 status=0 at lines lane passed flaky failed counts verdict
+  local name=$1 bar=$2 status=0 at lines lane verdict counts
   shift 2
   out=$(mktemp)
   "$@" e2e/run.sh "$bar" >"$out" 2>&1 &
@@ -78,12 +78,10 @@ round() {
   wait "$shown" 2>/dev/null || true
   shown=
   at=$(stamp)
-  # A lane that did not run (no summary) is red, as any lane that ran none.
-  lines=$(sed -nE 's/^== ([a-z0-9-]+): ((-?[0-9]+) passed, ([0-9]+) flaky, ([0-9]+) failed.*)$/\1 \3 \4 \5 \2/p; s/^== ([a-z0-9-]+): (did not run.*)$/\1 0 0 0 \2/p' "$out")
+  lines=$(lane_lines "$out")
   {
-    while read -r lane passed flaky failed counts; do
+    while read -r lane verdict counts; do
       [[ -n $lane ]] || continue
-      if ((failed == 0 && passed + flaky > 0)); then verdict=green; else verdict=red; fi
       echo "$at $hash $branch $lane $mac $verdict: $counts"
     done <<<"$lines"
     if [[ -z $lines ]]; then

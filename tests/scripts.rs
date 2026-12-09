@@ -1648,13 +1648,15 @@ fn logged(scratch: &Scratch) -> Vec<String> {
 }
 
 /// ci/run.sh's origin and its checkout: `upstream`, its `main` ci/run.sh
-/// beside ci/lib.sh, security/advisories.mjs and an accepted list, its
-/// branch `e9t1-words` one more commit that changes src-tauri/, cloned as
+/// beside ci/lib.sh, security/advisories.mjs, an accepted list and an
+/// e2e/run.sh that hands its words to the `e2e-run` stand-in, its branch
+/// `e9t1-words` one more commit that changes src-tauri/, cloned as
 /// `checkout`. The branch's hash.
 fn ci_checkout(scratch: &Scratch) -> String {
     let upstream = scratch.path().join("upstream");
     scratch.write("upstream/ci/run.sh", &read("ci/run.sh"));
     scratch.write("upstream/ci/lib.sh", &read("ci/lib.sh"));
+    scratch.executable("upstream/e2e/run.sh", "#!/bin/sh\nexec e2e-run \"$@\"\n");
     scratch.write(
         "upstream/security/advisories.mjs",
         &read("security/advisories.mjs"),
@@ -1663,10 +1665,11 @@ fn ci_checkout(scratch: &Scratch) -> String {
         "upstream/.claude/deps.md",
         "# Dependency check\n\n## Accepted advisories\n\n- GHSA-gggg-hhhh-iiii, `old-package`.\n",
     );
+    scratch.write("upstream/src-tauri/.keep", "");
     committed(&upstream);
     git(&upstream, &["branch", "-q", "-M", "main"]);
     git(&upstream, &["switch", "-q", "-c", "e9t1-words"]);
-    scratch.write("upstream/src-tauri/.keep", "");
+    scratch.write("upstream/src-tauri/.keep", "changed\n");
     git(&upstream, &["add", "."]);
     git(&upstream, &["commit", "-q", "-m", "a change of the app"]);
     git(scratch.path(), &["clone", "-q", "upstream", "checkout"]);
@@ -1677,7 +1680,7 @@ fn ci_checkout(scratch: &Scratch) -> String {
 
 /// The PATH of ci/run.sh's stand-ins: cargo and npm whose bodies are
 /// `cargo` and `npm`, the Mac an M5, ssh appending its lines to the
-/// scratch's results log; the real node and git.
+/// scratch's results log or reading it; the real node and git.
 fn ci_path(scratch: &Scratch, cargo: &str, npm: &str) -> String {
     stand_ins(
         scratch,
@@ -1687,14 +1690,20 @@ fn ci_path(scratch: &Scratch, cargo: &str, npm: &str) -> String {
             ("cargo-nextest", "exit 0"),
             ("cargo-audit", "exit 0"),
             ("sysctl", "echo 'Apple M5 Pro'"),
-            ("ssh", &format!("cat >> '{}/results.log'", scratch.str())),
+            (
+                "ssh",
+                &format!(
+                    "case \"$2\" in\n  *'>>'*) cat >> '{0}/results.log' ;;\n  *) cat '{0}/results.log' ;;\nesac",
+                    scratch.str()
+                ),
+            ),
         ],
     )
 }
 
 /// ci/run.sh as the docs launch it: the hash's own copy, by the Mac's own
-/// bash, from the checkout, `args` its words (the hash first), `env` added.
-fn ci_launch(scratch: &Scratch, args: &[&str], path: &str, env: &[(&str, &str)]) -> Output {
+/// bash, from the checkout, `args` its words (the hash first).
+fn ci_launch(scratch: &Scratch, args: &[&str], path: &str) -> Output {
     let checkout = scratch.path().join("checkout");
     let copy = scratch.write(
         "run-copy.sh",
@@ -1710,20 +1719,20 @@ fn ci_launch(scratch: &Scratch, args: &[&str], path: &str, env: &[(&str, &str)])
         .env("E2E_RESULTS_LOG", "results.log")
         .env("CI_LOCK_POLL", "1")
         .env_remove("CI_BRANCH")
-        .env_remove("CI_APP")
         .stdin(Stdio::null());
-    for (key, value) in env {
-        command.env(key, value);
-    }
     command.output().expect("the copy of ci/run.sh runs")
 }
 
-/// ci/run.sh launched at the checkout's branch, `cargo` and `npm` its
-/// stand-ins' bodies: the hash, and what the run did.
-fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, env: &[(&str, &str)]) -> (String, Output) {
+/// ci/run.sh launched at the checkout's branch with `flags`, `cargo` and
+/// `npm` its stand-ins' bodies: the hash, and what the run did.
+fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, flags: &[&str]) -> (String, Output) {
     let hash = ci_checkout(scratch);
     let path = ci_path(scratch, cargo, npm);
-    let ran = ci_launch(scratch, &[&hash, "e9t1-words"], &path, env);
+    let args: Vec<&str> = [hash.as_str(), "e9t1-words"]
+        .into_iter()
+        .chain(flags.iter().copied())
+        .collect();
+    let ran = ci_launch(scratch, &args, &path);
     (hash, ran)
 }
 
@@ -1790,7 +1799,7 @@ fn a_failed_start_is_one_red_run_line_and_nothing_after_it() {
     );
     let refused = |args: &[&str], path: &str, mac: &str, why: &str| {
         let _ = fs::remove_file(scratch.path().join("results.log"));
-        let ran = ci_launch(&scratch, args, path, &[]);
+        let ran = ci_launch(&scratch, args, path);
         assert_eq!(ran.status.code(), Some(1), "{why}: {}", stderr(&ran));
         assert_eq!(
             logged(&scratch),
@@ -1827,7 +1836,7 @@ fn a_failed_start_is_one_red_run_line_and_nothing_after_it() {
     fs::remove_file(scratch.path().join("bin/node")).expect("the stand-in");
     stand_ins(&scratch, &[("cargo-audit", "exit 0")]);
 
-    scratch.write("checkout/src-tauri/.keep", "changed\n");
+    scratch.write("checkout/src-tauri/.keep", "a change not committed\n");
     refused(
         &[&hash, "e9t1-words"],
         &path,
@@ -1856,7 +1865,7 @@ fn a_failed_start_is_one_red_run_line_and_nothing_after_it() {
     fs::set_permissions(&lock_folder, fs::Permissions::from_mode(0o755)).expect("writable");
 
     fs::remove_file(scratch.path().join("results.log")).expect("the last case's log");
-    let wrong = ci_launch(&scratch, &[&hash], &path, &[]);
+    let wrong = ci_launch(&scratch, &[&hash], &path);
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
     assert!(stderr(&wrong).contains("usage: ci/run.sh <hash> <branch>"));
     let not_fetched = Command::new("/bin/bash")
@@ -1879,11 +1888,7 @@ fn a_failed_start_is_one_red_run_line_and_nothing_after_it() {
 fn a_run_waits_on_the_lock_a_live_run_holds() {
     let scratch = Scratch::new("ci-lock");
     let hash = ci_checkout(&scratch);
-    let path = ci_path(
-        &scratch,
-        "case \"$1\" in\n  nextest) echo '     Summary [   1.000s] 1 test run: 1 passed, 0 skipped' ;;\n  audit) echo '{\"vulnerabilities\":{\"list\":[]},\"warnings\":{}}' ;;\nesac",
-        "case \"$1\" in\n  run) echo 'ℹ pass 1'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{}}' ;;\nesac",
-    );
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
     // The holder left to the system, which reaps it, so it ends and goes.
     let holder = Command::new("/bin/sh")
         .args(["-c", "sleep 2 >/dev/null 2>&1 & echo $!"])
@@ -1891,7 +1896,7 @@ fn a_run_waits_on_the_lock_a_live_run_holds() {
         .expect("a run that holds the lock");
     scratch.write("checkout/target/ci/run.pid", &stdout(&holder));
     let started = SystemTime::now();
-    let ran = ci_launch(&scratch, &[&hash, "e9t1-words"], &path, &[("CI_APP", "0")]);
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
     let waited = started.elapsed().unwrap_or_default();
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
     assert!(
@@ -1904,7 +1909,7 @@ fn a_run_waits_on_the_lock_a_live_run_holds() {
 /// The runs at a hash, red: each runs whatever the one before found; the
 /// suite's line names the test that failed, the lint's its exit, the
 /// advisories' every id no one accepted and a lock that gave no answer,
-/// each with its output's file; the app's tests left out on CI_APP=0;
+/// each with its output's file; the app's tests left out on --no-app;
 /// the run exits 1.
 #[test]
 fn a_red_run_names_what_failed_and_the_rest_still_run() {
@@ -1916,7 +1921,7 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
             "case \"$1:$4\" in\n  nextest:*) echo '{failing}'; echo '     Summary [   2.000s] 10 tests run: 9 passed, 1 failed, 0 skipped'; echo '{failing}'; exit 100 ;;\n  audit:src-tauri/Cargo.lock) echo 'error: the database could not be fetched' >&2; exit 1 ;;\n  audit:e2e/Cargo.lock) echo '{{\"vulnerabilities\":{{\"list\":[{{\"advisory\":{{\"id\":\"RUSTSEC-2026-0001\"}},\"package\":{{\"name\":\"a-crate\"}}}}]}},\"warnings\":{{}}}}'; exit 1 ;;\n  audit:*) echo '{{\"vulnerabilities\":{{\"list\":[]}},\"warnings\":{{}}}}' ;;\nesac"
         ),
         "case \"$1\" in\n  run) echo 'ℹ pass 3'; echo 'ℹ fail 1'; exit 1 ;;\n  audit) echo '{\"vulnerabilities\":{\"b-package\":{\"via\":[{\"source\":2,\"name\":\"b-package\",\"url\":\"https://github.com/advisories/GHSA-aaaa-bbbb-cccc\"}]}}}'; exit 1 ;;\nesac",
-        &[("CI_APP", "0")],
+        &["--no-app"],
     );
     assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
     let out = ci_out(&scratch, &hash);
@@ -1963,6 +1968,147 @@ fn a_failed_npm_install_stops_the_run_before_the_suite() {
         "npm's output kept by hash"
     );
     assert!(!ran_marker.exists(), "cargo ran after npm ci failed");
+}
+
+/// The cargo stand-in of a green run: the app's 2 tests, the suite's 1,
+/// no advisory.
+const GREEN_CARGO: &str = "case \"$1:$PWD\" in\n  nextest:*/src-tauri) echo '     Summary [   1.000s] 2 tests run: 2 passed, 0 skipped' ;;\n  nextest:*) echo '     Summary [   1.000s] 1 test run: 1 passed, 0 skipped' ;;\n  audit:*) echo '{\"vulnerabilities\":{\"list\":[]},\"warnings\":{}}' ;;\nesac";
+
+/// The npm stand-in of a green run: the lint's 1 test, no advisory.
+const GREEN_NPM: &str = "case \"$1\" in\n  run) echo 'ℹ pass 1'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{}}' ;;\nesac";
+
+/// The flags: `--no-app` leaves the app's tests out where src-tauri/
+/// changed, `--app` runs them where it did not; `--chrome <filter>` runs
+/// the chrome lane on it, its line the lane's own with the filter named,
+/// `--chrome all` the whole lane, a lane that says no word a red line;
+/// none by default (the other tests' lines). A flag without its value, or
+/// one it does not know, exits 2.
+#[test]
+fn the_flags_choose_the_app_and_the_chrome_lane() {
+    let scratch = Scratch::new("ci-flags");
+    let hash = ci_checkout(&scratch);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let asked = scratch.path().join("e2e-asked");
+    stand_ins(
+        &scratch,
+        &[(
+            "e2e-run",
+            &format!(
+                "echo \"$@\" > '{}'\ncase \"$2\" in\n  home) echo '== chrome: 3 passed, 0 flaky, 0 failed, 1 skipped' ;;\n  *) exit 1 ;;\nesac",
+                asked.display()
+            ),
+        )],
+    );
+    let ran = ci_launch(
+        &scratch,
+        &[&hash, "e9t1-words", "--no-app", "--chrome", "home"],
+        &path,
+    );
+    assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    assert_eq!(
+        logged(&scratch),
+        [
+            format!("{hash} e9t1-words suite M5 green: 1 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words lint M5 green: 1 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words advisories M5 green: accepted alone"),
+            format!(
+                "{hash} e9t1-words chrome M5 green: 3 passed, 0 flaky, 0 failed, 1 skipped; filter home"
+            ),
+        ]
+    );
+    assert_eq!(read(asked.to_str().expect("UTF-8")).trim(), "chrome home");
+
+    fs::remove_file(scratch.path().join("results.log")).expect("the first run's log");
+    let upstream = scratch.path().join("upstream");
+    let main = git(&upstream, &["rev-parse", "--short=8", "main"])
+        .trim()
+        .to_string();
+    let ran = ci_launch(
+        &scratch,
+        &[&main, "main", "--app", "--chrome", "all"],
+        &path,
+    );
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    let out = ci_out(&scratch, &main);
+    assert_eq!(
+        logged(&scratch),
+        [
+            format!("{main} main suite M5 green: 1 passed, 0 flaky, 0 failed"),
+            format!("{main} main lint M5 green: 1 passed, 0 flaky, 0 failed"),
+            format!("{main} main app M5 green: 2 passed, 0 flaky, 0 failed"),
+            format!("{main} main advisories M5 green: accepted alone"),
+            format!(
+                "{main} main chrome M5 red: did not run, the lane said no word, exit 1 ({out}/chrome.txt)"
+            ),
+        ]
+    );
+    assert_eq!(read(asked.to_str().expect("UTF-8")).trim(), "chrome");
+
+    for wrong in [&["--chrome"][..], &["--nope"]] {
+        let args: Vec<&str> = [main.as_str(), "main"]
+            .into_iter()
+            .chain(wrong.iter().copied())
+            .collect();
+        let refused = ci_launch(&scratch, &args, &path);
+        assert_eq!(refused.status.code(), Some(2), "{wrong:?}");
+        assert!(stderr(&refused).contains("usage: ci/run.sh"), "{wrong:?}");
+    }
+}
+
+/// `--carried-from <hash> <why>`: no run, the suite's line carried from
+/// an earlier hash whose suite the results log has green, the reason in
+/// it; refused (exit 1, no line) where the log has none; a wrong call
+/// (exit 2) without the reason.
+#[test]
+fn a_carried_line_comes_from_a_green_suite_alone() {
+    let scratch = Scratch::new("ci-carried");
+    let hash = ci_checkout(&scratch);
+    let npm_ran = scratch.path().join("npm-ran");
+    let path = ci_path(
+        &scratch,
+        "exit 0",
+        &format!("touch '{}'", npm_ran.display()),
+    );
+    let main = git(
+        &scratch.path().join("upstream"),
+        &["rev-parse", "--short=8", "main"],
+    )
+    .trim()
+    .to_string();
+    let green = format!("{main} main suite M5 green: 1 passed, 0 flaky, 0 failed");
+    scratch.write("results.log", &format!("2026-12-09 10:00 {green}\n"));
+
+    let ran = ci_launch(
+        &scratch,
+        &[
+            &hash,
+            "e9t1-words",
+            "--carried-from",
+            &main[..7],
+            "docs",
+            "only",
+        ],
+        &path,
+    );
+    assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    let carried = format!("{hash} e9t1-words suite M5 carried: from {main}, docs only");
+    assert_eq!(logged(&scratch), [green.clone(), carried.clone()]);
+    assert!(!npm_ran.exists(), "a carry ran something");
+
+    let refused = ci_launch(
+        &scratch,
+        &[&hash, "e9t1-words", "--carried-from", &hash, "docs"],
+        &path,
+    );
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("has no green suite line"));
+    let wrong = ci_launch(
+        &scratch,
+        &[&hash, "e9t1-words", "--carried-from", &main],
+        &path,
+    );
+    assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+    assert_eq!(logged(&scratch), [green, carried]);
 }
 
 /// A `bin` folder in the scratch with each `(name, body)` a shell program,
