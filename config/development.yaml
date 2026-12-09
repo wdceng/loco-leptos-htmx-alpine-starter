@@ -149,7 +149,7 @@ settings:
       img-src 'self' data:;
       font-src 'self';
       manifest-src 'self';
-      connect-src 'self' ws://localhost:3001 ws://127.0.0.1:3001;
+      connect-src 'self' ws://localhost:5159 ws://127.0.0.1:5159;
       object-src 'none';
       base-uri 'self';
       form-action 'self';
