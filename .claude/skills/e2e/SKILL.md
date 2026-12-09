@@ -37,7 +37,7 @@ caffeinate -dimsu zsh -lc "E2E_DEVICE_GAPS=\"5 5 5 5 5\" E2E_STAGGER=1 e2e/run.s
 ## Reading a run
 
 - **`run.sh` exits 0 with failed tests:** its exit code is no verdict, each lane's line is.
-- Each lane's line: `grep -hE "^== [a-z0-9-]+: " /tmp/starter-e2e-*.log` (passed, flaky, failed, skipped). Before it, "booted <lane> in N s" or "did not boot <lane>: why"; `BROKEN` for a lane whose driver stopped opening sessions.
+- Each lane's line: `grep -hE "^== [a-z0-9-]+: " /tmp/starter-e2e-*.log` (passed, flaky, failed, skipped). Before it, "booted <lane> in N s" or "did not boot <lane>: why"; `engine:` under it, what the tests ran on; `BROKEN` for a lane whose driver stopped opening sessions or whose pages stopped answering, the tests it never ran in its `not-run.txt`.
 - **Flaky is not passed:** report it with its lane; a second run of that lane alone says whether it's the test or the load.
 - `target/e2e/<lane>/`: `run.txt`, `server.log`, `driver.log`, `skipped.txt` (each skip with its reason), `failures/` (`<test>.txt` with the address and what failed, `.png`, `.html`, `.server.log`); a Simulator that would not boot: `boot-why.txt`.
 - I read the logs and report; the maintainer gets no `tail -f` or watch command.
