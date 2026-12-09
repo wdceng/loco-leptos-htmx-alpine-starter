@@ -145,8 +145,10 @@ mailer:
 
 # Database Configuration
 database:
-  # Database connection URI
-  uri: <%= get_env(name="DATABASE_URL", default="sqlite://app_test.sqlite?mode=rwc") %>
+  # Database connection URI: the tests' own variable, never DATABASE_URL,
+  # which another command may have set for its own database; this one is
+  # truncated and recreated (the maintainer's call, 2026-12-09).
+  uri: <%= get_env(name="TEST_DATABASE_URL", default="sqlite://app_test.sqlite?mode=rwc") %>
   # When enabled, the sql query will be logged.
   enable_logging: false
   # Set the timeout duration when acquiring a connection. Loco 1.3.1 adds

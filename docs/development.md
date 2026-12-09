@@ -254,8 +254,9 @@ DATABASE_URL=sqlite://app_development.sqlite cargo sqlx prepare -- --all-targets
 Commit `.sqlx/` with the change: a build whose query is missing from the
 cache fails, every build being offline.
 
-- **Never `export DATABASE_URL`.** Every config reads it, so `cargo test`
-  would run against that database and wipe it. Set it on the one command.
+- **Never `export DATABASE_URL`.** Every server's config reads it. Set it
+  on the one command. The tests read `TEST_DATABASE_URL` alone, never it,
+  so `cargo test` can't wipe that database (guarded in `tests/config.rs`).
 - **Always `-- --all-targets`.** Without it the tests' queries drop out of
   the cache.
 - **Checking against the live database** while you write a query: put

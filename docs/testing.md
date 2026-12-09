@@ -11,6 +11,14 @@ All, the usual way: faster than `cargo test`, the same tests:
 time cargo nextest run
 ```
 
+They use `app_test.sqlite` in the repo, emptied at every boot; another
+file by `TEST_DATABASE_URL` on the command, never `DATABASE_URL`, which
+the tests don't read:
+
+```bash
+TEST_DATABASE_URL="sqlite:///tmp/app-test.sqlite?mode=rwc" cargo nextest run
+```
+
 Those whose name holds a word:
 
 ```bash

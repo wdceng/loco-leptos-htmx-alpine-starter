@@ -155,6 +155,32 @@ fn load(env: &Environment) -> Config {
         .unwrap_or_else(|e| panic!("{}: not a Loco config: {e}", config_path(env).display()))
 }
 
+/// The tests' database is named by `TEST_DATABASE_URL` alone, with its own
+/// default, never by `DATABASE_URL`: the test config truncates and
+/// recreates its database, so a `DATABASE_URL` set for another command
+/// would point the tests at that file and empty it (the maintainer's call,
+/// 2026-12-09, every project the same).
+#[test]
+fn the_tests_database_is_their_own_variables() {
+    let yaml = std::fs::read_to_string(config_path(&Environment::Test)).expect("test.yaml");
+    let line = r#"uri: <%= get_env(name="TEST_DATABASE_URL", default="sqlite://app_test.sqlite?mode=rwc") %>"#;
+    assert_eq!(
+        yaml.lines().filter(|l| l.trim() == line).count(),
+        1,
+        "config/test.yaml: not `{line}`"
+    );
+    assert!(
+        !yaml
+            .lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .any(|l| l.contains(r#"name="DATABASE_URL""#)),
+        "config/test.yaml reads DATABASE_URL"
+    );
+    let database = load(&Environment::Test).database;
+    assert_eq!(database.uri, "sqlite://app_test.sqlite?mode=rwc");
+    assert!(database.dangerously_truncate && database.dangerously_recreate);
+}
+
 /// The mail secrets, which staging and production require and the dev
 /// server holds placeholders for.
 const MAIL_SECRETS: [&str; 4] = [
