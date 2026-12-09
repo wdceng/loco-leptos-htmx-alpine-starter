@@ -109,6 +109,10 @@ pub fn one_line(text: &str) -> Result<(), ValidationError> {
 pub const PASSWORD_MIN: usize = 8;
 pub const PASSWORD_MAX: usize = 128;
 
+/// A name's length in characters, the words of its rule saying both.
+pub const NAME_MIN: u64 = 2;
+pub const NAME_MAX: u64 = 100;
+
 /// Why `password` is refused, or `None` when it's long enough and not too
 /// long. Checked before anything else, so the answer says nothing about
 /// whether an account exists.
@@ -190,7 +194,11 @@ pub struct Validator {
     // welcome mail, which is sent to any address they give. One line, so
     // it can't add lines to that mail's text.
     #[validate(
-        length(min = 2, max = 100, message = "Name must be 2 to 100 characters long."),
+        length(
+            min = NAME_MIN,
+            max = NAME_MAX,
+            message = "Name must be 2 to 100 characters long."
+        ),
         custom(function = "one_line", message = "Name must be one line.")
     )]
     pub name: String,

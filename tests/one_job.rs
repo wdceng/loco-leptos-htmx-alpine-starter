@@ -6,13 +6,14 @@
 //! Comments are not read: a comment may name what the code may not do.
 //!
 //! A new guard is one `assert_one_home` call, its doc saying which break it
-//! keeps out and when it was found. Six read wider and by their own rule:
+//! keeps out and when it was found. Some read wider and by their own rule:
 //! the long files' guard, the Rust under `migration/src` and
 //! `src-tauri/src` too; the epics' ids, the repo's text; the hex colours,
 //! the stylesheet; htmx's request attributes, the island's list against
 //! the stylesheet's and htmx's own; the browser lanes, e2e/run.sh against
 //! nextest's profiles; the skills, `.claude/skills/` against
-//! docs/skills.md.
+//! docs/skills.md; the test files, tests/ against its `mod` lines and
+//! nextest's one-thread group.
 
 use std::{
     fs,
@@ -434,6 +435,43 @@ fn a_move_is_one_list_of_htmxs_request_attributes() {
     );
 }
 
+/// A move in place is the region's: `hx-boost` and `hx-target` stand on the
+/// region and the shell's head partials (views/layout.rs), `hx-push-url`
+/// is the answer's header (render.rs); a page's own boost, target or push
+/// would be a second way to move (as a sister project guards it,
+/// 2026-12-09). The request's `hx-boosted` header is another name.
+#[test]
+fn every_move_in_place_is_the_regions() {
+    for name in ["hx-boost", "hx-target", "hx-push-url"] {
+        let found = outside_home_by(&["views/layout.rs", "render.rs"], |line| {
+            names_attribute(line, name)
+        });
+        assert_none_outside(name, &found, "the region (`TO_REGION`, views/layout.rs)");
+    }
+}
+
+/// Whether `line` holds `name` whole: no letter, digit or `-` after it.
+fn names_attribute(line: &str, name: &str) -> bool {
+    line.match_indices(name).any(|(at, _)| {
+        !line[at + name.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-')
+    })
+}
+
+/// The attribute reader's own test: `hx-boosted` is another name.
+#[test]
+fn an_attribute_is_told_from_a_longer_name() {
+    assert!(names_attribute(
+        r#"custom_attribute("hx-boost:inherited", x)"#,
+        "hx-boost"
+    ));
+    assert!(names_attribute(r#"<div hx-boost="true">"#, "hx-boost"));
+    assert!(!names_attribute(
+        r#"["hx-boosted", "hx-history"]"#,
+        "hx-boost"
+    ));
+    assert!(!names_attribute("hx-target-error", "hx-target"));
+}
+
 /// Structured data is the shell's one block (`PageMeta::structured`), its
 /// text made by `json_ld`, never a page's own `<script>` (2026-11-30).
 #[test]
@@ -579,12 +617,14 @@ fn every_form_is_sent_and_refused_through_the_one_component() {
 /// A panel closes on a tap outside at the tap's end, never at its start,
 /// which also begins every scroll on a touch screen: an islands app's menu
 /// closed at `pointerdown`, its search at `pointerup`, until 2026-10-21.
+/// Never by Alpine's `.outside` in any form, which skips an element with
+/// no size (an islands app's phone menu never closed so, 2026-10-22).
 #[test]
 fn every_tap_outside_closes_at_its_end() {
     assert_one_home(
-        "pointerdown.outside",
+        ".outside",
         &[],
-        "a close at `pointerup` (docs/development.md, Gotchas)",
+        "a close at `pointerup` on the window, `$el.contains($event.target)` tested (docs/development.md, Gotchas)",
     );
 }
 
@@ -717,6 +757,45 @@ fn every_secret_is_made_and_digested_one_way() {
 #[test]
 fn every_sqlx_transaction_begins_one_way() {
     assert_one_home("pool.begin", &["sql.rs"], "`write` (src/sql.rs)");
+}
+
+/// A write that hands rows back (`RETURNING`) runs in `sql::write`'s
+/// transaction, its commit's error the caller's: on the pool, sqlx stops at
+/// the first row and drops the statement, which commits and throws a failed
+/// commit's error away, the row handed back while SQLite rolled it back
+/// (sqlx #4563, open; as an islands app on this stack, 2026-12-09).
+#[test]
+fn a_write_that_hands_rows_back_runs_in_a_transaction() {
+    let files = files();
+    assert!(
+        files.iter().any(|(_, text)| text.contains("RETURNING")),
+        "no RETURNING under src/: the check reads nothing"
+    );
+    let mut found = Vec::new();
+    for (relative, text) in files {
+        let lines: Vec<&str> = text.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            if !line.contains("RETURNING") || line.trim_start().starts_with("//") {
+                continue;
+            }
+            let fetch = lines[at..]
+                .iter()
+                .take(40)
+                .find(|later| later.contains(".fetch_") || later.contains(".execute("));
+            if !fetch.is_some_and(|fetch| fetch.contains("tx)")) {
+                found.push(format!(
+                    "src/{relative}:{}: {}",
+                    at + 1,
+                    fetch.map_or("no fetch within 40 lines", |fetch| fetch.trim())
+                ));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a RETURNING write outside a transaction; open one with `sql::write` and fetch on `&mut *tx`:\n{}",
+        found.join("\n")
+    );
 }
 
 /// Whether another site's page sent a post is decided in one place, the
@@ -1453,4 +1532,206 @@ fn no_derived_debug_prints_a_secret() {
         "a secret in a struct that derives `Debug`; write its `Debug` without it, with a test in tests/printed.rs:\n{}",
         found.join("\n")
     );
+}
+
+/// The browser's own timers are called in the `Job`'s home alone
+/// (src/islands.rs): a wait written again beside it drifted from it in an
+/// islands app on this stack (three copies, one clamping its delay; guarded
+/// there, 2026-11-20).
+#[test]
+fn the_browsers_timers_are_called_in_the_jobs_home_alone() {
+    for timer in [
+        "set_timeout_with_callback",
+        "set_interval_with_callback",
+        ".request_animation_frame(",
+    ] {
+        assert_one_home(timer, &["islands.rs"], "`Job` (src/islands.rs)");
+    }
+}
+
+/// The `mod` lines of `parent` against the test files in `folder`, and
+/// on down each module's own folder: one compiled, one commented out
+/// (`off`) or one with no line (`missing`). At tests/ itself the files are
+/// binaries of their own, so only its folders are modules.
+fn test_modules(
+    parent: &Path,
+    folder: &Path,
+    top: bool,
+    off: &mut Vec<String>,
+    missing: &mut Vec<String>,
+) {
+    let text = fs::read_to_string(parent).unwrap_or_else(|e| panic!("{}: {e}", parent.display()));
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let mut entries: Vec<PathBuf> = fs::read_dir(folder)
+        .unwrap_or_else(|e| panic!("{}: {e}", folder.display()))
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .collect();
+    entries.sort();
+    for path in entries {
+        let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        let file = if path.is_dir() {
+            path.join("mod.rs")
+        } else if !top && path.extension().is_some_and(|ext| ext == "rs") && stem != "mod" {
+            path.clone()
+        } else {
+            continue;
+        };
+        if !file.is_file() {
+            continue;
+        }
+        let named =
+            |line: &str| line == format!("mod {stem};") || line == format!("pub mod {stem};");
+        if lines.iter().any(|line| named(line)) {
+            let own = if path.is_dir() {
+                path.clone()
+            } else {
+                folder.join(stem)
+            };
+            if own.is_dir() {
+                test_modules(&file, &own, false, off, missing);
+            }
+        } else if lines.iter().any(|line| {
+            line.strip_prefix("//")
+                .is_some_and(|line| named(line.trim()))
+        }) {
+            off.push(file.display().to_string());
+        } else {
+            missing.push(file.display().to_string());
+        }
+    }
+}
+
+/// Every test file under tests/ is a module the integration binary
+/// compiles: a file with no `mod` line, or one commented out by accident,
+/// runs no test and says nothing (as the sister projects guard it,
+/// 2026-12-09; none off here).
+#[test]
+fn every_test_file_is_compiled() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let (mut off, mut missing) = (Vec::new(), Vec::new());
+    test_modules(
+        &root.join("tests/mod.rs"),
+        &root.join("tests"),
+        true,
+        &mut off,
+        &mut missing,
+    );
+    assert!(
+        missing.is_empty(),
+        "test files no `mod` line names, never compiled:\n{}",
+        missing.join("\n")
+    );
+    assert!(
+        off.is_empty(),
+        "test files switched off, their `mod` line commented out:\n{}",
+        off.join("\n")
+    );
+}
+
+/// The tests that boot the app run one at a time (.config/nextest.toml,
+/// `boots-the-app`), found by the integration binary's id, `app::mod`:
+/// tests/mod.rs under the package's name. A renamed package, a `[[test]]`
+/// target, or a test that boots the app in another file of tests/ would
+/// run them side by side on one database without a word (as the sister
+/// projects guard it, 2026-12-09).
+#[test]
+fn every_test_that_boots_the_app_is_in_the_one_thread_group() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read =
+        |path: &str| fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let runner = read(".config/nextest.toml");
+    assert!(
+        runner.contains("boots-the-app = { max-threads = 1 }"),
+        ".config/nextest.toml: the group is no longer one thread"
+    );
+    let filter = runner
+        .split("[[profile.default.overrides]]")
+        .skip(1)
+        .find(|block| block.contains("test-group = 'boots-the-app'"))
+        .and_then(|block| {
+            block
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("filter = "))
+        })
+        .unwrap_or_else(|| panic!(".config/nextest.toml: the group's filter"));
+    assert!(
+        filter.contains("binary_id(app::mod)"),
+        ".config/nextest.toml: the filter misses the integration binary: {filter}"
+    );
+    let manifest = read("Cargo.toml");
+    let package = manifest
+        .split_once("[package]")
+        .and_then(|(_, rest)| rest.split("\n[").next())
+        .unwrap_or_else(|| panic!("Cargo.toml: no [package]"));
+    assert!(
+        package.lines().any(|line| line.trim() == r#"name = "app""#),
+        "Cargo.toml: the package renamed"
+    );
+    assert!(
+        !manifest.contains("[[test]]") && !package.contains("autotests"),
+        "Cargo.toml: a test target named by hand, the binary's id no longer its file's"
+    );
+    assert!(
+        root.join("tests/mod.rs").is_file(),
+        "tests/mod.rs: the integration binary is gone"
+    );
+    let mut entries: Vec<PathBuf> = fs::read_dir(root.join("tests"))
+        .unwrap_or_else(|e| panic!("tests/: {e}"))
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .collect();
+    entries.sort();
+    let booting: Vec<String> = entries
+        .iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+        // tests/mod.rs is the group's; this file names the patterns.
+        .filter(|path| !path.ends_with("mod.rs") && !path.ends_with("one_job.rs"))
+        .flat_map(|path| {
+            let text =
+                fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            code_lines(&text)
+                .filter(|(_, line)| {
+                    ["boot_test", "request::<", "testing::request"]
+                        .iter()
+                        .any(|boots| line.contains(boots))
+                })
+                .map(|(number, line)| format!("{}:{number}: {}", path.display(), line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        booting.is_empty(),
+        "a test outside tests/mod.rs boots the app, beside the group:\n{}",
+        booting.join("\n")
+    );
+}
+
+/// The whole numbers in `words`, in their order.
+fn numbers(words: &str) -> Vec<u64> {
+    words
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|number| number.parse().ok())
+        .collect()
+}
+
+/// The rules' words say the limits the rules check, in their order: the
+/// name's are written in its `#[validate]` attribute, where no constant
+/// reaches (as an islands app on this stack checks its own, 2026-12-09).
+#[test]
+fn the_rules_words_say_the_limits() {
+    use app::{
+        hashing::Password,
+        models::users::{
+            NAME_MAX, NAME_MIN, PASSWORD_MAX, PASSWORD_MIN, name_or_email_problem, password_problem,
+        },
+    };
+    let name = name_or_email_problem("a", "someone@example.com")
+        .unwrap_or_else(|| panic!("a one-letter name passed"));
+    assert_eq!(numbers(&name), [NAME_MIN, NAME_MAX], "{name}");
+    let password = password_problem(&Password::from("short"))
+        .unwrap_or_else(|| panic!("a five-letter password passed"));
+    let limits = [PASSWORD_MIN, PASSWORD_MAX].map(|limit| limit as u64);
+    assert_eq!(numbers(&password), limits, "{password}");
+    assert_eq!(numbers("Name: 2 to 100 characters"), [2, 100]);
 }
