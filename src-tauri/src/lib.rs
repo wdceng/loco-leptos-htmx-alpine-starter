@@ -476,6 +476,27 @@ mod tests {
         );
     }
 
+    /// Android's app declares no TV launcher, Tauri's template's two lines
+    /// taken out: it is for phones and tablets alone, and no lane tests a
+    /// TV (the maintainer's call, 2026-12-09, as an islands app on this
+    /// stack has it).
+    #[test]
+    fn androids_app_declares_no_tv_launcher() {
+        let manifest = include_str!("../gen/android/app/src/main/AndroidManifest.xml");
+        for tv in [
+            "android.software.leanback",
+            "android.intent.category.LEANBACK_LAUNCHER",
+            "android.hardware.type.television",
+            "android:banner",
+        ] {
+            assert!(!manifest.contains(tv), "{tv}");
+        }
+        assert!(
+            manifest.contains(r#"<category android:name="android.intent.category.LAUNCHER" />"#),
+            "the phone's launcher stays"
+        );
+    }
+
     /// The text's size and Bold text followed in place, the page kept:
     /// `fontScale` and `fontWeightAdjustment` among the activity's
     /// `configChanges`, so Android keeps the activity, and its
