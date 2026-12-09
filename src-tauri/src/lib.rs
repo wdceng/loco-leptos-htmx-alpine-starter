@@ -535,6 +535,110 @@ mod tests {
         );
     }
 
+    /// The body of the Android activity's `override fun <name>(`, up to its
+    /// closing brace at the class's indent; empty when there is none.
+    fn activity_override(name: &str) -> &'static str {
+        let activity =
+            include_str!("../gen/android/app/src/main/java/com/example/app/MainActivity.kt");
+        activity
+            .split_once(&format!("override fun {name}("))
+            .and_then(|(_, rest)| rest.split_once("\n  }\n"))
+            .map(|(body, _)| body)
+            .unwrap_or_default()
+    }
+
+    /// Android tells the page of Bold text from its first page and at every
+    /// switch: the word on the user agent at the webview's making, and
+    /// again with the open page marked in place when it changes
+    /// (docs/decisions.md). Without either, the page stays as it was and
+    /// only an app lane would see it.
+    #[test]
+    fn android_tells_the_page_of_bold_text() {
+        assert!(
+            activity_override("onWebViewCreate").contains("userAgentString = appAgent("),
+            "onWebViewCreate sets no app agent"
+        );
+        let changed = activity_override("onConfigurationChanged");
+        for wanted in [
+            "userAgentString = appAgent(",
+            "inPage(\"boldText\", \"${bold(newConfig)}\")",
+        ] {
+            assert!(
+                changed.contains(wanted),
+                "onConfigurationChanged lacks {wanted}"
+            );
+        }
+    }
+
+    /// Back with no page left sends the app to the background, never ends
+    /// it, while a callback on hands Back to the dispatcher first: ending
+    /// it ended the process too (an islands app on this stack, the probe of
+    /// 2026-11-19). A remade activity from Tauri's template would bring
+    /// that back, seen only by an app lane.
+    #[test]
+    fn back_on_the_first_page_sends_the_app_to_the_background() {
+        let back = activity_override("onBackPressed");
+        let (dispatched, rest) = back
+            .split_once("} else {")
+            .expect("onBackPressed's two branches");
+        assert!(
+            dispatched.contains("if (onBackPressedDispatcher.hasEnabledCallbacks())")
+                && dispatched.contains("super.onBackPressed()"),
+            "{back}"
+        );
+        assert!(rest.contains("moveTaskToBack(true)"), "{back}");
+        assert!(!back.contains("finish("), "{back}");
+    }
+
+    /// A remade activity (the display size) takes its old webview off and
+    /// destroys it, whatever ended it: Tauri leaves it running, hidden, its
+    /// page loaded (tauri #16668, open; the probe of 2026-12-07).
+    #[test]
+    fn a_remade_activity_destroys_its_webview() {
+        let destroyed = activity_override("onDestroy");
+        let taken = destroyed
+            .split_once("webView?.let { view ->")
+            .map(|(_, rest)| rest)
+            .expect("onDestroy takes the webview");
+        assert!(
+            taken.contains("removeView(view)") && taken.contains("view.destroy()"),
+            "{destroyed}"
+        );
+        assert!(destroyed.contains("webView = null"), "{destroyed}");
+        assert!(
+            !destroyed
+                .lines()
+                .any(|line| line.contains("if (") && line.contains("destroy()")),
+            "the destroy is unconditional: {destroyed}"
+        );
+    }
+
+    /// The activity keeps its page and ends cleanly: the cookies written to
+    /// disk when it goes out of sight (a sign-in lost on a fast end), and
+    /// the process ended at a final end by `killProcess`, never `exit()`,
+    /// which crashed the WebView's render thread in `libhwui` 1 run in 10
+    /// (an islands app on this stack, 2026-11-19).
+    #[test]
+    fn the_activity_keeps_its_page_and_ends_cleanly() {
+        assert!(
+            activity_override("onStop").contains("CookieManager.getInstance().flush()"),
+            "onStop flushes no cookies"
+        );
+        assert!(
+            activity_override("onDestroy")
+                .contains("if (!isChangingConfigurations) Process.killProcess(Process.myPid())"),
+            "onDestroy ends no process"
+        );
+        let activity =
+            include_str!("../gen/android/app/src/main/java/com/example/app/MainActivity.kt");
+        let exits: Vec<&str> = activity
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or_default())
+            .filter(|code| code.contains("exit("))
+            .collect();
+        assert!(exits.is_empty(), "{exits:?}");
+    }
+
     /// The launch looks like the start page it opens on, by day and at
     /// night: Android's window and splash, and the iPhone's launch screen,
     /// in the start page's surface (`--surface`, offline/index.html, which
