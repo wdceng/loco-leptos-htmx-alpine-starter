@@ -19,8 +19,8 @@ ci_lane=chrome
 # shellcheck disable=SC2034 # read by ci/run.sh
 ci_app=src-tauri
 # The run Mac's checkout, under its home folder, where ci/run.sh marks
-# each hash's verdict; the remote ci/merge.sh merges on; the branch the
-# epics' branches merge into, a task's merging into its epic's first.
+# each hash's verdict; the remote ci/merge.sh merges on; the branch every
+# task's branch merges into.
 # shellcheck disable=SC2034 # read by ci/merge.sh
 ci_run_repo=Developer/oxisle-ci
 # shellcheck disable=SC2034 # read by ci/merge.sh

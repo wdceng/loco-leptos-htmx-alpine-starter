@@ -340,40 +340,29 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 
 ### Merging
 
-`ci/merge.sh` is the one way `main` and an epic's branch move: a task's
-branch into its epic's, an epic's into `main`, and the instruction
-files' (`claude-<words>`, the agent's rules written on a branch of
-their own) into `main`. From the project's repo, it prints the merge and
-its new tip:
+`ci/merge.sh` is the one way `main` moves: a task's branch
+(`e<N>t<M>…`), or the instruction files' (`claude-<words>`, the agent's
+rules written on a branch of their own), into `main`. An epic has no
+branch: it is its tasks' ids in `docs/epics.md`. From the project's
+repo, it prints the merge and its new tip:
 
 ```bash
-ci/merge.sh <hash> <source-branch> <target-branch>
+ci/merge.sh <hash> <source-branch> main
 ```
 
 - **Refused, nothing merged** (exit 1, one line why): the hash not the
-  source's tip on the remote, never run, marked red, or a branch of the
-  wrong shape (a task into `main`, into another epic; the instruction
-  files' into anything but `main`). A docs-only tip is merged on its
+  source's tip on the remote, never run, marked red, a target but
+  `main`, or a source of neither shape. A docs-only tip is merged on its
   carry (`--carried-from`, above).
-- **An epic's first task makes its branch:** an epic's branch not on
-  the remote is made there from `main`, then the task merged. A branch
-  of that name here alone is set aside where `main` holds it all, and
-  refused, its commits named, where it holds some `main` lacks.
 - **The verdicts come from the run Mac's checkout** (`ci/lib.sh`'s
   `ci_run_mac` and `ci_run_repo`): its `refs/notes/ci` fetched, from the
   folder there or over ssh, since that Mac has no GitHub login to push
-  them.
-- **An epic's tip carries its task's verdict** where its merge changed
-  nothing: its tree the task's (its second parent), as a task merged
-  into an epic that is behind it.
-- **Merged in a temporary worktree,** `--no-ff --no-edit`, the target
+  them. The hash's own mark alone.
+- **Merged in a temporary worktree,** `--no-ff --no-edit`, `main`
   pushed and read back holding the hash; exit 0 only then.
-- **Then the task's branch goes,** or the instruction files': on the
-  remote, here, and in the run Mac's checkout; the worktree removed. A
-  step that fails is said and the rest goes on. A branch checked out
-  here stays, said.
-- **An epic's branch stays** after its merge into `main`, for its next
-  task.
+- **Then the source branch goes:** on the remote, here, and in the run
+  Mac's checkout; the worktree removed. A step that fails is said and the
+  rest goes on. A branch checked out here stays, said.
 - **The values,** in `ci/lib.sh`'s block: the remote (`ci_remote`), the
   main branch (`ci_main`), the run Mac's checkout (`ci_run_repo`).
 
@@ -489,8 +478,8 @@ doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
 `ci/run.sh`'s runs at a hash, green and red, their marks, its failed
 starts, its lock, its flags and a carried line, with cargo and npm
-stand-ins, `ci/merge.sh`'s refusals and merges in scratch repos (an
-epic's branch made by its first task's), `ci/check.sh`'s checks as far
+stand-ins, `ci/merge.sh`'s refusals and merges in scratch repos,
+`ci/check.sh`'s checks as far
 as a change reaches; each script's own lines run in bash on copies; no site,
 browser or device.
 

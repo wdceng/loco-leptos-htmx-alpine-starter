@@ -13,7 +13,7 @@ Read `.claude/review.md` in the project's root before anything else: the project
 
 ## Scope
 
-- A finished task: its branch's diff against its epic's branch, or the branch it came from, and nothing else.
+- A finished task: its branch's diff against main, or the branch it came from, and nothing else.
 - The commits the maintainer names, a branch, or the whole project. Otherwise `git log --oneline -20`, and the commits since the last review's fixes; ask when the start is unclear.
 - Plus what is not committed yet: `git status --short`, `git diff`.
 - Read the diff (`git diff <base>..HEAD`), then each touched file in full around every change.
