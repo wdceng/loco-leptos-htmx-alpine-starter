@@ -55,7 +55,7 @@ export default defineConfig([
   {
     // Strict JSON: package.json, Tauri's config.
     files: ["**/*.json"],
-    ignores: [".vscode/**", ".zed/**", "jsconfig.json"],
+    ignores: [".vscode/**", ".zed/**", "jsconfig*.json"],
     plugins: { json },
     language: "json/json",
     extends: ["json/recommended"],
@@ -63,7 +63,7 @@ export default defineConfig([
   {
     // The editors' settings and TypeScript's config allow comments and
     // trailing commas.
-    files: [".vscode/*.json", ".zed/*.json", "jsconfig.json", "**/*.jsonc"],
+    files: [".vscode/*.json", ".zed/*.json", "jsconfig*.json", "**/*.jsonc"],
     plugins: { json },
     language: "json/jsonc",
     extends: ["json/recommended"],
