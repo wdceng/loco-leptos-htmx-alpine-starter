@@ -469,13 +469,14 @@ that Mac appended, from any other over ssh, never into a log of another
 Mac's own. A hand check's by hand:
 
 ```text
-2026-12-09 21:40 cd0e13a e1t2-words suite M5 green: 504 passed, 0 flaky, 0 failed
-2026-12-09 21:41 cd0e13a e1t2-words advisories M5 red: GHSA-xxxx-xxxx-xxxx (a-package)
-2026-12-09 22:05 cd0e13a e1t2-words hand bold-text pixel-10 green: the page bolder at the switch
+2026-12-09 21:40 cd0e13a4 e1t2-words suite M5 green: 504 passed, 0 flaky, 0 failed
+2026-12-09 21:41 cd0e13a4 e1t2-words advisories M5 red: GHSA-xxxx-xxxx-xxxx (a-package)
+2026-12-09 22:05 cd0e13a4 e1t2-words hand bold-text pixel-10 green: the page bolder at the switch
 ```
 
 - **The fields, in order:** the date (`date '+%Y-%m-%d %H:%M'`), the
-  hash, the branch (`-` for a hash alone), the run, where it ran, `green`
+  hash in 8 characters (`git rev-parse --short=8`), the branch (`-` for
+  a hash alone), the run, where it ran, `green`
   or `red` (`done` or `carried` where below), then a colon and what it
   counted.
 - **The run, one of:** `run` (a start that failed), `suite` (`carried`
@@ -887,11 +888,12 @@ and every line the page logged) is in `target/e2e/<lane>/failures/`.
 
 Each hand check done gets its line in the results log (The results log),
 `hand <check>` on the device it was done on, sent to the one log the way
-the runs send theirs (`ci/lib.sh`'s `to_log`; `<check>` one word,
-`<device>` the device, then what it showed):
+the runs send theirs (`ci/lib.sh`'s `to_log`; `<hash8>` the hash in 8
+characters, `<check>` one word, `<device>` the device, then what it
+showed):
 
 ```bash
-bash -c 'root=. && source ci/lib.sh && echo "$(stamp) <hash> <branch> hand <check> <device> green: <what it showed>" | to_log'
+bash -c 'root=. && source ci/lib.sh && echo "$(stamp) <hash8> <branch> hand <check> <device> green: <what it showed>" | to_log'
 ```
 
 ### Full build served locally

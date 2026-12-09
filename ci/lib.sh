@@ -87,10 +87,11 @@ from_log() {
 # counts", read from the checkout's root: green where the lane booted (its
 # target/e2e/<lane>/boot.txt says so), ran tests and none failed; red
 # where it did not boot (its summary may be the last run's), passed fewer
-# than none, or did not run (no summary). Judged on the Mac the lane ran
-# on, in its checkout: anywhere else every lane reads "did not boot".
+# than none, or did not run (no summary), the tests that failed named from
+# its target/e2e/<lane>/nextest.txt. Judged on the Mac the lane ran on, in
+# its checkout: anywhere else every lane reads "did not boot".
 lane_lines() {
-  local lane passed flaky failed counts boot_file
+  local lane passed flaky failed counts boot_file names
   sed -nE 's/^== ([a-z0-9-]+): ((-?[0-9]+) passed, ([0-9]+) flaky, ([0-9]+) failed.*)$/\1 \3 \4 \5 \2/p; s/^== ([a-z0-9-]+): (did not run.*)$/\1 0 0 0 \2/p' "$1" |
     while read -r lane passed flaky failed counts; do
       boot_file=target/e2e/$lane/boot.txt
@@ -99,9 +100,17 @@ lane_lines() {
       elif ((failed == 0 && passed >= 0 && passed + flaky > 0)); then
         echo "$lane green $counts"
       else
-        echo "$lane red $counts"
+        names=$(failed_names "target/e2e/$lane/nextest.txt")
+        echo "$lane red $counts${names:+; $names}"
       fi
     done
+}
+
+# The tests a nextest output names as failed after its summary (FAIL,
+# TIMEOUT, a signal), comma-joined; nothing where there are none.
+failed_names() {
+  sed -n '/^ *Summary \[/,$p' "$1" 2>/dev/null |
+    sed -nE 's/^ *(FAIL|TIMEOUT|SIG[A-Z]+) \[[^]]*\] (\([^)]*\) )?//p' | sort -u | paste -sd, - || true
 }
 
 # nextest's last summary in a run's output as "passed flaky failed", a
