@@ -6,7 +6,8 @@ Node 24+ runs the checks: the suite itself, whose Alpine test parses every
 expression with Alpine's own CSP build (`tests/js/alpine.mjs`), the lint of
 the stylesheet and of `public/js/` (`npm run lint`), and
 `src-tauri/links.sh`, which reads the app's page with Node's WebSocket.
-`npm ci` once, before `cargo test`.
+`npm ci` once, before `cargo test`; npm 11.20+, which holds `.npmrc`'s
+two weeks.
 
 Install commands are each tool's own. Your package manager works too.
 
@@ -520,14 +521,20 @@ When (`docs/decisions.md`, Working):
   SDK (emulator, images, platform tools), Xcode and its Simulators;
   WebDriverAgent built again after Xcode (Browsers, the iOS app's lanes).
 - **A release at least two weeks old.** A newer one waits for next month.
-  For the crates cargo holds it (`.cargo/config.toml`, cargo 1.100+).
-  npm has no such rule: a package under two weeks old is held by
-  `overrides` in `package.json`, dropped once it qualifies.
+  For the crates cargo holds it (`.cargo/config.toml`, cargo 1.100+),
+  for npm's packages npm (`.npmrc`, `min-release-age`, npm 11.20+).
 - **Security fixes at once**, outside the month: a crate's advisory, macOS.
   A crate's fix under two weeks old lifts cargo's rule on its one command:
 
   ```bash
   CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE=0 cargo update -p <crate> --precise <version>
+  ```
+
+  An npm package's fix under two weeks old, within its dependants'
+  ranges, the same way:
+
+  ```bash
+  npm update <package> --min-release-age=0
   ```
 
 - **A full `cargo update` fails while a `Cargo.toml` requirement is under
