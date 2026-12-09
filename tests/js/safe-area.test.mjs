@@ -69,6 +69,12 @@ test("a page short of the glass is marked none", () => {
   assert.equal(page({ angle: 90, width: 724, height: 390 }).mark(), "none");
 });
 
+test("the glass is reached within 2 px of the screen's long side, no further", () => {
+  assert.equal(page({ angle: 90, width: 842, height: 390 }).mark(), "left");
+  assert.equal(page({ angle: 270, width: 842, height: 390 }).mark(), "right");
+  assert.equal(page({ angle: 90, width: 841, height: 390 }).mark(), "none");
+});
+
 test("a page on its side by its shape, the angle not there yet, is marked none or nothing", () => {
   assert.equal(page({ angle: 0, width: 844, height: 390 }).mark(), undefined);
   assert.equal(page({ angle: 0, width: 724, height: 390 }).mark(), "none");
