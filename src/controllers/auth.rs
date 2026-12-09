@@ -8,6 +8,7 @@
 
 use crate::{
     app::stored,
+    hashing::Password,
     mailers::auth::AuthMailer,
     middleware::rate_limit::AuthLimit,
     models::{
@@ -26,10 +27,17 @@ pub struct ForgotParams {
     pub email: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+/// Never serialised; neither the token nor the password prints.
+#[derive(Deserialize)]
 pub struct ResetParams {
     pub token: String,
-    pub password: String,
+    pub password: Password,
+}
+
+impl std::fmt::Debug for ResetParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResetParams").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]

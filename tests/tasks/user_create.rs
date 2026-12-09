@@ -182,7 +182,7 @@ async fn without_a_password_a_link_is_given_and_no_mail_sent() {
     assert!(user.reset_sent_at.is_some());
     for guess in ["", "first@example.com", "First Admin", "securepassword"] {
         assert!(
-            !user.verify_password(guess).await,
+            !user.verify_password(&guess.into()).await,
             "a password nobody knows: {guess}"
         );
     }

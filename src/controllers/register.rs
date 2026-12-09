@@ -22,6 +22,7 @@ use serde::Deserialize;
 
 use crate::{
     controllers::signed::Guest,
+    hashing::Password,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::users::{self, RegisterParams, sign_up_problem},
@@ -44,7 +45,7 @@ pub struct Submitted {
     #[serde(default)]
     pub email: String,
     #[serde(default)]
-    pub password: String,
+    pub password: Password,
 }
 
 fn meta() -> PageMeta {

@@ -28,10 +28,21 @@ use crate::{
 
 /// The signed-in user and their session, a handler's proof that someone
 /// is signed in.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Signed {
     pub user: users::Model,
     pub session: Session,
+}
+
+/// The user's and the session's ids alone: the user's row holds the
+/// password's hash and the links' tokens.
+impl std::fmt::Debug for Signed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Signed")
+            .field("user", &self.user.id)
+            .field("session", &self.session.id)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The user `headers`' cookie signs in, if any: a live session

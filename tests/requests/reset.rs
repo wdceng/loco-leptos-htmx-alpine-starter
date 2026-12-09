@@ -263,7 +263,10 @@ async fn another_sites_post_changes_no_password() {
             Some(app::secret::digest(&token)),
             "the link still unspent"
         );
-        assert!(kept.verify_password(PASSWORD).await, "the old password");
+        assert!(
+            kept.verify_password(&PASSWORD.into()).await,
+            "the old password"
+        );
     })
     .await;
 }

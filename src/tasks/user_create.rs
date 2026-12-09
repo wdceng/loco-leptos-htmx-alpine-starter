@@ -2,6 +2,7 @@ use loco_rs::{config::WorkerMode, prelude::*};
 
 use crate::{
     controllers::{forgot, verify},
+    hashing::Password,
     mailers::auth::AuthMailer,
     models::{
         _entities::users,
@@ -50,7 +51,7 @@ pub async fn create(app_context: &AppContext, vars: &task::Vars) -> Result<Vec<S
     // and the task prints a one-time link to set one, so no password is
     // typed on the command line, kept in its history (as an islands app
     // on this stack makes its first admin).
-    let password = vars.cli_arg("password").ok();
+    let password = vars.cli_arg("password").ok().map(Password::from);
     // Optional: `role:admin` makes the first admin; a sign-up is a
     // member (src/models/roles.rs).
     let role = match vars.cli_arg("role") {
@@ -69,15 +70,17 @@ pub async fn create(app_context: &AppContext, vars: &task::Vars) -> Result<Vec<S
     }
     // The same rules as the register route.
     if let Some(problem) = password
+        .as_ref()
         .and_then(password_problem)
         .or_else(|| name_or_email_problem(name, email))
     {
         return Err(Error::string(&problem));
     }
+    let typed = password.is_some();
 
     let register_params = RegisterParams {
         email: email.to_owned(),
-        password: password.map_or_else(secret::fresh, str::to_owned),
+        password: password.unwrap_or_else(|| Password::from(secret::fresh())),
         name: name.to_owned(),
     };
 
@@ -106,7 +109,7 @@ pub async fn create(app_context: &AppContext, vars: &task::Vars) -> Result<Vec<S
         .await
         .map_err(|err| Error::string(&format!("Failed to give the role. err: {err}")))?;
 
-    let (user, link) = if password.is_some() {
+    let (user, link) = if typed {
         (welcomed(app_context, user, &user_pid).await?, None)
     } else {
         let (user, token) = given_a_link(app_context, user, &user_pid).await?;
