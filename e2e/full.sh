@@ -12,8 +12,9 @@
 #          desktop browsers at once              android-tablet
 #   2      low: iphone-low, ipad-air-low,        low: android-low, then
 #          firefox-low, chrome-low               android-tablet-low
-#   3      beta: the four at once                apps: app, then app-ios,
-#                                                then app-ipad
+#   3      beta: the four at once                apps: app-android-17,
+#                                                then app-ios-27, then
+#                                                app-ipad-27
 #
 # The halves are run.sh's (E2E_HALF). Run in a checkout of its own at the
 # commit to test (the test machine's `<project>-ci`, the development Mac's

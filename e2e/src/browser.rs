@@ -30,10 +30,10 @@ pub enum Browser {
     /// The iOS app on an iPhone Simulator of its own, through Appium's
     /// XCUITest driver: the app's webview its web context, the system's
     /// side (the home screen, Safari on top) its native one
-    /// (e2e/src/appium.rs). The `app-ios` lane's alone (e2e/tests/app_ios.rs).
+    /// (e2e/src/appium.rs). The `app-ios-27` lane's alone (e2e/tests/app_ios.rs).
     IphoneApp,
     /// The same universal app on an iPad Simulator of its own, in the
-    /// iPad's own layout: the `app-ipad` lane's alone, the same tests.
+    /// iPad's own layout: the `app-ipad-27` lane's alone, the same tests.
     IpadApp,
 }
 
@@ -53,12 +53,21 @@ impl Browser {
     /// `iphone-low`…) is its top lane's browser on the oldest version the
     /// site supports, a beta lane (`chrome-beta`…) on the browser's next
     /// release (docs/testing.md): the same browser to the tests, another
-    /// binary or device to `run.sh`.
+    /// binary or device to `run.sh`. An app's lane is named by its
+    /// system's major version (`app-ios-27`), its platform's to the tests.
     pub(crate) fn from_name(name: &str) -> Self {
         let top = name
             .strip_suffix("-low")
             .or_else(|| name.strip_suffix("-beta"))
             .unwrap_or(name);
+        let top = match top.rsplit_once('-') {
+            Some((app, system))
+                if app.starts_with("app-") && system.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                app
+            }
+            _ => top,
+        };
         match top {
             "chrome" => Self::Chrome,
             "edge" => Self::Edge,
@@ -68,7 +77,7 @@ impl Browser {
             "ipad-air" => Self::IpadAir,
             "android" => Self::Android,
             "android-tablet" => Self::AndroidTablet,
-            "app" => Self::App,
+            "app-android" => Self::App,
             "app-ios" => Self::IphoneApp,
             "app-ipad" => Self::IpadApp,
             other => panic!("unknown browser {other}: run the browser tests with e2e/run.sh"),
@@ -317,9 +326,9 @@ mod tests {
     /// Simulator, the iPad in its own middle layout.
     #[test]
     fn the_ios_app_lanes_are_the_ios_app() {
-        assert_eq!(Browser::from_name("app-ios"), Browser::IphoneApp);
-        assert_eq!(Browser::from_name("app-ipad"), Browser::IpadApp);
-        assert_eq!(Browser::from_name("app"), Browser::App);
+        assert_eq!(Browser::from_name("app-ios-27"), Browser::IphoneApp);
+        assert_eq!(Browser::from_name("app-ipad-27"), Browser::IpadApp);
+        assert_eq!(Browser::from_name("app-android-17"), Browser::App);
         for app in [Browser::App, Browser::IphoneApp, Browser::IpadApp] {
             assert!(app.is_app(), "{app:?} an app");
         }

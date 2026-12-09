@@ -213,6 +213,10 @@ fn an_unknown_lane_is_refused_before_the_build() {
         "app-ios-low",
         "app-ipad-beta",
         "app-iphone",
+        "app",
+        "app-ios",
+        "app-ipad",
+        "app-ios-27-low",
     ] {
         let refused = Command::new(bash())
             .arg(scratch.path().join("e2e/run.sh"))
@@ -230,6 +234,43 @@ fn an_unknown_lane_is_refused_before_the_build() {
         );
         assert!(
             stderr(&refused).contains(&format!("unknown browser: {lane}")),
+            "{lane}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            !scratch.path().join("target").exists(),
+            "{lane}: something started before the refusal"
+        );
+    }
+}
+
+/// An app's lane named for a system other than its platform's newest
+/// (`app_systems`) stops with exit 2 and the apps' lanes, before anything
+/// is built or started: an older system is tested again only at go-live.
+#[test]
+fn an_app_lane_on_another_system_is_refused_with_the_apps_lanes() {
+    let scratch = Scratch::new("app-system");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    for lane in ["app-android-16", "app-ios-26", "app-ipad-28"] {
+        let refused = Command::new(bash())
+            .arg(scratch.path().join("e2e/run.sh"))
+            .arg(lane)
+            .env_remove("E2E_LANES")
+            .env_remove("E2E_HALF")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the copy of run.sh runs");
+        assert_eq!(
+            refused.status.code(),
+            Some(2),
+            "{lane}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            stderr(&refused).contains(&format!(
+                "no lane {lane}: the apps' lanes are app-android-17 app-ios-27 app-ipad-27"
+            )),
             "{lane}: {}",
             stderr(&refused)
         );
@@ -423,7 +464,7 @@ fn a_second_app_lane_of_a_platform_is_refused_at_its_lock() {
     fs::create_dir_all(&lock).unwrap_or_else(|e| panic!("{}: {e}", lock.display()));
     let refused = Command::new(bash())
         .arg(scratch.path().join("e2e/run.sh"))
-        .arg("app")
+        .arg("app-android-17")
         .env("E2E_BUILT", "1")
         .env_remove("E2E_LANES")
         .env_remove("E2E_HALF")
@@ -440,7 +481,7 @@ fn a_second_app_lane_of_a_platform_is_refused_at_its_lock() {
         lock.is_dir(),
         "the refused run took another run's lock away"
     );
-    let lane = scratch.path().join("target/e2e/app");
+    let lane = scratch.path().join("target/e2e/app-android-17");
     for started in ["server.log", "server.pid", "mailpit.db", "driver.log"] {
         assert!(
             !lane.join(started).exists(),
@@ -479,7 +520,7 @@ fn the_ipads_app_lane_is_refused_while_the_iphones_holds_the_lock() {
     fs::create_dir_all(&lock).unwrap_or_else(|e| panic!("{}: {e}", lock.display()));
     let refused = Command::new(bash())
         .arg(scratch.path().join("e2e/run.sh"))
-        .arg("app-ipad")
+        .arg("app-ipad-27")
         // Past a lock check that failed, no real Simulator to boot.
         .env("E2E_IPAD_APP", "no such Simulator")
         .env("E2E_BUILT", "1")
@@ -574,7 +615,7 @@ fn a_familys_own_watcher_is_no_lane_beside_its_lane() {
          if [[ $1 == apps ]]; then\n\
          \x20 ( for _ in $(seq 50); do sleep 0.1; done ) &\n\
          \x20 watcher=$!\n\
-         \x20 bash \"$0\" app\n\
+         \x20 bash \"$0\" app-android-17\n\
          \x20 kill \"$watcher\" 2>/dev/null\n\
          \x20 exit 0\n\
          fi\n\
@@ -599,10 +640,14 @@ fn an_app_lane_runs_alone() {
     for (running, started, said) in [
         (
             "chrome",
-            "app-ios",
+            "app-ios-27",
             "no app lane beside other lanes: chrome",
         ),
-        ("app", "chrome", "no lane beside an app lane: app"),
+        (
+            "app-android-17",
+            "chrome",
+            "no lane beside an app lane: app-android-17",
+        ),
     ] {
         let scratch = Scratch::new(&format!("alone-{started}"));
         scratch.write("e2e/run.sh", &read("e2e/run.sh"));
@@ -688,7 +733,7 @@ fn the_apps_bars_second_checkout_is_clean_and_its_own_or_refused() {
             "{checkout}: {}",
             stderr(&refused)
         );
-        assert_nothing_started(&scratch, "app", checkout);
+        assert_nothing_started(&scratch, "app-android-17", checkout);
     }
 }
 
@@ -951,7 +996,9 @@ fn run_sh_lanes() -> Vec<String> {
             let (name, rest) = line.trim().split_once(") n=")?;
             let number = rest.strip_suffix(" ;;")?;
             (number.parse::<u32>().is_ok()
-                && name.chars().all(|c| c.is_ascii_lowercase() || c == '-'))
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
             .then(|| name.to_string())
         })
         .collect()
@@ -1085,7 +1132,7 @@ fn the_bars_hold_every_lane_once() {
     let apps = sorted(
         lanes
             .iter()
-            .filter(|lane| *lane == "app" || lane.starts_with("app-"))
+            .filter(|lane| lane.starts_with("app-"))
             .cloned()
             .collect(),
     );
@@ -1121,7 +1168,35 @@ fn the_bars_hold_every_lane_once() {
         "main then tablets"
     );
     assert_eq!(sorted(array("all_at_once")), top, "all at once");
-    assert_eq!(sorted(array("apps")), apps, "the apps");
+    assert_eq!(sorted(app_lanes()), apps, "the apps");
+    assert!(
+        read("e2e/run.sh").contains("read -ra apps <<<\"$app_lanes\""),
+        "run.sh's apps bar is not the systems' table's lanes"
+    );
+}
+
+/// The apps' lanes as run.sh's systems' table names them: each platform's
+/// lane and its system's major (`app-ios-27`).
+fn app_lanes() -> Vec<String> {
+    let text = read("e2e/run.sh");
+    let table = text
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("declare -A app_systems=(")?
+                .strip_suffix(')')
+        })
+        .expect("run.sh: no `declare -A app_systems=(…)`");
+    table
+        .split_whitespace()
+        .map(|pair| {
+            let (platform, system) = pair
+                .strip_prefix('[')
+                .and_then(|rest| rest.split_once("]="))
+                .unwrap_or_else(|| panic!("run.sh: {pair} is no system"));
+            let major = system.split('.').next().unwrap_or(system);
+            format!("{platform}-{major}")
+        })
+        .collect()
 }
 
 /// An open Safari stops Safari's lane with why, before its port check and
@@ -1262,9 +1337,9 @@ fn a_lanes_summary_names_a_test_that_failed_both_tries() {
   TRY 2 TIMEOUT [ 300.000s] (2/2) app-e2e::e2e app::a_slow_page
 error: test run failed
 ";
-    let said = summary(&scratch, "app", output);
+    let said = summary(&scratch, "app-android-17", output);
     assert!(
-        said.starts_with("== app: 1 passed, 0 flaky, 2 failed, 0 skipped"),
+        said.starts_with("== app-android-17: 1 passed, 0 flaky, 2 failed, 0 skipped"),
         "{said}"
     );
     for failed in ["app::the_start_page", "app::a_slow_page"] {
@@ -1279,20 +1354,24 @@ error: test run failed
 #[test]
 fn a_refused_lane_shows_none_of_the_last_runs_tests() {
     let scratch = Scratch::new("summary-stale");
-    let out = scratch.write("app/nextest.txt", NEXTEST_OUTPUT);
-    scratch.write("app/skipped.txt", "moves::a: no hover\n");
+    let out = scratch.write("app-android-17/nextest.txt", NEXTEST_OUTPUT);
+    scratch.write("app-android-17/skipped.txt", "moves::a: no hover\n");
     let said = run(
         &format!(
             "e2e=$3\n{}\n{}\nfresh_lane \"$1\"\nsummary \"$1\" \"$2\"",
             function("e2e/run.sh", "fresh_lane"),
             function("e2e/run.sh", "summary")
         ),
-        &["app", out.to_str().expect("UTF-8"), scratch.str()],
+        &[
+            "app-android-17",
+            out.to_str().expect("UTF-8"),
+            scratch.str(),
+        ],
         &[],
     );
     assert!(said.status.success(), "{}", stderr(&said));
     assert!(
-        stdout(&said).starts_with("== app: did not run, nextest left no summary"),
+        stdout(&said).starts_with("== app-android-17: did not run, nextest left no summary"),
         "{}",
         stdout(&said)
     );

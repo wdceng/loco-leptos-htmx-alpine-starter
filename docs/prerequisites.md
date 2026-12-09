@@ -224,7 +224,8 @@ M=145 && V=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/la
 ### The iOS app's lanes
 
 Appium and its XCUITest driver, which drive the iOS app on its Simulators
-(`e2e/run.sh app-ios`, `app-ipad`; safaridriver drives Safari alone):
+(`e2e/run.sh app-ios-27`, `app-ipad-27`, each on iOS 27.2's Simulator
+runtime, the newest; safaridriver drives Safari alone):
 
 ```bash
 npm install -g appium@3.9.0 && appium driver install xcuitest@12.22.8
@@ -458,7 +459,8 @@ sed -i '' -e 's/^hw.ramSize=.*/hw.ramSize=4G/' -e 's/^hw.lcd.width=.*/hw.lcd.wid
 ```
 
 The app's pictures' own pair (`src-tauri/screens.sh`), at full density so
-a camera cutout is its real size:
+a camera cutout is its real size; `android-phone-full` is the
+`app-android-17` lane's too, on Android 17, the newest:
 
 ```bash
 echo no | avdmanager create avd -n android-phone-full -k "system-images;android-37.0;google_apis_playstore;arm64-v8a" -d pixel_10 && echo no | avdmanager create avd -n android-tablet-full -k "system-images;android-37.0;google_apis_playstore;arm64-v8a" -d pixel_tablet && sed -i '' 's/^hw.ramSize=.*/hw.ramSize=4G/' ~/.android/avd/android-tablet-full.avd/config.ini

@@ -7,7 +7,7 @@
 #   e2e/run.sh desktop|phones|tablets|main|high|all [cargo nextest's filter and flags]
 #   e2e/run.sh chrome-low|firefox-low|iphone-low|ipad-air-low|android-low|android-tablet-low|low [...]
 #   e2e/run.sh chrome-beta|edge-beta|firefox-beta|safari-beta|beta [...]
-#   e2e/run.sh app|app-ios|app-ipad [cargo nextest's filter and flags]
+#   e2e/run.sh app-android-17|app-ios-27|app-ipad-27 [cargo nextest's filter and flags]
 #   e2e/run.sh apps (the three, one after another) [...]
 #
 # Builds the site into target/e2e (its own target folder and site, so the
@@ -61,14 +61,16 @@
 #   safari-beta         5179  9534  Safari Technology Preview
 #
 # The apps' lanes, each app a debug build for the lane's site
-# (src-tauri/app-for.sh). `app`, the Android app on the Play image's
+# (src-tauri/app-for.sh), each on its platform's newest system alone, the
+# lane named by its major (`app_systems` below; a new major renames its
+# lane). `app-android-17`, the Android app on the Play image's
 # emulator, its webview driven by the chromedriver of the webview's own
 # version, which attaches to the running app; the system's side (what
-# Android shows on top, its Back) through adb. `app-ios`, the iOS app on an
+# Android shows on top, its Back) through adb. `app-ios-27`, the iOS app on an
 # iPhone Simulator of its own (E2E_IPHONE_APP), driven by Appium's XCUITest
 # driver, which starts it: its webview the page's context, the system's
 # side (the home screen, Safari on top) the native one, WebDriverAgent on
-# 8200 and the lane's number (E2E_WDA_PORT). `app-ipad`, the same universal
+# 8200 and the lane's number (E2E_WDA_PORT). `app-ipad-27`, the same universal
 # app on an iPad Simulator of its own (E2E_IPAD_APP), in the iPad's own
 # layout, the same tests. Each runs the boot test and its app's own tests
 # alone (e2e/tests/app.rs, app_ios.rs), which every other lane leaves out;
@@ -79,12 +81,12 @@
 # R8 or a store's build could break alone, in target/e2e/<lane>-release/;
 # run only when the maintainer calls the app lanes.
 #
-#   app                 5180  9535  the Android app, android-phone-full, emulator 5570
-#   app-ios             5182  9537  the iOS app, Appium, iPhone 18 Pro Max Simulator
-#   app-ipad            5183  9538  the iOS app, Appium, iPad Pro 11-inch (M5) Simulator
+#   app-android-17      5180  9535  the Android app, android-phone-full, emulator 5570
+#   app-ios-27          5182  9537  the iOS app, Appium, iPhone 18 Pro Max Simulator
+#   app-ipad-27         5183  9538  the iOS app, Appium, iPad Pro 11-inch (M5) Simulator
 #
 # 5181 is the scan's site (security/scan.sh). One app lane of a platform at
-# a time: app-ios and app-ipad build into the same folder
+# a time: app-ios-27 and app-ipad-27 build into the same folder
 # (src-tauri/app-for.sh), and a lock in target/e2e refuses the second.
 #
 # Chrome for Testing and the drivers in E2E_BETA (~/Library/Caches/e2e-beta):
@@ -140,7 +142,7 @@ set -euo pipefail
 # stack, 2026-11-24). The Mac's cap for a process is kern.maxfilesperproc.
 ulimit -n 65536 2>/dev/null || ulimit -n "$(sysctl -n kern.maxfilesperproc)" 2>/dev/null || true
 
-browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad-air|android|android-tablet|desktop|phones|tablets|main|high|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta, an app's lane (app, app-ios, app-ipad) or apps [cargo nextest arguments]"}
+browser=${1:?"usage: e2e/run.sh chrome|edge|firefox|safari|iphone|ipad-air|android|android-tablet|desktop|phones|tablets|main|high|all, a low-bar lane (the name and -low) or low, a beta lane (a desktop browser's name and -beta) or beta, an app's lane (app-android-17, app-ios-27, app-ipad-27) or apps [cargo nextest arguments]"}
 shift
 # A full run's half (e2e/full.sh): `test` or `dev`, of `high` (`all`) or
 # `low` alone, never beside E2E_LANES, which would win silently; anything
@@ -169,6 +171,24 @@ export -n E2E_HALF 2>/dev/null || true
 # name.
 kind=${browser%-low}
 kind=${kind%-beta}
+# An app's lane named by its system's major version (`app-ios-27`), `kind`
+# its platform's lane with no number (`app-ios`).
+app_system=
+if [[ $kind =~ ^(app-android|app-ios|app-ipad)-([0-9]+)$ ]]; then
+  kind=${BASH_REMATCH[1]}
+  app_system=${BASH_REMATCH[2]}
+fi
+# The system each app's lane runs on, its platform's newest alone (the
+# maintainer's call, 2026-12-09, as a sister project has them), the iOS
+# Simulators' its runtime; the lane named by its major. A new major changes
+# it here, in the ports' and the devices' `case` below, in
+# e2e/.config/nextest.toml's profiles and in tests/scripts.rs.
+declare -A app_systems=([app-android]=17 [app-ios]=27.2 [app-ipad]=27.2)
+app_lanes="app-android-${app_systems[app-android]%%.*} app-ios-${app_systems[app-ios]%%.*} app-ipad-${app_systems[app-ipad]%%.*}"
+if [[ -n $app_system && $app_system != "${app_systems[$kind]%%.*}" ]]; then
+  echo "no lane $browser: the apps' lanes are $app_lanes, each on its platform's newest system" >&2
+  exit 2
+fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -190,7 +210,7 @@ low_main=(android-low iphone-low firefox-low chrome-low)
 low_tablets=(android-tablet-low ipad-air-low)
 beta=(firefox-beta safari-beta chrome-beta edge-beta)
 # The apps' lanes, one at a time: an app's lane runs alone.
-apps=(app app-ios app-ipad)
+read -ra apps <<<"$app_lanes"
 # A full run's halves (E2E_HALF): the test machine's side by side, no
 # emulator among them; the development Mac's emulators one at a time.
 test_high=(iphone ipad-air firefox safari chrome edge)
@@ -241,7 +261,7 @@ in_time() {
 # Whether a lane starts a device, a Simulator or an emulator.
 is_device() {
   local twin=${1%-low}
-  [[ $twin == iphone || $twin == ipad-air || $twin == android || $twin == android-tablet || $twin == app || $twin == app-ios || $twin == app-ipad ]]
+  [[ $twin == iphone || $twin == ipad-air || $twin == android || $twin == android-tablet || $twin =~ ^app-(android|ios|ipad)-[0-9]+$ ]]
 }
 
 # A lane's last results taken away before a family starts it, so a lane
@@ -381,11 +401,12 @@ family() {
 # other devices stopped answering its driver, and a Safari lane's restart
 # of the Simulators would take an app lane's down with it.
 running=$(lanes_running)
-if [[ $browser =~ ^(app|app-ios|app-ipad|apps)$ && -n $running ]]; then
+app_lane='^(apps|app-(android|ios|ipad)-[0-9]+)$'
+if [[ $browser =~ $app_lane && -n $running ]]; then
   echo "no app lane beside other lanes: $(echo "$running" | sort -u | tr '\n' ' ')running in this repo; an app's lane runs alone" >&2
   exit 1
 fi
-if [[ ! $browser =~ ^(app|app-ios|app-ipad|apps)$ ]] && grep -qE '^(app|app-ios|app-ipad|apps)$' <<<"$running"; then
+if [[ ! $browser =~ $app_lane ]] && grep -qE "$app_lane" <<<"$running"; then
   echo "no lane beside an app lane: $(grep -E '^app' <<<"$running" | sort -u | tr '\n' ' ')running in this repo; it runs alone" >&2
   exit 1
 fi
@@ -407,17 +428,18 @@ if [[ $browser == apps && -n ${E2E_IOS_CHECKOUT:-} ]]; then
   git -C "$beside" checkout -q --force --detach "$(git rev-parse HEAD)"
   build
   failed=0
-  fresh_lane app
-  mkdir -p "$e2e/app"
+  android=${apps[0]}
+  fresh_lane "$android"
+  mkdir -p "$e2e/$android"
   since=$(mktemp)
-  E2E_BUILT=1 "$self" app "$@" >"$e2e/app/run.txt" 2>&1 &
+  E2E_BUILT=1 "$self" "$android" "$@" >"$e2e/$android/run.txt" 2>&1 &
   android_pid=$!
   ios_pid=
   # A stop ends both lanes, each by its own stop.
   trap 'kill -TERM "$android_pid" $ios_pid 2>/dev/null; exit 130' INT TERM
-  until [[ $e2e/app/nextest.txt -nt $since ]] || ! kill -0 "$android_pid" 2>/dev/null; do sleep 5; done
+  until [[ $e2e/$android/nextest.txt -nt $since ]] || ! kill -0 "$android_pid" 2>/dev/null; do sleep 5; done
   rm -f "$since"
-  for each in app-ios app-ipad; do
+  for each in "${apps[@]:1}"; do
     # `exec`, so the pid stopped is the lane's own, not a subshell's.
     (cd "$beside" && exec "$beside/e2e/run.sh" "$each" "$@") &
     ios_pid=$!
@@ -426,9 +448,9 @@ if [[ $browser == apps && -n ${E2E_IOS_CHECKOUT:-} ]]; then
   ios_pid=
   wait "$android_pid" || failed=1
   trap - INT TERM
-  summary app "$e2e/app/nextest.txt"
-  grep -E "$stopped_because" "$e2e/app/run.txt" || true
-  for each in app-ios app-ipad; do summary "$each" "$beside/target/e2e/$each/nextest.txt"; done
+  summary "$android" "$e2e/$android/nextest.txt"
+  grep -E "$stopped_because" "$e2e/$android/run.txt" || true
+  for each in "${apps[@]:1}"; do summary "$each" "$beside/target/e2e/$each/nextest.txt"; done
   exit "$failed"
 fi
 
@@ -506,12 +528,12 @@ case $browser in
   edge-beta) n=17 ;;
   firefox-beta) n=18 ;;
   safari-beta) n=19 ;;
-  app) n=20 ;;
+  app-android-17) n=20 ;;
   # 21 is the scan's (security/scan.sh).
-  app-ios) n=22 ;;
-  app-ipad) n=23 ;;
+  app-ios-27) n=22 ;;
+  app-ipad-27) n=23 ;;
   *)
-    echo "unknown browser: $browser (chrome, edge, firefox, safari, iphone, ipad-air, android, android-tablet, desktop, phones, tablets, main or high (all); chrome, firefox and the devices also with -low, or low; the four desktop browsers also with -beta, or beta; app, the Android app, app-ios and app-ipad, the iOS app on an iPhone and an iPad, or apps, the three)" >&2
+    echo "unknown browser: $browser (chrome, edge, firefox, safari, iphone, ipad-air, android, android-tablet, desktop, phones, tablets, main or high (all); chrome, firefox and the devices also with -low, or low; the four desktop browsers also with -beta, or beta; app-android-17, the Android app, app-ios-27 and app-ipad-27, the iOS app on an iPhone and an iPad, or apps, the three)" >&2
     exit 2
     ;;
 esac
@@ -519,7 +541,7 @@ esac
 # install and the lock; none for a browser's.
 app_platform=
 case $kind in
-  app) app_platform=android ;;
+  app-android) app_platform=android ;;
   app-ios | app-ipad) app_platform=ios ;;
 esac
 site=$((5160 + n))
@@ -604,7 +626,7 @@ case $kind in
   safari | iphone | ipad-air) driver=(safaridriver -p "$driver_port") ;;
   # The emulator's Chrome's own version, or its webview's for the app,
   # known once it has booted (`start_device`).
-  android | android-tablet | app) driver=() ;;
+  android | android-tablet | app-android) driver=() ;;
   # Appium with its XCUITest driver (docs/prerequisites.md), on the
   # loopback alone.
   app-ios | app-ipad) driver=(appium server --address 127.0.0.1 --port "$driver_port") ;;
@@ -699,11 +721,11 @@ case $browser in
   android-tablet-low) avd=android-tablet-low emulator_port=5566 ;;
   # The Play image's, as links.sh's: `android-phone` stays the browser
   # lane's, the two side by side.
-  app) avd=android-phone-full emulator_port=5570 ;;
+  app-android-17) avd=android-phone-full emulator_port=5570 ;;
   # A Simulator of its own, the `iphone` lane's beside it.
-  app-ios) device_name=${E2E_IPHONE_APP:-iPhone 18 Pro Max} ;;
+  app-ios-27) device_name=${E2E_IPHONE_APP:-iPhone 18 Pro Max} ;;
   # An iPad of its own, upright, the universal app in the iPad's layout.
-  app-ipad) device_name=${E2E_IPAD_APP:-iPad Pro 11-inch (M5)} ;;
+  app-ipad-27) device_name=${E2E_IPAD_APP:-iPad Pro 11-inch (M5)} ;;
 esac
 device=
 # The app's id, Android's package and the iOS bundle id
@@ -932,6 +954,7 @@ start_device() {
       fi
       local runtime=${E2E_IOS:-27.2}
       [[ $browser == *-low ]] && runtime=${E2E_IOS_LOW:-17.5}
+      [[ $app_platform == ios ]] && runtime=${E2E_IOS:-${app_systems[$kind]}}
       device=$(xcrun simctl list devices -j | python3 -I -c '
 import json, sys
 runtime, name = sys.argv[1], sys.argv[2]
@@ -972,7 +995,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
         ios_start_over
       fi
       ;;
-    android | android-tablet | app)
+    android | android-tablet | app-android)
       if [[ ! -d $HOME/.android/avd/$avd.avd ]]; then
         echo "no Android emulator $avd (docs/prerequisites.md, the devices)" >&2
         exit 1
@@ -981,7 +1004,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       # The app built for the lane's site first, while nothing waits on it
       # (src-tauri/app-for.sh, 2 to 3 minutes; its log in src-tauri/target).
       local apk='' gpu=${E2E_EMULATOR_GPU:-host}
-      if [[ $kind == app ]]; then
+      if [[ $kind == app-android ]]; then
         apk=$(built android) || {
           echo "the app's build failed (src-tauri/target/app-build-android.log)" >&2
           exit 1
@@ -1043,7 +1066,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       # Chrome's version, or the webview's, whose Chromium the app's driver
       # must match.
       local engine=com.android.chrome
-      [[ $kind == app ]] && engine=com.google.android.webview
+      [[ $kind == app-android ]] && engine=com.google.android.webview
       local chrome
       chrome=$("$adb" -s "$device" shell dumpsys package "$engine" | grep -m1 -o 'versionName=[0-9]*' | cut -d= -f2)
       # The top bar's Chrome as new as the Play Store makes it, then held for
@@ -1070,7 +1093,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
         done
         "$adb" -s "$device" shell pm disable-user --user 0 com.android.vending >/dev/null 2>&1 || true
       fi
-      if [[ $kind == app ]]; then
+      if [[ $kind == app-android ]]; then
         # A fresh boot says it is done a moment before its package manager
         # takes an install (devices.sh's lesson): its answer waited for,
         # each install tried five times. The app taken off first: one signed
@@ -1187,7 +1210,7 @@ stop_device() {
     # one adb server for an hour, and the lanes beside it lost their
     # devices, adb's connection reset under chromedriver (an islands app on
     # this stack, 2026-10-30).
-    android | android-tablet | app)
+    android | android-tablet | app-android)
       [[ -n $device ]] || return 0
       "$adb" -s "$device" emu kill >/dev/null 2>&1 &
       local asking=$!

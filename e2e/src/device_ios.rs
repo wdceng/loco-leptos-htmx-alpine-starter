@@ -1,4 +1,4 @@
-//! The iOS app's side outside the page (the `app-ios` and `app-ipad`
+//! The iOS app's side outside the page (the `app-ios-27` and `app-ipad-27`
 //! lanes): the app woken, what iOS shows in front, the lane's
 //! site paused, all through Appium (e2e/src/appium.rs) and the Mac. The
 //! session starts the app itself (`forceAppLaunch`, e2e/src/browser.rs), so

@@ -13,6 +13,12 @@ change of mind gets a new line, and the old one moves to
   how to run it, agentic development, the docs); its tables moved to
   `architecture.md` (Built from, Fixed upstream) and `development.md`
   (Where things are).
+- 2026-12-09: **The app lanes are named by their system** (the
+  maintainer's call, as a sister project's): `app-android-17`,
+  `app-ios-27`, `app-ipad-27`, from one table in `run.sh`
+  (`app_systems`), each platform's newest alone; a lane named for another
+  system is refused with the lanes' names, and a new major renames its
+  lane. `apps` runs the three, as before.
 - 2026-12-09: **The scan attacks the signed-out forms signed out:** ZAP
   posts them by a second name (`visitor.internal`, the same site) that
   never carries the admin's cookie, since signed in they answer with a
