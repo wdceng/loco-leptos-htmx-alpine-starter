@@ -2282,8 +2282,8 @@ fn a_carried_line_comes_from_a_green_run_alone() {
     assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
 }
 
-/// ci/merge.sh's world: `ci_checkout`'s origin `upstream` with its epic's
-/// branch `e9-words` at main, left detached as a remote is; the run Mac's
+/// ci/merge.sh's world: `ci_checkout`'s origin `upstream`, left detached
+/// as a remote is; the run Mac's
 /// checkout `checkout` (ci/lib.sh's `ci_run_repo`); the project's repo
 /// `project`, a clone of upstream on main with the task's branch here
 /// too. The task's hash.
@@ -2298,7 +2298,6 @@ fn merge_world(scratch: &Scratch) -> String {
         ),
     );
     let upstream = scratch.path().join("upstream");
-    git(&upstream, &["branch", "-q", "e9-words", "main"]);
     git(&upstream, &["switch", "-q", "--detach"]);
     git(scratch.path(), &["clone", "-q", "upstream", "project"]);
     let project = scratch.path().join("project");
@@ -2336,13 +2335,12 @@ fn short(repo: &Path, rev: &str) -> String {
         .to_string()
 }
 
-/// ci/merge.sh merges a task's tip whose run marked it green, and nothing
-/// else (exit 1, one line why): a hash behind the tip, one never run, one
-/// marked red, a task into main or another epic's branch. Merged, the
+/// ci/merge.sh merges a task's tip whose run marked it green into main,
+/// and nothing else (exit 1, one line why): a hash behind the tip, one
+/// never run, one marked red, a merge into a branch but main (an epic's
+/// branch is none), a branch of no task's shape into main. Merged, the
 /// task's branch is gone from the remote, the project's repo and the run
-/// Mac's checkout, no worktree left. The epic's merge then goes into main
-/// on the task's verdict (its tree the task's), the epic's branch kept.
-/// A wrong call exits 2.
+/// Mac's checkout, no worktree left. A wrong call exits 2.
 #[test]
 fn a_merge_takes_a_green_tip_alone() {
     let scratch = Scratch::new("ci-merge");
@@ -2372,31 +2370,30 @@ fn a_merge_takes_a_green_tip_alone() {
         &project,
         &["branch", "-q", "-f", "e9t1-words", "origin/e9t1-words"],
     );
+    let main = short(&upstream, "main");
     refused(
-        &[&first, "e9t1-words", "e9-words"],
+        &[&first, "e9t1-words", "main"],
         &format!("the tip of e9t1-words is {second}"),
     );
-    refused(&[&second, "e9t1-words", "e9-words"], "unmarked");
+    refused(&[&second, "e9t1-words", "main"], "unmarked");
     assert_eq!(run(&second, "exit 1").status.code(), Some(1));
-    refused(&[&second, "e9t1-words", "e9-words"], "its verdict is red");
-    refused(&[&second, "e9t1-words", "main"], "only an epic's branch");
+    refused(&[&second, "e9t1-words", "main"], "its verdict is red");
+    assert!(run(&second, GREEN_CARGO).status.success());
     refused(
-        &[&second, "e9t1-words", "e8-other"],
-        "only a task of epic 8",
+        &[&second, "e9t1-words", "e9-words"],
+        "merges go into main alone, not e9-words",
     );
+    refused(&[&main, "main", "main"], "only a task's branch");
+    assert_eq!(short(&upstream, "main"), main, "a refused merge moved main");
     assert_eq!(
-        short(&upstream, "e9-words"),
-        short(&upstream, "main"),
-        "a refused merge moved the epic"
+        git(&upstream, &["branch", "--list", "e9-words"]),
+        "",
+        "an epic's branch made"
     );
 
-    assert!(run(&second, GREEN_CARGO).status.success());
-    let merged = merge_sh(&scratch, &[&second, "e9t1-words", "e9-words"]);
+    let merged = merge_sh(&scratch, &[&second, "e9t1-words", "main"]);
     assert!(merged.status.success(), "{}", stderr(&merged));
-    git(
-        &upstream,
-        &["merge-base", "--is-ancestor", &second, "e9-words"],
-    );
+    git(&upstream, &["merge-base", "--is-ancestor", &second, "main"]);
     for repo in [&upstream, &project, &checkout] {
         assert_eq!(
             git(
@@ -2414,79 +2411,13 @@ fn a_merge_takes_a_green_tip_alone() {
     }
     assert_eq!(git(&project, &["worktree", "list"]).lines().count(), 1);
 
-    let epic = short(&upstream, "e9-words");
-    let merged = merge_sh(&scratch, &[&epic, "e9-words", "main"]);
-    assert!(merged.status.success(), "{}", stderr(&merged));
-    git(&upstream, &["merge-base", "--is-ancestor", &second, "main"]);
-    assert_eq!(short(&upstream, "e9-words"), epic, "the epic's branch kept");
-
     let wrong = merge_sh(&scratch, &[&second, "e9t1-words"]);
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
 }
 
-/// An epic's branch not on the remote yet is made there from main by its
-/// first task's merge: refused, naming them, while a branch of that name
-/// here alone holds commits main lacks; set aside, said, where main holds
-/// it all; made the same with none here.
-#[test]
-fn a_first_task_makes_its_epics_branch() {
-    let scratch = Scratch::new("ci-merge-epic");
-    let first = merge_world(&scratch);
-    let upstream = scratch.path().join("upstream");
-    let checkout = scratch.path().join("checkout");
-    let project = scratch.path().join("project");
-    git(&upstream, &["switch", "-q", "-c", "e9t2-more", "main"]);
-    scratch.write("upstream/more.txt", "more\n");
-    git(&upstream, &["add", "more.txt"]);
-    git(&upstream, &["commit", "-q", "-m", "a second task"]);
-    git(&upstream, &["switch", "-q", "--detach"]);
-    let second = short(&upstream, "e9t2-more");
-    git(&checkout, &["fetch", "-q", "origin", "e9t2-more"]);
-    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
-    for (hash, task) in [(&first, "e9t1-words"), (&second, "e9t2-more")] {
-        let ran = ci_launch(&scratch, &[hash, task, "--no-app"], &path);
-        assert!(ran.status.success(), "{}", stderr(&ran));
-    }
-
-    git(&project, &["branch", "-q", "e9-new", "origin/e9t1-words"]);
-    let refused = merge_sh(&scratch, &[&first, "e9t1-words", "e9-new"]);
-    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
-    assert!(
-        stderr(&refused).contains(&format!(
-            "e9-new, here alone, holds commits main lacks: {first}"
-        )),
-        "{}",
-        stderr(&refused)
-    );
-    assert_eq!(git(&upstream, &["branch", "--list", "e9-new"]), "");
-
-    git(&project, &["branch", "-q", "-f", "e9-new", "origin/main"]);
-    let merged = merge_sh(&scratch, &[&first, "e9t1-words", "e9-new"]);
-    assert!(merged.status.success(), "{}", stderr(&merged));
-    assert!(stdout(&merged).contains("e9-new here alone, all in main: set aside"));
-    assert!(stdout(&merged).contains("e9-new made on origin from main"));
-    git(
-        &upstream,
-        &["merge-base", "--is-ancestor", &first, "e9-new"],
-    );
-
-    let merged = merge_sh(&scratch, &[&second, "e9t2-more", "e9-other"]);
-    assert!(merged.status.success(), "{}", stderr(&merged));
-    assert!(!stdout(&merged).contains("set aside"));
-    assert!(stdout(&merged).contains("e9-other made on origin from main"));
-    git(
-        &upstream,
-        &["merge-base", "--is-ancestor", &second, "e9-other"],
-    );
-    git(
-        &upstream,
-        &["merge-base", "--is-ancestor", "main", "e9-other"],
-    );
-}
-
 /// The instruction files' branch (`claude-words`) merges into main alone,
 /// on the same terms as any: refused while unmarked, marked red, or into
-/// an epic's branch; merged on a carry from its green parent, its tip
+/// another branch; merged on a carry from its green parent, its tip
 /// docs alone; then deleted, as a task's.
 #[test]
 fn the_instruction_files_branch_merges_into_main_alone() {
@@ -2525,7 +2456,10 @@ fn the_instruction_files_branch_merges_into_main_alone() {
     );
     assert_eq!(red.status.code(), Some(1), "{}", stderr(&red));
     refused(&[&tip, "claude-words", "main"], "its verdict is red");
-    refused(&[&tip, "claude-words", "e9-words"], "only a task of epic 9");
+    refused(
+        &[&tip, "claude-words", "e9-words"],
+        "merges go into main alone",
+    );
 
     let carried = ci_launch(
         &scratch,

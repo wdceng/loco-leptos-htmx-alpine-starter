@@ -195,5 +195,5 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 |---|---|---|
 | A results line, to its one log | `line`, `to_log` | `ci/lib.sh` |
 | A hash's verdict: marked by its run, read by the merge | `mark` (`git notes --ref=ci`), `verdict_of` | `ci/run.sh`, `ci/lib.sh` |
-| A merge into an epic's branch or `main` (a task's, an epic's, the instruction files' `claude-` branch), and an epic's branch made | `ci/merge.sh`, never by hand | `ci/merge.sh` |
+| A merge into `main` (a task's branch, the instruction files' `claude-` branch); an epic has no branch | `ci/merge.sh`, never by hand | `ci/merge.sh` |
 | The checks a task passes before its commit | `ci/check.sh` | `ci/check.sh` |
