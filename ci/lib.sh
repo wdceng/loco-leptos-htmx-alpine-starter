@@ -27,6 +27,16 @@ ci_run_repo=Developer/oxisle-ci
 ci_remote=origin
 # shellcheck disable=SC2034 # read by ci/run.sh and ci/merge.sh
 ci_main=main
+# ci/check.sh's: the folder its builds go to (apart from the watch loop's
+# and the runs'), the browser tests' crate checked where its folder
+# changed ('' for none), and the paths whose change runs the JS and CSS
+# lint, globs ('' for none).
+# shellcheck disable=SC2034 # read by ci/check.sh
+ci_check_target=target/claude
+# shellcheck disable=SC2034 # read by ci/check.sh
+ci_e2e=e2e
+# shellcheck disable=SC2034 # read by ci/check.sh
+ci_lint_paths='*.js *.mjs *.cjs jsconfig*.json package.json style/*.css'
 
 # The date and time a line opens with.
 stamp() {

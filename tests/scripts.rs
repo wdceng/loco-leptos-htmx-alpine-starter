@@ -1535,7 +1535,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; printf '%s\\n' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 1 FAIL [   1.000s] (───) e2e::moves a_reload_comes_back' '     Summary [   9.000s] 9 tests run: 6 passed, 3 failed, 0 skipped' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 2 FAIL [   2.000s] (5/9) e2e::moves a_reload_comes_back' '  TRY 2 TIMEOUT [  60.000s] (6/9) e2e::swaps a_slow_answer_shows' > target/e2e/chrome-low/nextest.txt; echo '== chrome-low: 6 passed, 0 flaky, 3 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\necho \"${CARGO_TARGET_DIR-unset}\" >> \"$HOME/target-dirs\"\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; printf '%s\\n' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 1 FAIL [   1.000s] (───) e2e::moves a_reload_comes_back' '     Summary [   9.000s] 9 tests run: 6 passed, 3 failed, 0 skipped' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 2 FAIL [   2.000s] (5/9) e2e::moves a_reload_comes_back' '  TRY 2 TIMEOUT [  60.000s] (6/9) e2e::swaps a_slow_answer_shows' > target/e2e/chrome-low/nextest.txt; echo '== chrome-low: 6 passed, 0 flaky, 3 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     let hash = committed(&checkout);
     // Safari is never asked to quit from a test.
@@ -1552,6 +1552,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             .env("HOME", scratch.path())
             .env("E2E_RESULTS_LOG", "results.log")
             .env("CI_BRANCH", "e9t1-words")
+            .env("CARGO_TARGET_DIR", CALLERS_TARGET)
             .env_remove("E2E_HALF")
             .stdin(Stdio::null())
             .output()
@@ -1593,6 +1594,11 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} e9t1-words round M1 red: 3 apps, no lane ran, exit 101"),
             format!("{hash} e9t1-words full M1 done: the dev half"),
         ]
+    );
+    let dirs = read(scratch.path().join("target-dirs").to_str().expect("UTF-8"));
+    assert!(
+        !dirs.is_empty() && dirs.lines().all(|dir| dir == "unset"),
+        "a lane built in the caller's target folder: {dirs}"
     );
 }
 
@@ -1753,6 +1759,7 @@ fn ci_launch(scratch: &Scratch, args: &[&str], path: &str) -> Output {
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
         .env("CI_LOCK_POLL", "1")
+        .env("CARGO_TARGET_DIR", CALLERS_TARGET)
         .env_remove("CI_BRANCH")
         .stdin(Stdio::null());
     command.output().expect("the copy of ci/run.sh runs")
@@ -2171,7 +2178,8 @@ fn the_lane_and_the_app_are_the_blocks_values() {
 
 /// The suite runs every crate of the workspace, `--workspace`, so a root
 /// with no default members leaves none out; the app's tests in its own
-/// folder.
+/// folder; both built in the checkout's own target/, never the folder a
+/// caller's CARGO_TARGET_DIR names.
 #[test]
 fn the_suite_runs_the_whole_workspace() {
     let scratch = Scratch::new("ci-workspace");
@@ -2179,7 +2187,7 @@ fn the_suite_runs_the_whole_workspace() {
     let (_, ran) = ci_run(
         &scratch,
         &format!(
-            "case \"$1\" in nextest) echo \"$* @${{PWD##*/}}\" >> '{}' ;; esac\n{GREEN_CARGO}",
+            "case \"$1\" in nextest) echo \"$* @${{PWD##*/}} ${{CARGO_TARGET_DIR-unset}}\" >> '{}' ;; esac\n{GREEN_CARGO}",
             asked.display()
         ),
         GREEN_NPM,
@@ -2188,8 +2196,28 @@ fn the_suite_runs_the_whole_workspace() {
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
     assert_eq!(
         read(asked.to_str().expect("UTF-8")),
-        "nextest run --workspace @checkout\nnextest run --no-fail-fast @src-tauri\n"
+        "nextest run --workspace @checkout unset\nnextest run --no-fail-fast @src-tauri unset\n"
     );
+}
+
+/// A CARGO_TARGET_DIR the caller set (an agent's settings name one), as
+/// the tests launch the runs with it.
+const CALLERS_TARGET: &str = "/a/target/the/caller/set";
+
+/// The scripts that build drop a CARGO_TARGET_DIR the caller set before
+/// anything else, so a run's or a lane's builds stay in the checkout's own
+/// target/ (`ci/run.sh` and `e2e/full.sh` run with one in their tests too).
+#[test]
+fn the_runs_and_lanes_drop_a_callers_target_folder() {
+    for script in ["ci/run.sh", "e2e/run.sh", "e2e/full.sh"] {
+        let text = read(script);
+        let unset = text.find("\nunset CARGO_TARGET_DIR\n");
+        let first_source = text.find("\nsource ");
+        assert!(
+            unset.is_some() && unset < first_source,
+            "{script}: no `unset CARGO_TARGET_DIR` before its first source"
+        );
+    }
 }
 
 /// `--carried-from <hash> <why>`: no run, the suite's line carried from
@@ -2393,6 +2421,168 @@ fn a_merge_takes_a_green_tip_alone() {
     assert_eq!(short(&upstream, "e9-words"), epic, "the epic's branch kept");
 
     let wrong = merge_sh(&scratch, &[&second, "e9t1-words"]);
+    assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+}
+
+/// An epic's branch not on the remote yet is made there from main by its
+/// first task's merge: refused, naming them, while a branch of that name
+/// here alone holds commits main lacks; set aside, said, where main holds
+/// it all; made the same with none here.
+#[test]
+fn a_first_task_makes_its_epics_branch() {
+    let scratch = Scratch::new("ci-merge-epic");
+    let first = merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    git(&upstream, &["switch", "-q", "-c", "e9t2-more", "main"]);
+    scratch.write("upstream/more.txt", "more\n");
+    git(&upstream, &["add", "more.txt"]);
+    git(&upstream, &["commit", "-q", "-m", "a second task"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    let second = short(&upstream, "e9t2-more");
+    git(&checkout, &["fetch", "-q", "origin", "e9t2-more"]);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    for (hash, task) in [(&first, "e9t1-words"), (&second, "e9t2-more")] {
+        let ran = ci_launch(&scratch, &[hash, task, "--no-app"], &path);
+        assert!(ran.status.success(), "{}", stderr(&ran));
+    }
+
+    git(&project, &["branch", "-q", "e9-new", "origin/e9t1-words"]);
+    let refused = merge_sh(&scratch, &[&first, "e9t1-words", "e9-new"]);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains(&format!(
+            "e9-new, here alone, holds commits main lacks: {first}"
+        )),
+        "{}",
+        stderr(&refused)
+    );
+    assert_eq!(git(&upstream, &["branch", "--list", "e9-new"]), "");
+
+    git(&project, &["branch", "-q", "-f", "e9-new", "origin/main"]);
+    let merged = merge_sh(&scratch, &[&first, "e9t1-words", "e9-new"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    assert!(stdout(&merged).contains("e9-new here alone, all in main: set aside"));
+    assert!(stdout(&merged).contains("e9-new made on origin from main"));
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", &first, "e9-new"],
+    );
+
+    let merged = merge_sh(&scratch, &[&second, "e9t2-more", "e9-other"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    assert!(!stdout(&merged).contains("set aside"));
+    assert!(stdout(&merged).contains("e9-other made on origin from main"));
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", &second, "e9-other"],
+    );
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", "main", "e9-other"],
+    );
+}
+
+/// ci/check.sh's world: `upstream`'s main with ci/check.sh, ci/lib.sh, a
+/// Rust file, the browser tests' crate and a stylesheet, its branch
+/// `e9t1-words` a Rust change, cloned as `project` on that branch.
+fn check_world(scratch: &Scratch) {
+    scratch.write("upstream/ci/check.sh", &read("ci/check.sh"));
+    scratch.write("upstream/ci/lib.sh", &read("ci/lib.sh"));
+    scratch.write("upstream/src/lib.rs", "");
+    scratch.write("upstream/e2e/src/lib.rs", "");
+    scratch.write("upstream/style/site.css", "");
+    let upstream = scratch.path().join("upstream");
+    committed(&upstream);
+    git(&upstream, &["branch", "-q", "-M", "main"]);
+    git(&upstream, &["switch", "-q", "-c", "e9t1-words"]);
+    scratch.write("upstream/src/lib.rs", "// a change\n");
+    git(&upstream, &["commit", "-q", "-am", "a Rust change"]);
+    git(scratch.path(), &["clone", "-q", "upstream", "project"]);
+}
+
+/// ci/check.sh from the project's repo, a CARGO_TARGET_DIR of the
+/// caller's set, `cargo` the cargo stand-in's body: what it did, and each
+/// cargo and npm call with its folder and its target folder.
+fn check_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
+    let calls = scratch.path().join("calls");
+    let _ = fs::remove_file(&calls);
+    let note = format!(
+        "echo \"${{0##*/}} $* @${{PWD##*/}} ${{CARGO_TARGET_DIR-unset}}\" >> '{}'",
+        calls.display()
+    );
+    let path = stand_ins(
+        scratch,
+        &[("cargo", &format!("{note}\n{cargo}")), ("npm", &note)],
+    );
+    let ran = Command::new("/bin/bash")
+        .arg("ci/check.sh")
+        .args(args)
+        .current_dir(scratch.path().join("project"))
+        .env("PATH", path)
+        .env("HOME", scratch.path())
+        .env("CARGO_TARGET_DIR", CALLERS_TARGET)
+        .stdin(Stdio::null())
+        .output()
+        .expect("ci/check.sh runs");
+    (ran, fs::read_to_string(&calls).unwrap_or_default())
+}
+
+/// ci/check.sh runs fmt's check and both halves' clippy on every change,
+/// the browser tests' crate's fmt and clippy in its folder where it
+/// changed, the lint where a stylesheet (or JS) changed, a file not yet
+/// committed or new counted; its builds in ci/lib.sh's folder, never the
+/// caller's. The first check that fails ends it: one line naming it,
+/// exit 1, nothing after. A word after it exits 2.
+#[test]
+fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
+    let scratch = Scratch::new("ci-check");
+    check_world(&scratch);
+    let project = fs::canonicalize(scratch.path().join("project")).expect("the project");
+    let target = format!("{}/target/claude", project.display());
+    let both_halves = format!(
+        "cargo fmt --all -- --check @project {target}\ncargo clippy --workspace --all-targets -- -D warnings @project {target}\ncargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings @project {target}\n"
+    );
+
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        stdout(&ran).trim(),
+        "ci/check.sh: green: fmt clippy clippy-wasm"
+    );
+    assert_eq!(calls, both_halves);
+
+    scratch.write("project/e2e/src/lib.rs", "// not committed\n");
+    scratch.write("project/style/new.css", "");
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        stdout(&ran).trim(),
+        "ci/check.sh: green: fmt clippy clippy-wasm e2e-fmt e2e-clippy lint"
+    );
+    assert_eq!(
+        calls,
+        format!(
+            "{both_halves}cargo fmt --all -- --check @e2e {target}\ncargo clippy --all-targets -- -D warnings @e2e {target}\nnpm run lint @project {target}\n"
+        )
+    );
+
+    let (ran, calls) = check_sh(
+        &scratch,
+        "case \"$*\" in *--workspace*) exit 1 ;; esac",
+        &[],
+    );
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert_eq!(
+        stderr(&ran).trim(),
+        format!(
+            "ci/check.sh: red at clippy: cargo clippy --workspace --all-targets -- -D warnings ({target}/check/clippy.txt)"
+        )
+    );
+    assert!(!calls.contains("wasm32"), "a check ran after the red one");
+
+    let (wrong, _) = check_sh(&scratch, "exit 0", &["--all"]);
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
 }
 

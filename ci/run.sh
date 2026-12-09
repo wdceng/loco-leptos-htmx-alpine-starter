@@ -30,6 +30,9 @@
 # lock (20; the tests' 1). Plain bash 3.2 too. Exits 1 when a line is red,
 # a carry is refused or the mark is not made, 2 on a wrong call.
 set -euo pipefail
+# The builds in the checkout's own target/, never a folder the caller's
+# settings name.
+unset CARGO_TARGET_DIR
 
 usage() {
   echo "usage: ci/run.sh <hash> <branch> [--app|--no-app] [--lane none|all|<filter>] [--carried-from <hash> <why>], from its checkout" >&2
