@@ -10,6 +10,7 @@
   "include": [
     "jsconfig.types.d.ts",
     "public/js/**/*.js",
-    "src-tauri/offline/**/*.js"
+    "src-tauri/offline/**/*.js",
+    "src-tauri/in-page/**/*.js"
   ]
 }

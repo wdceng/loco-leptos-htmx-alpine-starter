@@ -28,6 +28,9 @@ tauri = { version = "2.12.7", features = [] }
 # A call, a mail or a text the page links to, handed to the phone's own app
 # (src/lib.rs, `destination`).
 tauri-plugin-opener = "2.7.3"
+# The scripts the app runs in the page, handed to Android's activity as one
+# JSON object (src/in_page.rs); already in the tree through Tauri.
+serde_json = "1.0.157"
 
 [profile.release]
 # A small app that only opens a window: size over link time. The strip is

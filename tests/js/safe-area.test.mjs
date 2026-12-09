@@ -89,3 +89,73 @@ test("a page brought back from the browser's cache is marked again", () => {
   phone.turn(LEFT, "pageshow");
   assert.equal(phone.mark(), "left");
 });
+
+/**
+ * A page in the Android app, upright, its tab's storage `tab` where one is
+ * given: `fire` sends it the app's word, `inset` reads what the style holds.
+ * @param {Map<string, string>} [tab]
+ */
+const appPage = (tab = new Map()) => {
+  /** @type {Record<string, string>} */
+  const properties = {};
+  /** @type {Record<string, (event: { detail?: unknown }) => void>} */
+  const listeners = {};
+  run("public/js/safe-area.js", {
+    screen: { width: 393, height: 852, orientation: undefined },
+    innerWidth: 393,
+    innerHeight: 852,
+    document: {
+      documentElement: {
+        dataset: {},
+        style: {
+          /** @param {string} name @param {string} value */
+          setProperty: (name, value) => {
+            properties[name] = value;
+          },
+        },
+      },
+    },
+    sessionStorage: {
+      /** @param {string} key */
+      getItem: (key) => tab.get(key) ?? null,
+      /** @param {string} key @param {string} value */
+      setItem: (key, value) => void tab.set(key, value),
+    },
+    addEventListener: (
+      /** @type {string} */ name,
+      /** @type {(event: { detail?: unknown }) => void} */ listener
+    ) => {
+      listeners[name] = listener;
+    },
+  });
+  return {
+    /** @param {string} side */
+    inset: (side) => properties[`--app-inset-${side}`],
+    /** @param {unknown} detail */
+    fire: (detail) => listeners["app:bars"]({ detail }),
+  };
+};
+
+test("the Android app's bars set the page's own insets, every side", () => {
+  const page = appPage();
+  page.fire({ top: 24, bottom: 48, left: 0, right: 55 });
+  assert.equal(page.inset("top"), "24px");
+  assert.equal(page.inset("bottom"), "48px");
+  assert.equal(page.inset("left"), "0px");
+  assert.equal(page.inset("right"), "55px");
+});
+
+test("the app's bars are kept for the tab's next page", () => {
+  const tab = new Map();
+  appPage(tab).fire({ top: 24, bottom: 48, left: 0, right: 0 });
+  assert.equal(appPage(tab).inset("top"), "24px");
+});
+
+test("a value that is no length is passed over", () => {
+  const page = appPage();
+  page.fire({ top: -1, bottom: "48", left: Number.NaN, right: 8 });
+  assert.equal(page.inset("top"), undefined);
+  assert.equal(page.inset("bottom"), undefined);
+  assert.equal(page.inset("left"), undefined);
+  assert.equal(page.inset("right"), "8px");
+});

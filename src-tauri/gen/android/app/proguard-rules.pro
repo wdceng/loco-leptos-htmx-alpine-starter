@@ -26,5 +26,5 @@
 # lost five so, 2026-11-14). A test in src-tauri/src/lib.rs holds every name Rust
 # calls to this list.
 -keepclassmembers class com.example.app.MainActivity {
-    public void paintStatusBar();
+    public void pageLoaded(java.lang.String);
 }
