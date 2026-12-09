@@ -79,6 +79,36 @@ echo "[$(major_version chrome)] [$(major_version firefox)] [$(major_version brok
     );
 }
 
+/// A Simulator's boot is held to its time (`in_time`): a command that runs
+/// past it is stopped with 124, one that ends in time keeps its status
+/// and its output.
+#[test]
+fn a_command_past_its_time_is_stopped() {
+    let in_time = function("e2e/run.sh", "in_time");
+    let script = format!(
+        r#"{in_time}
+started=$SECONDS
+status=0; in_time 1 sleep 30 || status=$?
+echo "late $status $((SECONDS - started))"
+status=0; said=$(in_time 5 echo said) || status=$?
+echo "in time $status $said"
+status=0; in_time 5 false || status=$?
+echo "failed $status""#
+    );
+    let output = run(&script, &[], &[]);
+    let said = stdout(&output);
+    let lines: Vec<&str> = said.lines().collect();
+    assert_eq!(lines.len(), 3, "{said}{}", stderr(&output));
+    let late: Vec<&str> = lines[0].split(' ').collect();
+    assert_eq!(late[..2], ["late", "124"], "{said}");
+    assert!(
+        late[2].parse::<u32>().is_ok_and(|seconds| seconds <= 3),
+        "{said}"
+    );
+    assert_eq!(lines[1], "in time 0 said", "{said}");
+    assert_eq!(lines[2], "failed 1", "{said}");
+}
+
 /// The words of run.sh's array `name`, written on one line, indented or
 /// not.
 fn array(name: &str) -> Vec<String> {
@@ -722,8 +752,9 @@ error: test run failed
 }
 
 /// A lane the family starts and that is refused before its tests (an app
-/// lane beside another) shows no tests, which full.sh logs red, never the
-/// last run's counts: they were logged under the new hash until 2026-12-05.
+/// lane beside another) says it did not run, which full.sh logs red, never
+/// the last run's counts: they were logged under the new hash until
+/// 2026-12-05.
 #[test]
 fn a_refused_lane_shows_none_of_the_last_runs_tests() {
     let scratch = Scratch::new("summary-stale");
@@ -740,7 +771,7 @@ fn a_refused_lane_shows_none_of_the_last_runs_tests() {
     );
     assert!(said.status.success(), "{}", stderr(&said));
     assert!(
-        stdout(&said).starts_with("== app: 0 passed, 0 flaky, 0 failed, 0 skipped"),
+        stdout(&said).starts_with("== app: did not run, nextest left no summary"),
         "{}",
         stdout(&said)
     );
@@ -848,7 +879,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/e2e/full.sh", &read("e2e/full.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: -2 passed, 0 flaky, 0 failed, 2 skipped' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     for args in [
         &["init", "-q"][..],
@@ -904,7 +935,9 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"),
             format!("{hash} round 1 high dev done, exit 1"),
             format!("{hash} android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
-            format!("{hash} android-tablet-low dev red: -2 passed, 0 flaky, 0 failed, 2 skipped"),
+            format!(
+                "{hash} android-tablet-low dev red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
+            ),
             format!("{hash} round 2 low dev done, exit 0"),
             format!("{hash} round 3 apps dev red: no lane ran, exit 101"),
             format!("{hash} full dev done"),

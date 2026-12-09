@@ -213,6 +213,28 @@ if [[ -n ${E2E_LANES:-} ]]; then
   read -ra lanes_named <<<"$E2E_LANES"
 fi
 
+# A command given `$1` seconds: its own status, or 124 once it has run out
+# of time and been stopped. macOS has no `timeout`, and `simctl bootstatus
+# -b` waits for good on a Simulator that never finishes booting, which
+# hung its lane and the run with it, as a sister project found
+# (2026-10-13).
+in_time() {
+  local seconds=$1 waited=0 pid
+  shift
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if ((waited >= seconds * 2)); then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
 # Whether a lane starts a device, a Simulator or an emulator.
 is_device() {
   local twin=${1%-low}
@@ -235,6 +257,13 @@ summary() {
   local lane=$1 out=$2
   local line passed flaky failed skipped=0
   line=$(grep -sE '^ *Summary \[' "$out" | tail -1 || true)
+  # No summary: the lane stopped before its tests (no boot, a port taken),
+  # said so, never counts that read as nothing failed, as an islands app
+  # on this stack says it (2026-12-03).
+  if [[ -z $line ]]; then
+    echo "== $lane: did not run, nextest left no summary (target/e2e/$lane/run.txt)"
+    return 0
+  fi
   passed=$(grep -oE '[0-9]+ passed' <<<"$line" | grep -oE '[0-9]+' || echo 0)
   flaky=$(grep -oE '[0-9]+ flaky' <<<"$line" | grep -oE '[0-9]+' || echo 0)
   failed=$(grep -oE '[0-9]+ (exec failed|failed|timed out)' <<<"$line" | grep -oE '^[0-9]+' | paste -sd+ - | bc || echo 0)
@@ -674,7 +703,8 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       fi
       local said
       said=$(xcrun simctl boot "$device" 2>&1) || true
-      if ! said+=$(xcrun simctl bootstatus "$device" -b 2>&1); then
+      # Booted within three minutes, like an emulator, or the lane stops.
+      if ! said+=$(in_time 180 xcrun simctl bootstatus "$device" -b 2>&1); then
         # Once more after the Simulator service starts afresh, and only when
         # the boot's own words say the runtime is not there (SimError 401,
         # "runtime profile not found"): after a Mac's restart the service
@@ -689,7 +719,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
         killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
         sleep 3
         xcrun simctl boot "$device" 2>/dev/null || true
-        if ! xcrun simctl bootstatus "$device" -b >/dev/null 2>&1; then
+        if ! in_time 180 xcrun simctl bootstatus "$device" -b >/dev/null 2>&1; then
           echo "the $device_name Simulator did not boot" >&2
           exit 1
         fi
@@ -766,7 +796,9 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       pids+=($!)
       local waited=0
       until [[ $("$adb" -s "$device" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; do
-        if ((waited >= 180)); then
+        # Gone, or not up in three minutes: an emulator that exits at once
+        # (its AVD already running for another lane) is not waited for.
+        if ((waited >= 180)) || ! kill -0 "$emulator_pid" 2>/dev/null; then
           echo "the $avd emulator did not boot; $lane/emulator.log:" >&2
           tail -20 "$lane/emulator.log" >&2
           exit 1
