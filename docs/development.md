@@ -157,6 +157,9 @@ Format:
 cargo fmt
 ```
 
+- `cargo fmt` and `cargo sqlx prepare` may rewrite files; a `cargo fmt`
+  goes in a commit of its own.
+
 Clippy on the server half:
 
 ```bash
@@ -503,6 +506,17 @@ An island, for what htmx and Alpine can't do:
   the server for HTML.
 
 Then clippy on both halves (Lint and Format, above).
+
+## Generators
+
+- **Generators are welcome, but never in the repo itself.** Run
+  `cargo loco generate …`, `sea-orm-cli` and the like in a scratch
+  `git worktree` of the current branch, then bring each new file and each
+  change to an existing file (`src/app.rs`, `mod.rs`, migrations) over with
+  your editing tools. Say what the generator wrote and what you changed
+  after. Delete the worktree. A generated mailer's Tera templates are not
+  brought over (the mailers row of `CLAUDE.md`, "Where this project
+  differs from Loco's guide").
 
 ## The app
 
@@ -978,13 +992,16 @@ The template's own text, which reads no `TODO`:
 | What | Where |
 |---|---|
 | What the project is, how to run it | `README.md`, the template's own: rewrite it |
+| What the project is, in one sentence | `CLAUDE.md`'s first line: replace it |
 | Who holds the copyright, and the licence itself | `LICENSE-MIT`, `LICENSE-APACHE`: the template's author |
 | Where a weakness is reported | `SECURITY.md` |
-| The template's own history | `docs/decisions.md`, `docs/tried-and-dropped.md`, `docs/epics.md` (`CLAUDE.md`, "Starting a new project"); the audits' records in `.claude/*.md` (each list's last audit, its decided and dated lines) |
+| The template's own history | `docs/decisions.md`, `docs/tried-and-dropped.md`, `docs/epics.md`: empty them down to their headings, keeping the entries the new project still lives by; the audits' records in `.claude/*.md` (each list's last audit, its decided and dated lines) |
 | The names no tracked file may hold | The word lists of `no_tracked_file_names_the_maintainer` and `no_tracked_file_names_another_project_or_a_machine` in `tests/one_job.rs`: the template's maintainer's; the new project's own, or the two tests removed |
 
 Before an app goes to a store, its privacy policy page and the rest of
 "Before the stores" above: none of them is a `TODO` in the code.
+
+Keep `CLAUDE.md`'s rules. Grow `docs/one-job.md` from the first component.
 
 Renaming `app` is optional: "Rename the app" below.
 

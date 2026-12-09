@@ -14,8 +14,9 @@ forced it, never because Loco disagreed with Rails.
 Where this skill and `CLAUDE.md` differ, `CLAUDE.md` wins: its table "Where
 this project differs from Loco's guide" (Leptos pages and mails, no Tera, the
 app's queries in SQLx, the extra environments, `public/` through
-`paths::assets`) and "How to change files" (generators in a scratch
-`git worktree`, never in the repo). Its checks ("Before you hand over")
+`paths::assets`) and "How to change files", with `docs/development.md`,
+"Generators" (generators in a scratch `git worktree`, never in the repo).
+Its checks ("Before you hand over")
 replace "Before you call it done" below.
 
 Three more, where this skill says the opposite of the code:
