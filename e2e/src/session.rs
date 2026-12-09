@@ -142,6 +142,40 @@ fn app_run() -> Option<Run> {
     }
 }
 
+/// The app's starts before the tests held (`e2e/run.sh`, the lane's
+/// `started.txt`): over the last green build and fresh, neither crashed
+/// nor gone, the fresh one among them. Skipped where an app test is.
+///
+/// # Errors
+/// The file is missing, or a start crashed, went away or never came.
+pub fn app_started() -> Result<(), String> {
+    let Some(run) = app_run() else {
+        return Ok(());
+    };
+    let dir = &run.dir;
+    let said = std::fs::read_to_string(format!("{dir}/started.txt"))
+        .map_err(|error| format!("{dir}/started.txt: {error}"))?;
+    starts_held(&said)
+}
+
+/// Whether the new build's starts `said` (a line each, `<which>: <how>`)
+/// held, over the kept build and fresh, the fresh one among them; the kept
+/// build's own start is the kept build's, said and dropped by `run.sh`,
+/// never held against the new one.
+fn starts_held(said: &str) -> Result<(), String> {
+    let fell = said
+        .lines()
+        .filter(|line| {
+            line.starts_with("over the last green build:") || line.starts_with("fresh install:")
+        })
+        .any(|line| line.contains(": crashed") || line.contains(": did not stay up"));
+    let fresh = said.lines().any(|line| line == "fresh install: started");
+    if fell || !fresh {
+        return Err(format!("the app's starts:\n{said}"));
+    }
+    Ok(())
+}
+
 /// Why `test` is not this app lane's: an `app_ios::` test in Android's
 /// lane, an `app::` test in the iOS app's, whatever filter named it.
 fn the_other_apps(test: &str, browser: Browser) -> Option<&'static str> {
@@ -689,9 +723,27 @@ async fn evidence(driver: &WebDriver, dir: &str, test: &str, said: &str) -> bool
 mod tests {
     use super::{
         HUNG_SESSIONS, NO_SESSION, NOT_RUN, broke_the_lane, engine_line, failed_in_a_row,
-        hung_browser_folder, mark, not_run, quit_counted, session_failed, the_other_apps,
+        hung_browser_folder, mark, not_run, quit_counted, session_failed, starts_held,
+        the_other_apps,
     };
     use crate::Browser;
+
+    /// Every start of the new build holds and the fresh one comes; the kept
+    /// build's own failure is not the new one's.
+    #[test]
+    fn every_start_must_hold_and_the_fresh_one_come() {
+        let held = "the last green build: started\nover the last green build: started\nfresh install: started\n";
+        assert!(starts_held(held).is_ok());
+        let first = "the last green build: none kept yet\nfresh install: started\n";
+        assert!(starts_held(first).is_ok());
+        let kept_fell = "the last green build: crashed (x)\nover the last green build: started\nfresh install: started\n";
+        assert!(starts_held(kept_fell).is_ok());
+        let update_fell = "the last green build: started\nover the last green build: did not stay up\nfresh install: started\n";
+        assert!(starts_held(update_fell).is_err());
+        let fresh_fell = "the last green build: none kept yet\nfresh install: crashed (x)\n";
+        assert!(starts_held(fresh_fell).is_err());
+        assert!(starts_held("").is_err());
+    }
     use thirtyfour::Capabilities;
 
     fn capabilities(json: serde_json::Value) -> Capabilities {
