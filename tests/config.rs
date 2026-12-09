@@ -888,6 +888,39 @@ fn test_environment_has_the_burst_the_request_tests_expect() {
     assert_eq!(settings.rate_limit.auth.per_second, 30);
 }
 
+/// The sign-in's bucket (the auth forms', `rate_limit.auth`) and its
+/// second step's code's (`rate_limit.second_step`), each its own, by value in
+/// every env: ten passwords at once, then one every 30 s; ten codes at
+/// once, two sign-ins' tries, then one a minute. Development and the
+/// browser tests are generous (as an islands app on this stack pins them,
+/// 2026-12-09).
+#[rstest]
+#[case::development(Environment::Development, (30, 1), (30, 1))]
+#[case::test_env(Environment::Test, (10, 30), (10, 60))]
+#[case::staging(staging(), (10, 30), (10, 60))]
+#[case::dev_server(dev_server(), (10, 30), (10, 60))]
+#[case::production(Environment::Production, (10, 30), (10, 60))]
+#[case::e2e(e2e(), (30, 1), (30, 1))]
+fn the_sign_in_and_its_code_have_their_own_buckets(
+    #[case] env: Environment,
+    #[case] auth: (u32, u64),
+    #[case] code: (u32, u64),
+) {
+    let limits = Settings::from_config(&load(&env))
+        .expect("settings")
+        .rate_limit;
+    assert_eq!(
+        (limits.auth.burst, limits.auth.per_second),
+        auth,
+        "{env}: rate_limit.auth (burst, per_second)"
+    );
+    assert_eq!(
+        (limits.second_step.burst, limits.second_step.per_second),
+        code,
+        "{env}: rate_limit.second_step (burst, per_second)"
+    );
+}
+
 /// The app's start page (src-tauri/offline/start.js) asks `SITE` for
 /// `/up`, which the app's CSP allows only to `connect-src`
 /// (src-tauri/tauri.conf.json): one address in two places. Apart, the start

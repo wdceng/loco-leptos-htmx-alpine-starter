@@ -548,6 +548,16 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-09: **The second step's code has its own bucket, and every way
+  in closes in one place,** as an islands app on this stack has them: the
+  code and a new code spend `rate_limit.second_step` (ten, then one a minute,
+  two sign-ins' tries) in place of the auth forms', so the tries end
+  before the limit and a guessed code spends none of the password's; both
+  buckets pinned by value in every env. `Session::close_ways_in` closes
+  the sessions and the sign-ins waiting for a code, for a new password
+  and for "sign out every other browser", which left such a sign-in open
+  until then.
+
 - 2026-12-08: **A typed password is a `Password`, and no secret prints
   in a `Debug`** (`src/hashing.rs`, `tests/printed.rs`), as an islands
   app on this stack has them: the forms', the starter API's and the

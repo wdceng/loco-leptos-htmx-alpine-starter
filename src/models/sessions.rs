@@ -286,6 +286,38 @@ impl Session {
         Ok(())
     }
 
+    /// Every way into the user's account closed but session `kept`: its
+    /// other sessions, every one where none is kept, and every sign-in
+    /// waiting for its code. The one place ways in close (guarded in
+    /// tests/one_job.rs), so a new way in is closed on every path.
+    async fn close_ways_in(
+        tx: &mut sqlx::SqliteConnection,
+        user_id: i64,
+        kept: Option<i64>,
+    ) -> sqlx::Result<()> {
+        match kept {
+            Some(kept) => Self::close_others(&mut *tx, user_id, kept).await?,
+            None => Self::close_all(&mut *tx, user_id).await?,
+        }
+        SignIn::close_all(&mut *tx, user_id).await
+    }
+
+    /// Every way in but session `kept` closed, in one write
+    /// ([`Session::close_ways_in`]): the account page's "sign out every
+    /// other browser", a sign-in waiting for its code among them.
+    ///
+    /// # Errors
+    /// The database refused the write.
+    pub async fn close_other_ways_in(
+        pool: &SqlitePool,
+        user_id: i64,
+        kept: i64,
+    ) -> sqlx::Result<()> {
+        let mut tx = sql::write(pool).await?;
+        Self::close_ways_in(&mut tx, user_id, Some(kept)).await?;
+        tx.commit().await
+    }
+
     /// `password` as the user's new one, hashed first, then in one write
     /// with what it ends: any reset or magic link pending, every session
     /// whoever knew the old one had and every sign-in waiting for its code;
@@ -336,18 +368,14 @@ impl Session {
         if set == 0 {
             return Ok(false);
         }
-        let event = match how {
-            NewPassword::Set { .. } => {
-                Self::close_all(&mut *tx, user_id).await?;
-                Event::PasswordSet
-            }
-            NewPassword::Changed { kept } => {
-                Self::close_others(&mut *tx, user_id, kept).await?;
-                Self::prove(&mut *tx, kept).await?;
-                Event::PasswordChanged
-            }
+        let (kept, event) = match how {
+            NewPassword::Set { .. } => (None, Event::PasswordSet),
+            NewPassword::Changed { kept } => (Some(kept), Event::PasswordChanged),
         };
-        SignIn::close_all(&mut *tx, user_id).await?;
+        Self::close_ways_in(&mut tx, user_id, kept).await?;
+        if let Some(kept) = kept {
+            Self::prove(&mut *tx, kept).await?;
+        }
         auth_events::record(&mut *tx, user_id, event).await?;
         tx.commit().await?;
         Ok(true)

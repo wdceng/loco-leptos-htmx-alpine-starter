@@ -13,6 +13,10 @@ const BURST: u32 = 20;
 /// the auth forms' posts alone, inside the site-wide one.
 const AUTH_BURST: u32 = 10;
 
+/// `settings.rate_limit.second_step.burst` in `config/test.yaml`: the second
+/// step's code's own bucket.
+const CODE_BURST: u32 = 10;
+
 /// The bucket's state, never shown: a bot would read its tries left and
 /// pace itself just under the limit.
 const BUCKET_STATE: [&str; 2] = ["x-ratelimit-limit", "x-ratelimit-remaining"];
@@ -149,20 +153,13 @@ async fn the_auth_forms_share_one_stricter_bucket() {
         }
 
         // The shared bucket is empty for every one of them, and for the
-        // other five posts on it, refused before anything is read, so
-        // nobody needs to be signed in: the code step, a new code, the
-        // account's password, picture and deletion (security.md). The 429
-        // page, with the auth bucket's wait, one token per 30 s, not the
-        // site-wide bucket's second.
+        // other three posts on it, refused before anything is read, so
+        // nobody needs to be signed in: the account's password, picture
+        // and deletion (security.md). The 429 page, with the auth bucket's
+        // wait, one token per 30 s, not the site-wide bucket's second.
         let empty = serde_json::json!({});
-        let others = [
-            "/login/code",
-            "/login/code/again",
-            "/account/password",
-            "/account/avatar",
-            "/account/delete",
-        ]
-        .map(|path| (path, empty.clone()));
+        let others = ["/account/password", "/account/avatar", "/account/delete"]
+            .map(|path| (path, empty.clone()));
         for (path, form) in posts.iter().chain(&others) {
             let res = request.post(path).form(form).await;
             assert_eq!(res.status_code(), 429, "{path}");
@@ -176,9 +173,48 @@ async fn the_auth_forms_share_one_stricter_bucket() {
         }
 
         // The site-wide bucket still has a token (twenty, minus the
-        // nineteen auth posts), so everything else still answers.
+        // seventeen auth posts), so everything else still answers.
         let res = request.get("/robots.txt").await;
         assert_eq!(res.status_code(), 200);
+    })
+    .await;
+}
+
+/// The second step's code has its own bucket (`rate_limit::code_limited`),
+/// in place of the auth forms': ten posts of a code or a new one pass,
+/// the next is refused with the code's wait, one a minute, while the
+/// sign-in's password, on its own bucket, still answers.
+#[tokio::test]
+#[serial]
+async fn the_code_has_its_own_bucket() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let code = serde_json::json!({ "code": "000000" });
+        let empty = serde_json::json!({});
+        for attempt in 0..CODE_BURST as usize {
+            let (path, form) = if attempt % 2 == 0 {
+                ("/login/code", &code)
+            } else {
+                ("/login/code/again", &empty)
+            };
+            let res = request.post(path).form(form).await;
+            assert_ne!(res.status_code(), 429, "{path}, post {attempt}");
+        }
+        for (path, form) in [("/login/code", &code), ("/login/code/again", &empty)] {
+            let res = request.post(path).form(form).await;
+            assert_eq!(res.status_code(), 429, "{path}");
+            let wait = retry_after_secs(&res.header("retry-after"));
+            assert!(
+                (31..=61).contains(&wait),
+                "{path}: retry-after {wait} is not the code bucket's wait"
+            );
+        }
+        let password = serde_json::json!({ "email": "nobody@example.com", "password": "wrong" });
+        let res = request.post("/login").form(&password).await;
+        assert_ne!(
+            res.status_code(),
+            429,
+            "the sign-in spent the code's bucket"
+        );
     })
     .await;
 }
