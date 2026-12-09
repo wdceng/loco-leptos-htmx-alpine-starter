@@ -13,6 +13,10 @@ change of mind gets a new line, and the old one moves to
   how to run it, agentic development, the docs); its tables moved to
   `architecture.md` (Built from, Fixed upstream) and `development.md`
   (Where things are).
+- 2026-12-09: **The Android app declares no TV launcher** (the
+  maintainer's call, as a sister project's): Tauri's template's leanback
+  feature and launcher category taken out, guarded; the app is for
+  phones and tablets, and no lane tests a TV.
 - 2026-12-09: **The app lanes are named by their system** (the
   maintainer's call, as a sister project's): `app-android-17`,
   `app-ios-27`, `app-ipad-27`, from one table in `run.sh`
