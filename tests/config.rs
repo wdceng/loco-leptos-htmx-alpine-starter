@@ -65,7 +65,9 @@ fn page_csp(env: &Environment) -> String {
 }
 
 /// `get_env(name="VAR", default="fallback")` with the placeholder table in
-/// front of the process environment. Same semantics as Loco's otherwise.
+/// place of the process environment, which is never read: a `HOST`, `PORT`
+/// or `E2E_*` set in the shell changes nothing a test reads (as the sister
+/// projects read none, 2026-12-09). Same semantics as Loco's otherwise.
 #[allow(clippy::needless_pass_by_value)]
 fn get_env(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
     let name: String = kwargs.must_get("name")?;
@@ -73,7 +75,7 @@ fn get_env(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
         .iter()
         .find(|(key, _)| *key == name)
         .map(|(_, value)| (*value).to_owned());
-    match placeholder.or_else(|| std::env::var(&name).ok()) {
+    match placeholder {
         Some(value) => Ok(Value::from(value)),
         None => kwargs.get::<Value>("default")?.ok_or_else(|| {
             tera::Error::message(format!(
@@ -814,7 +816,9 @@ fn only_the_online_test_copies_hide_from_search_engines() {
 }
 
 /// The nightly restart (src/maintenance.rs) must be off wherever nothing
-/// would restart the process: locally, and in the test harness.
+/// would restart the process: locally, and in the test harness. At 3:00 in
+/// the configured zone, UTC in the template, each deployer's to set (the
+/// maintainer's call, 2026-12-09): the zone held as its value in every env.
 #[rstest]
 #[case::development(Environment::Development, false)]
 #[case::test_env(Environment::Test, false)]
@@ -829,6 +833,11 @@ fn nightly_restart_runs_only_when_deployed(#[case] env: Environment, #[case] ena
         "{env}: nightly_restart.enable"
     );
     assert_eq!(settings.nightly_restart.hour, 3, "{env}: agreed hour");
+    assert_eq!(
+        settings.nightly_restart.zone,
+        chrono_tz::Tz::UTC,
+        "{env}: the template's zone"
+    );
 }
 
 /// The static-file limit (src/controllers/not_found.rs): on where the files
