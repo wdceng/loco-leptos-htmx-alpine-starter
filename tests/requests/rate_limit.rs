@@ -13,7 +13,7 @@ const BURST: u32 = 20;
 /// the auth forms' posts alone, inside the site-wide one.
 const AUTH_BURST: u32 = 10;
 
-/// `settings.rate_limit.code.burst` in `config/test.yaml`: the second
+/// `settings.rate_limit.second_step.burst` in `config/test.yaml`: the second
 /// step's code's own bucket.
 const CODE_BURST: u32 = 10;
 

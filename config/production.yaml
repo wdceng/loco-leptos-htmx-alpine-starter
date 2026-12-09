@@ -145,7 +145,7 @@ settings:
       burst: 10
     # The second step's code, its own bucket in place of the one above:
     # ten at once, two sign-ins' tries, then one a minute.
-    code:
+    second_step:
       per_second: 60
       burst: 10
   # The static files the router's fallback serves (bundle, stylesheet,

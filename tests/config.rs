@@ -889,7 +889,7 @@ fn test_environment_has_the_burst_the_request_tests_expect() {
 }
 
 /// The sign-in's bucket (the auth forms', `rate_limit.auth`) and its
-/// second step's code's (`rate_limit.code`), each its own, by value in
+/// second step's code's (`rate_limit.second_step`), each its own, by value in
 /// every env: ten passwords at once, then one every 30 s; ten codes at
 /// once, two sign-ins' tries, then one a minute. Development and the
 /// browser tests are generous (as an islands app on this stack pins them,
@@ -915,9 +915,9 @@ fn the_sign_in_and_its_code_have_their_own_buckets(
         "{env}: rate_limit.auth (burst, per_second)"
     );
     assert_eq!(
-        (limits.code.burst, limits.code.per_second),
+        (limits.second_step.burst, limits.second_step.per_second),
         code,
-        "{env}: rate_limit.code (burst, per_second)"
+        "{env}: rate_limit.second_step (burst, per_second)"
     );
 }
 

@@ -309,7 +309,7 @@ pub fn auth_bucket(ctx: &AppContext) -> Result<Option<Bucket>> {
     .map(Some)
 }
 
-/// The second step's own bucket (`settings.rate_limit.code`), `None` when
+/// The second step's own bucket (`settings.rate_limit.second_step`), `None` when
 /// the limiter is off: built and parked as [`CodeLimit`] beside the auth
 /// bucket, and attached to the code's posts in its place
 /// ([`code_limited`]).
@@ -323,8 +323,8 @@ pub fn code_bucket(ctx: &AppContext) -> Result<Option<Bucket>> {
     }
     bucket(
         ctx,
-        Duration::from_secs(limits.code.per_second),
-        limits.code.burst,
+        Duration::from_secs(limits.second_step.per_second),
+        limits.second_step.burst,
     )
     .map(Some)
 }

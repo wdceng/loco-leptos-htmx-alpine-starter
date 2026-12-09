@@ -181,7 +181,7 @@ pub struct RateLimitSettings {
     /// (`sign_ins::CODE_TRIES`), so the tries end before the limit does,
     /// and a code guessed spends none of the password's. Off together with
     /// `enable`.
-    pub code: RouteRateLimit,
+    pub second_step: RouteRateLimit,
 }
 
 impl RateLimitSettings {
@@ -195,7 +195,7 @@ impl RateLimitSettings {
                     .into(),
             ));
         }
-        for (name, bucket) in [("auth", &self.auth), ("code", &self.code)] {
+        for (name, bucket) in [("auth", &self.auth), ("second_step", &self.second_step)] {
             if bucket.per_second == 0 || bucket.burst == 0 {
                 return Err(Error::Message(format!(
                     "config: settings.rate_limit.{name}.per_second and .burst must be at least 1 when enabled"
@@ -334,7 +334,7 @@ mod tests {
                 "per_second": 1,
                 "burst": 120,
                 "auth": { "per_second": 30, "burst": 10 },
-                "code": { "per_second": 60, "burst": 10 }
+                "second_step": { "per_second": 60, "burst": 10 }
             },
             "security": { "content_security_policy": CSP, "contact": CONTACT },
             "mail": { "from": FROM }
@@ -362,8 +362,8 @@ mod tests {
         assert_eq!(s.rate_limit.burst, 120);
         assert_eq!(s.rate_limit.auth.per_second, 30);
         assert_eq!(s.rate_limit.auth.burst, 10);
-        assert_eq!(s.rate_limit.code.per_second, 60);
-        assert_eq!(s.rate_limit.code.burst, 10);
+        assert_eq!(s.rate_limit.second_step.per_second, 60);
+        assert_eq!(s.rate_limit.second_step.burst, 10);
         assert_eq!(s.security.content_security_policy, CSP);
         assert_eq!(s.security.contact, CONTACT);
         assert_eq!(s.mail.from, FROM);
@@ -470,14 +470,14 @@ mod tests {
         block["rate_limit"]
             .as_object_mut()
             .expect("an object")
-            .remove("code");
+            .remove("second_step");
         let err = parse(&block).expect_err("the code bucket is not optional");
-        assert!(err.to_string().contains("code"), "{err}");
+        assert!(err.to_string().contains("second_step"), "{err}");
 
         let mut block = base();
-        block["rate_limit"]["code"]["per_second"] = json!(0);
+        block["rate_limit"]["second_step"]["per_second"] = json!(0);
         let err = parse(&block).expect_err("zero code refill must fail");
-        assert!(err.to_string().contains("rate_limit.code"), "{err}");
+        assert!(err.to_string().contains("rate_limit.second_step"), "{err}");
     }
 
     #[test]
@@ -488,7 +488,7 @@ mod tests {
             "per_second": 0,
             "burst": 0,
             "auth": { "per_second": 0, "burst": 0 },
-            "code": { "per_second": 0, "burst": 0 }
+            "second_step": { "per_second": 0, "burst": 0 }
         });
         parse(&block).expect("disabled limiter needs no numbers");
     }
