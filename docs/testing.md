@@ -288,6 +288,7 @@ advisories remain, the allowed warnings printed; exits 1 on any other:
 cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q --file e2e/Cargo.lock && node tools/npm-audit.mjs
 ```
 
+- **It blocks no merge:** a red line is read, not waited on (below).
 - **Audited afresh at every hash,** never carried over from another
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.
@@ -400,10 +401,31 @@ npm run format
 ### The results log
 
 Each run's verdict, a line on the test machine (named in
-`CLAUDE.local.md`): the hash, the suite or the lane, green or red, the
-count; a full run's lines written by `e2e/full.sh`. A script's exit code
-is no verdict where it exits 0 with failures (`run.sh`): its summary
-lines are.
+`CLAUDE.local.md`), one shape for every line; a full run's lines written
+by `e2e/full.sh`:
+
+```text
+2026-12-09 21:40 cd0e13a e1t2-words suite dev green: 504 passed, 0 flaky, 0 failed
+2026-12-09 21:41 cd0e13a e1t2-words advisories dev red: GHSA-xxxx-xxxx-xxxx (a-package)
+2026-12-09 22:05 cd0e13a e1t2-words hand-bold-text pixel-10 green: the page bolder at the switch
+```
+
+- **The fields, in order:** the date (`date '+%Y-%m-%d %H:%M'`), the
+  hash, the branch (`-` for a hash alone), the run, where it ran, `green`
+  or `red`, then a colon and what it counted.
+- **The run, one of:** `suite`, `lint`, `app` (the app's Rust tests),
+  `advisories`, a lane's name, `round` and `full` (a full run's, `done`
+  in place of green), `scan`, `hand-<check>`.
+- **Where:** `test` (the test machine), `dev` (the development Mac), or a
+  hand check's device.
+- **One run, one line:** the suite, the app's tests, the lint and the
+  advisories never share one.
+- **The count:** `N passed, N flaky, N failed`; a red line names what
+  failed, the tests or the advisories' ids.
+- **A hand check gets its line too** (Manual Testing), the device in the
+  Mac's place.
+- A script's exit code is no verdict where it exits 0 with failures
+  (`run.sh`): its summary lines are.
 
 ### An island freed as it leaves
 
@@ -794,6 +816,9 @@ and every line the page logged) is in `target/e2e/<lane>/failures/`.
   device a finger's tap.
 
 ## Manual Testing
+
+Each hand check done gets its line in the results log (The results log),
+`hand-<check>` on the device it was done on.
 
 ### Full build served locally
 

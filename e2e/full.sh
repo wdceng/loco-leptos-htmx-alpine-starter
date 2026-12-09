@@ -27,7 +27,8 @@
 # folder, by default this checkout's folder's name with `-results.log`
 # (`<project>-ci-results.log` on the test machine); from the development
 # Mac E2E_RESULTS_HOST names the test machine's ssh alias, and
-# E2E_RESULTS_LOG the log there. On the test half, Safari and its
+# E2E_RESULTS_LOG the log there. The branch on each line is CI_BRANCH,
+# else the checkout's own, else "-" (a detached hash). On the test half, Safari and its
 # Technology Preview are quit first (a lane refuses while either is open),
 # unless another run of the browser tests drives them.
 set -euo pipefail
@@ -44,6 +45,8 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 hash=$(git rev-parse --short=8 HEAD)
+branch=${CI_BRANCH:-$(git branch --show-current)}
+branch=${branch:--}
 log=${E2E_RESULTS_LOG:-Developer/$(basename "$root")-results.log}
 
 # Lines to the results log, here or over ssh; one that does not get there
@@ -99,12 +102,12 @@ round() {
     while read -r lane passed flaky failed counts; do
       [[ -n $lane ]] || continue
       if ((failed == 0 && passed + flaky > 0)); then verdict=green; else verdict=red; fi
-      echo "$stamp $hash $lane $half $verdict: $counts"
+      echo "$stamp $hash $branch $lane $half $verdict: $counts"
     done <<<"$lines"
     if [[ -z $lines ]]; then
-      echo "$stamp $hash round $name $half red: no lane ran, exit $status"
+      echo "$stamp $hash $branch round $half red: $name, no lane ran, exit $status"
     else
-      echo "$stamp $hash round $name $half done, exit $status"
+      echo "$stamp $hash $branch round $half done: $name, exit $status"
     fi
   } | to_log
   rm -f "$out"
@@ -128,4 +131,4 @@ else
   round "2 low" low env E2E_HALF=dev
   round "3 apps" apps env
 fi
-echo "$(date '+%Y-%m-%d %H:%M') $hash full $half done" | to_log
+echo "$(date '+%Y-%m-%d %H:%M') $hash $branch full $half done" | to_log

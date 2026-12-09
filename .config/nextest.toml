@@ -8,6 +8,10 @@
 # and still run in parallel. `cargo test` needs none of this: one process,
 # `#[serial]` does the job.
 
+# A run goes on past a failure, so one run names every test that fails.
+[profile.default]
+fail-fast = false
+
 [test-groups]
 boots-the-app = { max-threads = 1 }
 

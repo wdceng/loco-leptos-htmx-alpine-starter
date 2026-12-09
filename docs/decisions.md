@@ -682,6 +682,11 @@ change of mind gets a new line, and the old one moves to
   `tools/npm-audit.mjs` holds its ids against `.claude/deps.md`. A line
   red every day on known ones read the same on the day a new one landed.
   Audited afresh at every hash, never carried over from another.
+- 2026-12-09: **The results log has one line shape** (testing.md, The
+  results log): date, hash, branch, run, where, green or red, the count;
+  one run a line, a hand check's too. Lines typed by hand had drifted
+  into a dozen shapes. **The advisories line blocks no merge** (the
+  maintainer's call): it is read the same day, not waited on.
 - 2026-12-01: **A cross-site post is refused by tower-http's `CsrfLayer`
   on every route** (`CrossSite`), in place of the `SameSite` extractor
   (2026-11-17), which read `Sec-Fetch-Site` alone: a post without it was
