@@ -107,10 +107,11 @@ lane_lines() {
 }
 
 # The tests a nextest output names as failed after its summary (FAIL,
-# TIMEOUT, a signal), comma-joined; nothing where there are none.
+# TIMEOUT, a signal; `TRY 2 FAIL` where a lane retried it), comma-joined;
+# nothing where there are none.
 failed_names() {
   sed -n '/^ *Summary \[/,$p' "$1" 2>/dev/null |
-    sed -nE 's/^ *(FAIL|TIMEOUT|SIG[A-Z]+) \[[^]]*\] (\([^)]*\) )?//p' | sort -u | paste -sd, - || true
+    sed -nE 's/^ *(TRY [0-9]+ )?(FAIL|TIMEOUT|SIG[A-Z]+) \[[^]]*\] (\([^)]*\) )?//p' | sort -u | paste -sd, - || true
 }
 
 # nextest's last summary in a run's output as "passed flaky failed", a
