@@ -1,14 +1,19 @@
 // The advisories at a hash (docs/testing.md, Advisories): cargo audit over
-// each of the three locks, the accepted ones left out by .cargo/audit.toml,
-// then npm's held against the accepted list in .claude/deps.md, since npm
-// has no ignore file. Each runs whatever the one before found. Its last
-// line is the results log's: "green: accepted alone", or "red:" and the
-// ids no one accepted.
+// each of the locks, the accepted ones left out by .cargo/audit.toml,
+// then npm's held against the accepted list, since npm has no ignore
+// file. Each runs whatever the one before found. Its last line is the
+// results log's: "green: accepted alone", or "red:" and the ids no one
+// accepted, each cargo id with its crate and lock; an accepted id npm no
+// longer reports is named in it too.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+// This project's own values, the one block another project changes: its
+// Cargo.lock files, and the list whose "Accepted advisories" section holds
+// the npm ids it accepts, each from the project's root.
 export const LOCKS = ["Cargo.lock", "src-tauri/Cargo.lock", "e2e/Cargo.lock"];
+export const DEPS = ".claude/deps.md";
 
 const GHSA = /GHSA(?:-[a-z0-9]{4}){3}/g;
 
@@ -68,7 +73,7 @@ export const reported = (json) => {
 };
 
 /**
- * The GHSA ids in `.claude/deps.md`'s "Accepted advisories" section.
+ * The GHSA ids in the list's "Accepted advisories" section.
  * @param {string} markdown
  * @returns {Set<string>}
  */
@@ -77,7 +82,7 @@ export const accepted = (markdown) => {
     .split(/^## /m)
     .find((part) => part.startsWith("Accepted advisories"));
   if (section === undefined) {
-    throw new Error("no Accepted advisories section in .claude/deps.md");
+    throw new Error(`no Accepted advisories section in ${DEPS}`);
   }
   return new Set(section.match(GHSA) ?? []);
 };
@@ -94,12 +99,35 @@ export const verdict = (found, known) => ({
   gone: [...known].filter((id) => !found.has(id)),
 });
 
-/** @param {[string, string][]} pairs */
-const named = (pairs) =>
-  pairs.map(([id, name]) => `${id} (${name})`).join(", ");
+/**
+ * Each id with its crate or package, and the lock it was found in.
+ * @param {[string, string][]} pairs
+ * @param {string} [lock]
+ */
+export const named = (pairs, lock) =>
+  pairs.map(([id, name]) => `${id} (${name})${lock ? ` in ${lock}` : ""}`);
 
 /**
- * A command's answer in this folder: its output, or why there is none.
+ * What a command that gave no report said: why, the first 300 bytes of its
+ * answer and its errors, each line kept in the output.
+ * @param {string} what
+ * @param {unknown} error
+ * @param {{ stdout: string, stderr: string }} said
+ */
+export const unanswered = (what, error, said) => {
+  const lines = [
+    `${what}: no answer: ${error instanceof Error ? error.message : String(error)}`,
+  ];
+  const began = Buffer.from(said.stdout).subarray(0, 300).toString();
+  if (began.trim()) lines.push(`  its answer began: ${JSON.stringify(began)}`);
+  for (const line of said.stderr.split("\n").filter((text) => text.trim())) {
+    lines.push(`  ${line}`);
+  }
+  return lines;
+};
+
+/**
+ * A command's answer in this folder, its output and its errors.
  * @param {string} root
  * @param {string} command
  * @param {string[]} args
@@ -111,50 +139,49 @@ const answer = (root, command, args) => {
     maxBuffer: 64 * 1024 * 1024,
   });
   if (ran.error) throw ran.error;
-  return ran.stdout;
+  return { stdout: ran.stdout, stderr: ran.stderr };
 };
-
-/** @param {unknown} error */
-const why = (error) => (error instanceof Error ? error.message : String(error));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL("..", import.meta.url));
   /** @type {string[]} */
   const red = [];
+  /** @type {string[]} */
+  let gone = [];
   for (const lock of LOCKS) {
+    let said = { stdout: "", stderr: "" };
     try {
-      const { found, warned } = crates(
-        answer(root, "cargo", ["audit", "--json", "--file", lock])
-      );
-      console.log(`${lock}: ${named([...found]) || "no vulnerability"}`);
+      said = answer(root, "cargo", ["audit", "--json", "--file", lock]);
+      const { found, warned } = crates(said.stdout);
+      const ids = named([...found], lock);
+      console.log(`${lock}: ${ids.join(", ") || "no vulnerability"}`);
       for (const warning of warned) console.log(`  allowed: ${warning}`);
-      red.push(...[...found].map(([id, name]) => `${id} (${name})`));
+      red.push(...ids);
     } catch (error) {
-      console.log(`${lock}: no answer: ${why(error)}`);
+      for (const line of unanswered(lock, error, said)) console.log(line);
       red.push(`${lock} no answer`);
     }
   }
+  let said = { stdout: "", stderr: "" };
   try {
-    const known = accepted(readFileSync(`${root}.claude/deps.md`, "utf8"));
-    const { fresh, kept, gone } = verdict(
-      reported(answer(root, "npm", ["audit", "--json"])),
-      known
-    );
-    console.log(`npm: accepted ${named(kept) || "none"}`);
-    if (gone.length > 0) {
-      console.log(
-        `npm: no longer reported, out of .claude/deps.md: ${gone.join(", ")}`
-      );
-    }
-    red.push(...fresh.map(([id, name]) => `${id} (${name})`));
+    const known = accepted(readFileSync(`${root}${DEPS}`, "utf8"));
+    said = answer(root, "npm", ["audit", "--json"]);
+    const found = verdict(reported(said.stdout), known);
+    console.log(`npm: accepted ${named(found.kept).join(", ") || "none"}`);
+    gone = found.gone;
+    red.push(...named(found.fresh));
   } catch (error) {
-    console.log(`npm: no answer: ${why(error)}`);
+    for (const line of unanswered("npm", error, said)) console.log(line);
     red.push("npm no answer");
   }
+  const ended =
+    gone.length > 0
+      ? `; no longer reported, out of ${DEPS}: ${gone.join(", ")}`
+      : "";
   if (red.length > 0) {
-    console.log(`red: ${red.join(", ")}`);
+    console.log(`red: ${red.join(", ")}${ended}`);
     process.exitCode = 1;
   } else {
-    console.log("green: accepted alone");
+    console.log(`green: accepted alone${ended}`);
   }
 }

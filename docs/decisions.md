@@ -683,7 +683,9 @@ change of mind gets a new line, and the old one moves to
   same day, one path for every project) holds its ids against
   `.claude/deps.md`. A line
   red every day on known ones read the same on the day a new one landed.
-  Audited afresh at every hash, never carried over from another.
+  Audited afresh at every hash, never carried over from another. A
+  crate's id names its lock and an ended accepted one is in the line
+  itself (the go of the same day), so the line alone says where to act.
 - 2026-12-09: **The results log has one line shape** (testing.md, The
   results log): date, hash, branch, run, where, green or red, the count;
   one run a line, a hand check's too. Lines typed by hand had drifted
