@@ -508,6 +508,17 @@ The three app lanes, one after another:
 e2e/run.sh apps
 ```
 
+The iOS lanes in a second clean checkout, beside Android's here; it is
+moved to this commit and builds once Android's tests begin:
+
+```bash
+E2E_IOS_CHECKOUT=~/Developer/oxisle-ios e2e/run.sh apps
+```
+
+- **Each app lane starts the app twice first:** over the last green build
+  (kept in `target/e2e/kept/<lane>`), then fresh. Each start is a line in
+  the lane's `started.txt`; a crash fails the lane.
+
 One lane, its memory tests only (nextest's filter):
 
 ```bash
