@@ -283,7 +283,9 @@ inputs.
 
 Every commit handed over, in a checkout of its own (named in
 `CLAUDE.local.md`), never the working folder. The hash checked out, then
-`ci/run.sh`: the suite, the lint, the app's Rust tests after a change in
+`ci/run.sh`: the hash's npm packages first (`npm ci`, which the suite's
+Alpine test reads too; a failed install is a red `run` line and the end),
+then the suite, the lint, the app's Rust tests after a change in
 `src-tauri/`, and the advisories, each run whatever the one before found,
 its output kept as `/tmp/<folder>-<run>-<hash>.log`, its line in the
 results log (below). Exits 1 when a line is red:
@@ -439,8 +441,8 @@ Each run's verdict, a line on the test machine (named in
 - **The fields, in order:** the date (`date '+%Y-%m-%d %H:%M'`), the
   hash, the branch (`-` for a hash alone), the run, where it ran, `green`
   or `red`, then a colon and what it counted.
-- **The run, one of:** `suite`, `lint`, `app` (the app's Rust tests),
-  `advisories`, a lane's name, `round` and `full` (a full run's, `done`
+- **The run, one of:** `run` (a start that failed), `suite`, `lint`, `app`
+  (the app's Rust tests), `advisories`, a lane's name, `round` and `full` (a full run's, `done`
   in place of green), `scan`, `hand-<check>`.
 - **Where:** `test` (the test machine), `dev` (the development Mac), or a
   hand check's device.
