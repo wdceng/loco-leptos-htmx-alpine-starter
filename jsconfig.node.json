@@ -12,7 +12,7 @@
   "include": [
     "tests/js/modules.d.ts",
     "tests/js/**/*.mjs",
-    "ci/**/*.mjs",
+    "security/**/*.mjs",
     "eslint.config.mjs"
   ]
 }
