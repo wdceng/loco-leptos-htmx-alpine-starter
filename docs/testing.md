@@ -315,6 +315,9 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 - **A lane's line is green only where it booted** (its
   `target/e2e/<lane>/boot.txt` says `booted`), passed none below zero,
   ran tests and none failed; the runner's and a full run's alike.
+- **A lane is judged on the Mac it ran on,** in its checkout: its
+  `boot.txt` is read from there, so judged anywhere else every lane
+  reads "did not boot".
 - **A commit that needs no run** (docs or the test scripts alone):
   `--carried-from <hash> <why>` writes its `suite … carried:` line from
   the earlier hash, refused unless the log has that hash's suite green.
