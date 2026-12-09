@@ -13,16 +13,14 @@
 # never the maintainer's folder. The branch names the lines (else
 # CI_BRANCH, the checkout's own, "-"). CI_APP=1 or 0 runs the app's tests
 # or not; else they run where src-tauri/ differs from origin/main, or
-# where there is no origin/main to compare with. Where the line says it
-# ran: "dev" when the log is another machine's (E2E_RESULTS_HOST), else
-# "test". Exits 1 when a line is red.
+# where there is no origin/main to compare with. Each line names this Mac
+# by its chip (ci/lib.sh). Exits 1 when a line is red.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 # shellcheck source=ci/lib.sh
 source "$root/ci/lib.sh"
-results_checked
 [[ -z ${1:-} ]] || CI_BRANCH=$1
 branch=$(branch_of)
 hash=$(git rev-parse --short=8 HEAD)
@@ -38,8 +36,7 @@ if ((${#missing[@]} > 0)); then
   echo "ci/run.sh: not on the PATH: ${missing[*]} (a login shell has them: zsh -lc)" >&2
   exit 2
 fi
-where="test"
-[[ -z ${E2E_RESULTS_HOST:-} ]] || where="dev"
+where=$(mac_of)
 out_dir=${CI_OUT:-/tmp}
 mkdir -p "$out_dir"
 name=$(basename "$root")

@@ -1,24 +1,31 @@
 # shellcheck shell=bash
 # What the runs share, sourced by ci/run.sh and the browser tests' scripts
 # (e2e/run.sh, e2e/full.sh): a results line's parts and its way to the log
-# (docs/testing.md, The results log), and nextest's summary read.
-#
-# The log is E2E_RESULTS_LOG under the home folder, by default the
-# checkout's folder's name with `-results.log`; from the development Mac
-# E2E_RESULTS_HOST names the test machine's ssh alias, and E2E_RESULTS_LOG
-# the log there. The caller sets `root`, the checkout's folder.
+# (docs/testing.md, The results log), and nextest's summary read. The
+# caller sets `root`, the checkout's folder.
 
-# A log on another machine needs its path there.
-results_checked() {
-  if [[ -n ${E2E_RESULTS_HOST:-} && -z ${E2E_RESULTS_LOG:-} ]]; then
-    echo "E2E_RESULTS_HOST needs E2E_RESULTS_LOG, the log's path under that machine's home" >&2
-    exit 2
-  fi
-}
+# This project's own values, the one block another project changes.
+# The Mac that keeps the results log, by its chip (its ssh alias the
+# chip's name in lower case), and the log's path under its home folder
+# (E2E_RESULTS_LOG on the command for another).
+ci_log_mac=M1
+ci_log=Developer/oxisle-ci-results.log
 
 # The date and time a line opens with.
 stamp() {
   date '+%Y-%m-%d %H:%M'
+}
+
+# The Mac a line names, its chip read from the machine ("Apple M5 Pro" is
+# M5); "-" where there is none to read.
+mac_of() {
+  local chip
+  chip=$(sysctl -n machdep.cpu.brand_string 2>/dev/null || true)
+  if [[ $chip =~ (M[0-9]+) ]]; then
+    echo "${BASH_REMATCH[1]}"
+  else
+    echo "-"
+  fi
 }
 
 # The branch a line names: CI_BRANCH, else the checkout's own, else "-"
@@ -28,16 +35,17 @@ branch_of() {
   echo "${branch:--}"
 }
 
-# Lines from stdin to the results log, here or over ssh; one that does not
-# get there is said and the run goes on.
+# Lines from stdin to the results log: appended on the Mac that keeps it,
+# over ssh from any other, never into a log of this Mac's own. One that
+# does not get there is said and the run goes on.
 to_log() {
-  local log=${E2E_RESULTS_LOG:-Developer/$(basename "$root")-results.log}
-  if [[ -n ${E2E_RESULTS_HOST:-} ]]; then
+  local log=${E2E_RESULTS_LOG:-$ci_log}
+  if [[ $(mac_of) == "$ci_log_mac" ]]; then
+    cat >>~/"$log"
+  else
     # The log's path made here, quoted for the other side's shell.
     # shellcheck disable=SC2029
-    ssh "$E2E_RESULTS_HOST" "cat >> ~/$(printf '%q' "$log")"
-  else
-    cat >>~/"$log"
+    ssh "${ci_log_mac,,}" "cat >> ~/$(printf '%q' "$log")"
   fi || echo "the results log not reached: its lines are in this output" >&2
 }
 

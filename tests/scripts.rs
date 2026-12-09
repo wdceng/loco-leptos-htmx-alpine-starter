@@ -1520,7 +1520,8 @@ fn the_lanes_emulators_crash_is_said_with_its_top_frame() {
 /// where one failed or none ran; then a line a round with run.sh's exit,
 /// red where no lane said a word (a build that failed), and its last
 /// line; the rounds go on past a red one; each line in the results log's
-/// one shape, the branch `CI_BRANCH`'s. Its run.sh a stand-in that
+/// one shape, the branch `CI_BRANCH`'s, the Mac its chip's (a `sysctl`
+/// stand-in, the Mac that keeps the log). Its run.sh a stand-in that
 /// prints each bar's lanes and exits as run.sh does, its checkout a git
 /// repo of its own, so its hash is read.
 #[test]
@@ -1534,9 +1535,11 @@ fn a_full_runs_half_logs_each_lane_and_round() {
         "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     let hash = committed(&checkout);
+    let path = stand_ins(&scratch, &[("sysctl", "echo 'Apple M1 Max'")]);
     let ran = Command::new(bash())
         .arg(checkout.join("e2e/full.sh"))
         .arg("dev")
+        .env("PATH", path)
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
         .env("CI_BRANCH", "e9t1-words")
@@ -1549,21 +1552,67 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     assert_eq!(
         logged(&scratch),
         [
-            format!("{hash} e9t1-words android dev green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
+            format!("{hash} e9t1-words android M1 green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
             format!(
-                "{hash} e9t1-words android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"
+                "{hash} e9t1-words android-tablet M1 red: 49 passed, 1 flaky, 2 failed, 3 skipped"
             ),
-            format!("{hash} e9t1-words round dev done: 1 high, exit 1"),
+            format!("{hash} e9t1-words round M1 done: 1 high, exit 1"),
+            format!("{hash} e9t1-words android-low M1 red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
             format!(
-                "{hash} e9t1-words android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"
+                "{hash} e9t1-words android-tablet-low M1 red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
             ),
-            format!(
-                "{hash} e9t1-words android-tablet-low dev red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
-            ),
-            format!("{hash} e9t1-words round dev done: 2 low, exit 0"),
-            format!("{hash} e9t1-words round dev red: 3 apps, no lane ran, exit 101"),
-            format!("{hash} e9t1-words full dev done"),
+            format!("{hash} e9t1-words round M1 done: 2 low, exit 0"),
+            format!("{hash} e9t1-words round M1 red: 3 apps, no lane ran, exit 101"),
+            format!("{hash} e9t1-words full M1 done: the dev half"),
         ]
+    );
+}
+
+/// The results log lives on one Mac: there a line is appended to it,
+/// from any other it goes over ssh to that Mac's log, and never into a
+/// log of the other Mac's own; each line names its Mac by the chip
+/// (`sysctl` and `ssh` stand-ins).
+#[test]
+fn a_line_goes_to_the_one_log_and_names_its_mac() {
+    let scratch = Scratch::new("to-log");
+    let lib = read("ci/lib.sh");
+    let send = |chip: &str| {
+        let path = stand_ins(
+            &scratch,
+            &[
+                ("sysctl", &format!("echo '{chip}'")),
+                (
+                    "ssh",
+                    &format!(
+                        "echo \"$@\" > '{0}/ssh-args'; cat > '{0}/ssh-got'",
+                        scratch.str()
+                    ),
+                ),
+            ],
+        );
+        let said = run(
+            &format!("root=$1\n{lib}\necho \"a line $(mac_of)\" | to_log"),
+            &[scratch.str()],
+            &[("PATH", &path), ("HOME", scratch.str())],
+        );
+        assert!(said.status.success(), "{}", stderr(&said));
+    };
+
+    send("Apple M5 Pro");
+    assert_eq!(
+        read(&format!("{}/ssh-args", scratch.str())).trim(),
+        "m1 cat >> ~/Developer/oxisle-ci-results.log"
+    );
+    assert_eq!(read(&format!("{}/ssh-got", scratch.str())), "a line M5\n");
+    let local = scratch.path().join("Developer/oxisle-ci-results.log");
+    assert!(!local.exists(), "a log written on the Mac that keeps none");
+
+    scratch.write("Developer/.keep", "");
+    send("Apple M1 Max");
+    assert_eq!(
+        read(local.to_str().expect("UTF-8")),
+        "a line M1\n",
+        "the line appended where the log lives"
     );
 }
 
@@ -1637,6 +1686,7 @@ fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, env: &[(&str, &str)]) -> (S
             ("npm", npm),
             ("cargo-nextest", "exit 0"),
             ("cargo-audit", "exit 0"),
+            ("sysctl", "echo 'Apple M1 Max'"),
         ],
     );
     let mut command = Command::new(bash());
@@ -1674,10 +1724,10 @@ fn the_runs_at_a_hash_log_a_line_each() {
     assert_eq!(
         logged(&scratch),
         [
-            format!("{hash} e9t1-words suite test green: 9 passed, 1 flaky, 0 failed"),
-            format!("{hash} e9t1-words lint test green: 4 passed, 0 flaky, 0 failed"),
-            format!("{hash} e9t1-words app test green: 3 passed, 0 flaky, 0 failed"),
-            format!("{hash} e9t1-words advisories test green: accepted alone"),
+            format!("{hash} e9t1-words suite M1 green: 9 passed, 1 flaky, 0 failed"),
+            format!("{hash} e9t1-words lint M1 green: 4 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words app M1 green: 3 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words advisories M1 green: accepted alone"),
         ]
     );
     let kept = scratch
@@ -1724,13 +1774,13 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
         logged(&scratch),
         [
             format!(
-                "{hash} e9t1-words suite test red: 9 passed, 0 flaky, 1 failed; app::mod requests::home::a_page ({out}/checkout-suite-{hash}.log)"
+                "{hash} e9t1-words suite M1 red: 9 passed, 0 flaky, 1 failed; app::mod requests::home::a_page ({out}/checkout-suite-{hash}.log)"
             ),
             format!(
-                "{hash} e9t1-words lint test red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/checkout-lint-{hash}.log)"
+                "{hash} e9t1-words lint M1 red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/checkout-lint-{hash}.log)"
             ),
             format!(
-                "{hash} e9t1-words advisories test red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate), GHSA-aaaa-bbbb-cccc (b-package) ({out}/checkout-advisories-{hash}.log)"
+                "{hash} e9t1-words advisories M1 red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate), GHSA-aaaa-bbbb-cccc (b-package) ({out}/checkout-advisories-{hash}.log)"
             ),
         ]
     );
@@ -1756,7 +1806,7 @@ fn a_failed_npm_install_stops_the_run_before_the_suite() {
     assert_eq!(
         logged(&scratch),
         [format!(
-            "{hash} e9t1-words run test red: did not run: npm ci failed ({out}/checkout-npm-{hash}.log)"
+            "{hash} e9t1-words run M1 red: did not run: npm ci failed ({out}/checkout-npm-{hash}.log)"
         )]
     );
     assert!(
