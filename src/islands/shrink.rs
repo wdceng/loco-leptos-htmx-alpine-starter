@@ -28,6 +28,10 @@
 #[cfg(any(feature = "hydrate", test))]
 const QUALITIES: [f64; 4] = [0.9, 0.85, 0.8, 0.75];
 
+/// The form's mark while a picture of it shrinks: its run's number.
+#[cfg(any(feature = "hydrate", test))]
+const MARK: &str = "data-shrinking";
+
 #[cfg(feature = "hydrate")]
 pub(super) use browser::chosen;
 
@@ -47,10 +51,7 @@ mod browser {
     use wasm_bindgen_futures::JsFuture;
     use web_sys::js_sys::{Array, Promise};
 
-    use super::{QUALITIES, fit, jpeg_name};
-
-    /// The form's mark while a picture of it shrinks: its run's number.
-    const MARK: &str = "data-shrinking";
+    use super::{MARK, QUALITIES, fit, jpeg_name};
 
     thread_local! {
         /// The last run's number, so each run's is its own.
@@ -241,5 +242,20 @@ mod tests {
         assert_eq!(jpeg_name("IMG_1234.HEIC"), "IMG_1234.jpg");
         assert_eq!(jpeg_name("photo.final.png"), "photo.final.jpg");
         assert_eq!(jpeg_name(".png"), "photo.jpg");
+    }
+
+    /// The stylesheet's busy look reads the mark this island sets, so the
+    /// name is written in both: a rename on one side alone would leave a
+    /// shrinking form's button looking ready, with nothing failing but this
+    /// (as a sister project pins its islands' attributes, 2026-12-09).
+    #[test]
+    fn the_stylesheet_reads_the_islands_mark() {
+        let css = include_str!("../../style/tailwind.css");
+        let rule = format!(r#"form[{MARK}] [type="submit"]"#);
+        assert_eq!(
+            css.matches(&rule).count(),
+            2,
+            "style/tailwind.css: `{rule}` in the busy variant and its delay"
+        );
     }
 }

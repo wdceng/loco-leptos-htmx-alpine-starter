@@ -66,3 +66,24 @@ async fn manifest() -> Result<Response> {
 pub fn routes() -> Routes {
     Routes::new().add(paths::MANIFEST, get(manifest))
 }
+
+#[cfg(test)]
+mod tests {
+    /// The manifest's icons are `any` alone, never `maskable` (as the
+    /// sister projects pin it, 2026-12-09): Chrome draws a maskable icon
+    /// larger for "Create shortcut" and smaller for "Install", so no one
+    /// file fits both, while an `any` icon goes on Chrome's own white tile,
+    /// alike for both.
+    #[test]
+    fn the_manifests_icons_are_never_maskable() {
+        let manifest = super::body();
+        let icons = manifest["icons"].as_array().cloned().unwrap_or_default();
+        assert!(!icons.is_empty(), "the manifest lists no icon");
+        for icon in icons {
+            assert!(
+                icon.get("purpose").is_none_or(|purpose| purpose == "any"),
+                "an icon other than `any`: {icon}"
+            );
+        }
+    }
+}
