@@ -4,8 +4,10 @@
 #
 #   ci/run.sh [branch]
 #
-# the suite, the lint, the app's Rust tests after a change in src-tauri/,
-# and the advisories, each run whatever the one before found, its output
+# the hash's npm packages installed first (a failed install a red `run`
+# line, and nothing after it), then the suite, the lint, the app's Rust
+# tests after a change in src-tauri/, and the advisories, each run
+# whatever the one before found, its output
 # kept by hash (CI_OUT, /tmp by default) and its line in the results log
 # (ci/lib.sh). Run in a checkout of its own, the hash checked out first,
 # never the maintainer's folder. The branch names the lines (else
@@ -87,6 +89,14 @@ app_changed() {
   ! git diff --quiet "$base" HEAD -- src-tauri/
 }
 
+# The hash's own npm packages first: the suite reads them too (its Alpine
+# test), so a run never tests one hash with another's node_modules.
+out=$(kept npm)
+if ! npm ci --no-audit --no-fund >"$out" 2>&1; then
+  line run red "did not run: npm ci failed ($out)"
+  exit 1
+fi
+
 out=$(kept suite)
 status=0
 TEST_DATABASE_URL=${TEST_DATABASE_URL:-"sqlite:///tmp/$name-test.sqlite?mode=rwc"} \
@@ -95,7 +105,7 @@ tested suite "$out" "$status"
 
 out=$(kept lint)
 status=0
-{ npm ci --no-audit --no-fund && npm run lint; } >"$out" 2>&1 || status=$?
+npm run lint >"$out" 2>&1 || status=$?
 passed=$(sed -nE 's/^ℹ pass ([0-9]+)$/\1/p' "$out" | tail -1)
 failed=$(sed -nE 's/^ℹ fail ([0-9]+)$/\1/p' "$out" | tail -1)
 if ((status == 0)) && [[ -n $passed ]]; then
