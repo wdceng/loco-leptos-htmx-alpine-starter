@@ -145,8 +145,9 @@ ci/check.sh
   (`ci/run.sh`, `e2e/run.sh`, `e2e/full.sh`) drop a `CARGO_TARGET_DIR`
   they are given and build in the checkout's own `target/`.
 - **The values,** in `ci/lib.sh`'s block: the folder
-  (`ci_check_target`), the browser tests' crate (`ci_e2e`), the lint's
-  paths (`ci_lint_paths`).
+  (`ci_check_target`), the browser half's crate where it is one of its
+  own (`ci_wasm_package`, `''` here: the root's), the browser tests'
+  crate (`ci_e2e`), the lint's paths (`ci_lint_paths`).
 
 Each one alone:
 

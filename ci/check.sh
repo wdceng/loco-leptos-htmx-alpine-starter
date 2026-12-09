@@ -71,7 +71,7 @@ check() {
 
 check fmt cargo fmt --all -- --check
 check clippy cargo clippy --workspace --all-targets -- -D warnings
-check clippy-wasm cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
+check clippy-wasm cargo clippy ${ci_wasm_package:+-p "$ci_wasm_package"} --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
 if [[ -n $ci_e2e ]] && touched "$ci_e2e/*"; then
   check e2e-fmt inside "$ci_e2e" cargo fmt --all -- --check
   check e2e-clippy inside "$ci_e2e" cargo clippy --all-targets -- -D warnings

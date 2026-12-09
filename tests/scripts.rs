@@ -2484,12 +2484,88 @@ fn a_first_task_makes_its_epics_branch() {
     );
 }
 
-/// ci/check.sh's world: `upstream`'s main with ci/check.sh, ci/lib.sh, a
-/// Rust file, the browser tests' crate and a stylesheet, its branch
-/// `e9t1-words` a Rust change, cloned as `project` on that branch.
-fn check_world(scratch: &Scratch) {
+/// The instruction files' branch (`claude-words`) merges into main alone,
+/// on the same terms as any: refused while unmarked, marked red, or into
+/// an epic's branch; merged on a carry from its green parent, its tip
+/// docs alone; then deleted, as a task's.
+#[test]
+fn the_instruction_files_branch_merges_into_main_alone() {
+    let scratch = Scratch::new("ci-merge-claude");
+    merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    let main = short(&upstream, "main");
+    git(&upstream, &["switch", "-q", "-c", "claude-words", "main"]);
+    scratch.write("upstream/CLAUDE.md", "# Rules\n");
+    git(&upstream, &["add", "CLAUDE.md"]);
+    git(&upstream, &["commit", "-q", "-m", "Shorter rules"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    let tip = short(&upstream, "claude-words");
+    git(&checkout, &["fetch", "-q", "origin", "claude-words"]);
+    git(&project, &["fetch", "-q", "origin"]);
+    let refused = |args: &[&str], why: &str| {
+        let ran = merge_sh(&scratch, args);
+        assert_eq!(ran.status.code(), Some(1), "{why}: {}", stderr(&ran));
+        assert!(stderr(&ran).contains(why), "{why}: {}", stderr(&ran));
+    };
+
+    // The run Mac's notes made first, by main's own green run.
+    let green = ci_launch(
+        &scratch,
+        &[&main, "main", "--no-app"],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
+    );
+    assert!(green.status.success(), "{}", stderr(&green));
+    refused(&[&tip, "claude-words", "main"], "unmarked");
+    let red = ci_launch(
+        &scratch,
+        &[&tip, "claude-words", "--no-app"],
+        &ci_path(&scratch, "exit 1", GREEN_NPM),
+    );
+    assert_eq!(red.status.code(), Some(1), "{}", stderr(&red));
+    refused(&[&tip, "claude-words", "main"], "its verdict is red");
+    refused(&[&tip, "claude-words", "e9-words"], "only a task of epic 9");
+
+    let carried = ci_launch(
+        &scratch,
+        &[
+            &tip,
+            "claude-words",
+            "--carried-from",
+            &main,
+            "docs",
+            "only",
+        ],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
+    );
+    assert!(carried.status.success(), "{}", stderr(&carried));
+    let merged = merge_sh(&scratch, &[&tip, "claude-words", "main"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(&upstream, &["merge-base", "--is-ancestor", &tip, "main"]);
+    for repo in [&upstream, &project, &checkout] {
+        assert_eq!(
+            git(
+                repo,
+                &[
+                    "for-each-ref",
+                    "refs/heads/claude-words",
+                    "refs/remotes/origin/claude-words"
+                ]
+            ),
+            "",
+            "the instruction files' branch left in {}",
+            repo.display()
+        );
+    }
+}
+
+/// ci/check.sh's world: `upstream`'s main with ci/check.sh, `lib` as its
+/// ci/lib.sh, a Rust file, the browser tests' crate and a stylesheet, its
+/// branch `e9t1-words` a Rust change, cloned as `project` on that branch.
+fn check_world(scratch: &Scratch, lib: &str) {
     scratch.write("upstream/ci/check.sh", &read("ci/check.sh"));
-    scratch.write("upstream/ci/lib.sh", &read("ci/lib.sh"));
+    scratch.write("upstream/ci/lib.sh", lib);
     scratch.write("upstream/src/lib.rs", "");
     scratch.write("upstream/e2e/src/lib.rs", "");
     scratch.write("upstream/style/site.css", "");
@@ -2538,7 +2614,7 @@ fn check_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
 #[test]
 fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
     let scratch = Scratch::new("ci-check");
-    check_world(&scratch);
+    check_world(&scratch, &read("ci/lib.sh"));
     let project = fs::canonicalize(scratch.path().join("project")).expect("the project");
     let target = format!("{}/target/claude", project.display());
     let both_halves = format!(
@@ -2584,6 +2660,28 @@ fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
 
     let (wrong, _) = check_sh(&scratch, "exit 0", &["--all"]);
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+}
+
+/// A project whose browser half is a crate of its own names it in
+/// ci/lib.sh's block: the browser half's clippy runs on it (`-p`), '' on
+/// the root's (the test above).
+#[test]
+fn the_browser_halfs_clippy_takes_its_own_crate() {
+    let scratch = Scratch::new("ci-check-wasm");
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_wasm_package=''\n"));
+    check_world(
+        &scratch,
+        &lib.replace("\nci_wasm_package=''\n", "\nci_wasm_package=site-ui\n"),
+    );
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert!(
+        calls.contains(
+            "cargo clippy -p site-ui --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings @project "
+        ),
+        "{calls}"
+    );
 }
 
 /// A `bin` folder in the scratch with each `(name, body)` a shell program,
