@@ -119,7 +119,7 @@ async fn no_session_opens_after_a_new_password() {
     let (_, kept) = open(pool, &checked, BROWSER).await;
 
     let how = NewPassword::Changed { kept: kept.id };
-    let set = Session::set_password(pool, checked.id, "a-new-password", how)
+    let set = Session::set_password(pool, checked.id, &"a-new-password".into(), how)
         .await
         .expect("set");
     assert!(set);
@@ -153,19 +153,19 @@ async fn a_reset_token_sets_one_password_once() {
     .expect("a token");
 
     let wrong = NewPassword::Set { token: "not-it" };
-    let set = Session::set_password(pool, user.id, "a-new-password", wrong)
+    let set = Session::set_password(pool, user.id, &"a-new-password".into(), wrong)
         .await
         .expect("asked");
     assert!(!set, "not the account's token");
     assert_eq!(Session::count(pool, user.id).await.expect("counted"), 1);
 
     let right = NewPassword::Set { token: "the-token" };
-    let set = Session::set_password(pool, user.id, "a-new-password", right)
+    let set = Session::set_password(pool, user.id, &"a-new-password".into(), right)
         .await
         .expect("set");
     assert!(set);
     assert_eq!(Session::count(pool, user.id).await.expect("counted"), 0);
-    let again = Session::set_password(pool, user.id, "another-password", right)
+    let again = Session::set_password(pool, user.id, &"another-password".into(), right)
         .await
         .expect("asked");
     assert!(!again, "the token used up");

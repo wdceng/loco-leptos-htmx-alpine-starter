@@ -28,6 +28,7 @@ use crate::{
         signed::{Guest, signed_in},
     },
     cookies,
+    hashing::Password,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::{
@@ -67,7 +68,7 @@ pub struct Submitted {
     #[serde(default)]
     pub email: String,
     #[serde(default)]
-    pub password: String,
+    pub password: Password,
 }
 
 fn meta() -> PageMeta {
@@ -271,10 +272,17 @@ async fn code_page(State(ctx): State<AppContext>, req: Request) -> Result<Respon
 }
 
 /// What the code's form posts; empty when the field is missing.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct Code {
     #[serde(default)]
     pub code: String,
+}
+
+/// The code never prints.
+impl std::fmt::Debug for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Code").finish_non_exhaustive()
+    }
 }
 
 /// The user a sign-in is for.

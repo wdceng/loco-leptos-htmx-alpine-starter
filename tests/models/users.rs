@@ -48,7 +48,7 @@ async fn can_create_with_password() {
 
     let params = RegisterParams {
         email: "test@framework.com".to_string(),
-        password: "1234".to_string(),
+        password: "1234".into(),
         name: "framework".to_string(),
     };
 
@@ -61,8 +61,8 @@ async fn can_create_with_password() {
     // `users` — the first thing most apps do — fails every such test at once
     // and buries the one real change in a pile of mechanical re-blessing.
     // Anything the snapshot does not cover, assert directly:
-    assert_ne!(
-        user.password, params.password,
+    assert!(
+        user.password.starts_with("$argon2id$"),
         "the password must be stored hashed, never in the clear"
     );
     assert_debug_snapshot!((user.email, user.name));
@@ -83,7 +83,7 @@ async fn handle_create_with_password_with_duplicate() {
         &boot.app_context.db,
         &RegisterParams {
             email: "user1@example.com".to_string(),
-            password: "1234".to_string(),
+            password: "1234".into(),
             name: "framework".to_string(),
         },
     )
@@ -103,7 +103,7 @@ async fn two_sign_ups_of_one_address_at_once_make_one_account() {
     let db = &boot.app_context.db;
     let params = RegisterParams {
         email: "twice@example.com".to_string(),
-        password: "12341234".to_string(),
+        password: "12341234".into(),
         name: "Twice".to_string(),
     };
     let (first, second) = tokio::join!(
@@ -315,14 +315,14 @@ async fn can_reset_password() {
         .expect("Failed to find user by PID");
 
     assert!(
-        user.verify_password("12341234").await,
+        user.verify_password(&"12341234".into()).await,
         "Password verification failed for original password"
     );
 
     let result = user
         .clone()
         .into_active_model()
-        .reset_password(&boot.app_context.db, "new-password")
+        .reset_password(&boot.app_context.db, &"new-password".into())
         .await;
 
     assert!(result.is_ok(), "Failed to reset password");
@@ -332,7 +332,7 @@ async fn can_reset_password() {
         .expect("Failed to find user by PID after password reset");
 
     assert!(
-        user.verify_password("new-password").await,
+        user.verify_password(&"new-password".into()).await,
         "Password verification failed for new password"
     );
 }
@@ -350,7 +350,7 @@ async fn find_by_password_finds_the_account_for_its_password_alone() {
         .expect("Failed to seed database");
     let db = &boot.app_context.db;
 
-    let found = Model::find_by_password(db, "user1@example.com", "12341234")
+    let found = Model::find_by_password(db, "user1@example.com", &"12341234".into())
         .await
         .expect("read");
     assert_eq!(
@@ -361,7 +361,7 @@ async fn find_by_password_finds_the_account_for_its_password_alone() {
         ("user1@example.com", "wrong-password"),
         ("nobody@example.com", "12341234"),
     ] {
-        let found = Model::find_by_password(db, email, password)
+        let found = Model::find_by_password(db, email, &password.into())
             .await
             .expect("read");
         assert!(found.is_none(), "{email}");

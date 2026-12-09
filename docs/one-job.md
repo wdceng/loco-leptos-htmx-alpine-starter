@@ -72,6 +72,8 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A request's line in the log: its route's pattern or its path, never a query | `RequestLog`, `logged_path` | `src/middleware/request_log.rs` |
 | A request's time limit, an upload's its own; the upload form's wait in the browser | `TimeLimit`, `is_upload`; `UPLOAD_CONFIG` on `BusyForm`'s `config` | `src/middleware/timeout.rs`, `src/views/layout.rs` |
 | Hash or check a password | `hashing::hash`, `verify`, `verify_dummy` | `src/hashing.rs` |
+| A typed password, from the form on: never printed or serialised, read as text by its hash and its rules alone. Guarded | `hashing::Password` | `src/hashing.rs` |
+| A secret in a struct: its own `Debug` leaves it out (a token, a code, a user's row). Guarded, a test each | a hand-written `Debug`, `finish_non_exhaustive` | `tests/printed.rs` |
 | A sign-in's password check: the account, or none after the same work; a database error is an error, never "no account" | `users::Model::find_by_password` | `src/models/users.rs` |
 | A public page search and AI assistants should know about: `/llms.txt` and `/sitemap.xml` read it | a line in `PUBLIC_PAGES` | `src/controllers/public_pages.rs` |
 | A page's structured data: one JSON-LD block in the head, escaped. Guarded | `PageMeta::structured`, `json_ld` | `src/views/layout.rs` |

@@ -528,6 +528,16 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-08: **A typed password is a `Password`, and no secret prints
+  in a `Debug`** (`src/hashing.rs`, `tests/printed.rs`), as an islands
+  app on this stack has them: the forms', the starter API's and the
+  command line's password never prints, never serialises, and is read as
+  text by its hash and its rules alone; a link's token, a mailed code and
+  the signed-in user's row write their own `Debug`. The starter's
+  `LoginParams`, `RegisterParams` and `ResetParams` lose `Serialize`,
+  which nothing used. That app's `PasswordHash` is not taken: here the
+  hash lives in Loco's generated entity and SQLx's rows as a `String`,
+  and the signed-in row already prints no hash.
 - 2026-12-08: **A stop waits for the work after the answer** (`src/after.rs`,
   `App::serve`), as an islands app on this stack does, by Tokio's shutdown
   guide: the mails and the uploads' turn run on one `TaskTracker`, waited
