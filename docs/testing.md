@@ -87,7 +87,8 @@ so the suite runs in about a second.
     per 100 ms)
 
   And the app: `connect-src` in `src-tauri/tauri.conf.json` is its start
-  page's `SITE`, alone.
+  page's `SITE`, alone. And both two-week rules by value, once each:
+  cargo's in `.cargo/config.toml`, npm's in `.npmrc`.
 - `tests/models/users.rs`: the users model against the test database.
   Create with password, find by e-mail and pid, validation, duplicate
   e-mail, and the verification, reset and magic-link token flows (the
