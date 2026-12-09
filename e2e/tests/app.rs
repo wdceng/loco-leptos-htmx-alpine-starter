@@ -3,8 +3,10 @@
 //! over to the site, another site's link leaving the app for the system
 //! while the app stays on its page (src-tauri/src/lib.rs, `destination`),
 //! the system's buttons through a day-night switch, one page left after a
-//! display-size change, the page kept through the text's size and Bold
-//! text, and Back: the page
+//! display-size change, the page kept through the text's size, Bold
+//! text and a turn, the renderer's crash survived, the start page's "Try
+//! again", a new tab's link and a scheme opening nothing, the header clear
+//! of the status bar, and Back: the page
 //! before, then the app to the background. Each starts the app afresh, one
 //! of them offline, and attaches to its webview; the system's side through
 //! adb (e2e/src/device.rs). Skipped in every
@@ -301,6 +303,89 @@ async fn one_page_shown(page: &Page, when: &str) -> WebDriverResult<()> {
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
+}
+
+/// The page's renderer crashing leaves the app on its page, started again
+/// (`Page::app_survives_its_renderers_crash`).
+#[tokio::test]
+async fn the_app_survives_its_renderers_crash() {
+    browse_app(|page| async move { page.app_survives_its_renderers_crash().await }).await;
+}
+
+/// A new tab's link to another site opens another app, the app kept on its
+/// page (`Page::app_hands_a_new_tab_to_the_phone`).
+#[tokio::test]
+async fn a_new_tabs_link_opens_another_app() {
+    browse_app(|page| async move { page.app_hands_a_new_tab_to_the_phone().await }).await;
+}
+
+/// The start page's button opens the site once it is back
+/// (`Page::app_start_page_tries_again_on_its_button`).
+#[tokio::test]
+async fn the_start_pages_button_tries_again() {
+    browse_app_offline(|page| async move { page.app_start_page_tries_again_on_its_button().await })
+        .await;
+}
+
+/// A scheme the app hands to nobody leaves the page where it was
+/// (`Page::app_opens_no_other_scheme`).
+#[tokio::test]
+async fn no_other_scheme_opens() {
+    browse_app(|page| async move { page.app_opens_no_other_scheme().await }).await;
+}
+
+/// A turn of the screen keeps the page, the manifest's `configChanges`
+/// keeping the activity: sideways, then upright, the same process, the same
+/// document and the sign-in form's email as typed. The rotation put back
+/// as it was found whatever happened.
+#[tokio::test]
+async fn a_turn_keeps_the_page() {
+    const TYPED: &str = "turned@example.com";
+    browse_app(|page| async move {
+        settled(&page).await?;
+        page.app_arrives("/").await?;
+        page.open("/login").await?;
+        page.eval(&format!(
+            "document.getElementById('email').value = {TYPED:?}; return true"
+        ))
+        .await?;
+        page.mark().await?;
+        let pid = page.app_pid().await?;
+        let auto = page.auto_rotation().await?;
+        let kept = format!("document.getElementById('email').value === {TYPED:?}");
+        let sideways = async {
+            page.turned(true, &auto).await?;
+            kept_in_place(&page, "a turn sideways", pid.as_deref(), &kept).await
+        }
+        .await;
+        let upright = page.turned(false, &auto).await;
+        sideways?;
+        upright?;
+        kept_in_place(&page, "a turn upright", pid.as_deref(), &kept).await
+    })
+    .await;
+}
+
+/// The page's header clear of the status bar the app draws under
+/// (MainActivity's `enableEdgeToEdge`, its bars' room on the page as
+/// `--safe-area-top`): the room more than none, the header's sign-in link
+/// below it.
+#[tokio::test]
+async fn the_page_stays_clear_of_the_bars() {
+    const ROOM: &str = "const room = parseFloat(getComputedStyle(document.documentElement)
+             .getPropertyValue('--safe-area-top')) || 0;
+         const top = document.querySelector('header a').getBoundingClientRect().top;";
+    browse_app(|page| async move {
+        page.app_arrives("/").await?;
+        page.until_saying(
+            "the header's link below the status bar's room",
+            &format!("{ROOM} return room > 0 && top >= room - 1"),
+            Some(&format!("{ROOM} return {{ room, top }}")),
+            Duration::from_secs(5),
+        )
+        .await
+    })
+    .await;
 }
 
 /// Android's buttons at the foot follow a day-night switch while the app
