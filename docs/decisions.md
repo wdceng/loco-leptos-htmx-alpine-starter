@@ -888,6 +888,12 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-09: **No hot-reload check of the views** (the maintainer's
+  call, every project the same): `tests/templates.rs` dropped, which
+  refused a `view!` attribute comparing outside braces. No project runs
+  `--hot-reload`, and rstml 0.13.1 reads an unbraced value as the macro
+  does.
+
 - 2026-12-09: **A refused form is tested one way** (`assert_field_refused`,
   `assert_none_refused`, `tests/requests/html.rs`), as an islands app on
   this stack tests it: the refused field alone marked, focused and
