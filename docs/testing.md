@@ -286,8 +286,9 @@ Every commit handed over, in a checkout of its own (named in
 the hash's own copy in that checkout: one run at a time (a lock in
 `target/ci/`, the next run waiting on it), the hash and `main` fetched
 and the hash checked out, its npm packages installed (`npm ci`, which the
-suite's Alpine test reads too), then the suite, the lint, the app's Rust
-tests after a change in `src-tauri/`, and the advisories, each run
+suite's Alpine test reads too), then the suite (`--workspace`, every
+crate), the lint, the app's Rust tests after a change in `src-tauri/`,
+the advisories and the lane, each run
 whatever the one before found, its output kept in
 `target/ci/<hash>/<run>.txt`, its line in the results log (below). Exits
 1 when a line is red. The hash fetched, its copy run, from the checkout:
@@ -296,17 +297,21 @@ whatever the one before found, its output kept in
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run.sh && bash /tmp/<project>-run.sh <hash> <branch>
 ```
 
+- **Where origin is the Mac's own repo,** push main beside the branch:
+  the app's tests read the branch's change against `origin/main`.
 - **The log:** the one on the Mac that keeps it, from any Mac
   (`ci/lib.sh`); `E2E_RESULTS_LOG` on the command names another path
   there.
-- **The Mac:** the one `ci_run_mac` names in `ci/lib.sh`; another is
-  refused.
+- **The project's values,** the one block of `ci/lib.sh` another project
+  changes: the Mac (`ci_run_mac`, another refused), the lane (`ci_lane`,
+  chrome) and the app's folder (`ci_app`, `src-tauri`), `''` for none.
 - **The app's tests:** run where `src-tauri/` differs from `origin/main`
   since the branch left it (or there is none to compare with); `--app`
-  or `--no-app` after the branch says so instead.
-- **The chrome lane:** `--chrome <filter>` runs a browser change's own
-  tests, the filter named in the lane's line; `--chrome all` the whole
-  lane; none by default.
+  or `--no-app` after the branch says so instead. No app, none run, and
+  `--app` is refused.
+- **The lane:** `--lane <filter>` runs a browser change's own tests on
+  the project's lane, the filter named in the lane's line; `--lane all`
+  the whole lane; none by default. No lane, `--lane` is refused.
 - **A commit that needs no run** (docs or the test scripts alone):
   `--carried-from <hash> <why>` writes its `suite … carried:` line from
   the earlier hash, refused unless the log has that hash's suite green.

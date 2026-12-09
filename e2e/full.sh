@@ -24,7 +24,8 @@
 # tests and none failed, red otherwise, a lane that ran none included;
 # then the round's own line with run.sh's exit, red where no lane said a
 # word; then "full <half> done", each line naming this Mac by its chip.
-# The log, its branch and its way there are ci/lib.sh's. On the test
+# Each line written by ci/lib.sh's `line`, as ci/run.sh writes its own;
+# the log, its branch and its way there are ci/lib.sh's. On the test
 # half, Safari and its Technology Preview are quit first (a lane refuses
 # while either is open), unless another run of the browser tests drives
 # them.
@@ -41,7 +42,7 @@ cd "$root"
 source "$root/ci/lib.sh"
 hash=$(git rev-parse --short=8 HEAD)
 branch=$(branch_of)
-mac=$(mac_of)
+where=$(mac_of)
 
 # The bar running now, stopped with this script: a TERM or a Ctrl-C reaches
 # it, never left running alone.
@@ -63,7 +64,7 @@ trap stop INT TERM
 # `== <lane>: …` line logged green or red, then the round's line with
 # run.sh's exit, whatever the bar found.
 round() {
-  local name=$1 bar=$2 status=0 at lines lane verdict counts
+  local name=$1 bar=$2 status=0 lines lane verdict counts
   shift 2
   out=$(mktemp)
   "$@" e2e/run.sh "$bar" >"$out" 2>&1 &
@@ -77,19 +78,16 @@ round() {
   kill "$shown" 2>/dev/null || true
   wait "$shown" 2>/dev/null || true
   shown=
-  at=$(stamp)
   lines=$(lane_lines "$out")
-  {
-    while read -r lane verdict counts; do
-      [[ -n $lane ]] || continue
-      echo "$at $hash $branch $lane $mac $verdict: $counts"
-    done <<<"$lines"
-    if [[ -z $lines ]]; then
-      echo "$at $hash $branch round $mac red: $name, no lane ran, exit $status"
-    else
-      echo "$at $hash $branch round $mac done: $name, exit $status"
-    fi
-  } | to_log
+  while read -r lane verdict counts; do
+    [[ -n $lane ]] || continue
+    line "$lane" "$verdict" "$counts"
+  done <<<"$lines"
+  if [[ -z $lines ]]; then
+    line round red "$name, no lane ran, exit $status"
+  else
+    line round "done" "$name, exit $status"
+  fi
   rm -f "$out"
   out=
 }
@@ -111,4 +109,4 @@ else
   round "2 low" low env E2E_HALF=dev
   round "3 apps" apps env
 fi
-echo "$(stamp) $hash $branch full $mac done: the $half half" | to_log
+line full "done" "the $half half"
