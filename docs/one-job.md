@@ -92,6 +92,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Every page the app draws, for a check over all of them (an id twice, a click that flips, Alpine, the links) | `every_page`, over `page_server` | `tests/requests/prepare_data.rs` |
 | A fingerprint of files or the build (FNV-1a), never a secret's | `Fnv`, pulled into `build.rs` by its path | `src/fnv.rs` |
 | A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid`, `aria-describedby` and `autofocus` on that field, Alpine's `x-on:change=CLEARS` with `shown="invalid"`, as `ResetForm`, `RegisterForm` and the account's password | `src/views/layout.rs`, `src/views/reset.rs` |
+| A refused form tested: the field alone marked, focused and pointing at its line; or nothing refused | `assert_field_refused`, `assert_none_refused` | `tests/requests/html.rs` |
 | A step just done, said above the form | `SaidLine` (`SAID`, `role="status"`), never the refusal's line, as the account page and the code's "a new code" | `src/views/layout.rs` |
 | A grid's columns. Guarded | `grid-cols-N` or `minmax(0,1fr)`, never a plain `1fr` | `tests/one_job.rs` |
 | A colour where CSS can't reach (`theme-color`, the manifest). The Android app reads the `theme-color` tag for its status bar, never a copy of its own. Each the hex of its role in `style/tailwind.css`; guarded, the pair changed together | `SURFACE_HEX`, `BRAND_HEX` | `src/views/layout.rs` |

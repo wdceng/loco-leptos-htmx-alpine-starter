@@ -6,6 +6,7 @@ mod error_page;
 mod files;
 mod forgot;
 mod home;
+mod html;
 mod links;
 mod llms;
 mod login;
