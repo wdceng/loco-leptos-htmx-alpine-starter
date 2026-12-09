@@ -993,7 +993,13 @@ change of mind gets a new line, and the old one moves to
   (`package.json`): npm has no age rule, so a fresh install would take
   brace-expansion 5.1.0 (2026-11-23); held at 5.0.13. On 2026-12-07,
   5.1.0 two weeks old, held at 5.1.0, since dropping the override would
-  take 5.1.4 of that day. As an islands app on this stack.
+  take 5.1.4 of that day. As an islands app on this stack. Replaced
+  2026-12-09 (below).
+- 2026-12-09: **npm's two weeks held by npm itself:** `.npmrc`'s
+  `min-release-age=14`, the override gone. The call above rested on npm
+  having no age rule; npm 11.20 has one. A fresh resolve under it takes
+  brace-expansion 5.1.0, without it 5.1.4. A fix under two weeks old
+  lifts it on its one command (`prerequisites.md`, Updates).
 - 2026-10-03: **Generators run in a scratch `git worktree`**, their files
   brought over with editing tools, so every change shows as a diff.
 - 2026-10-05: **The maintainer commits:**
