@@ -1,15 +1,19 @@
 package com.example.app
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Process
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.Lifecycle
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -99,6 +103,7 @@ class MainActivity : TauriActivity() {
       return
     }
     (view.parent as? ViewGroup)?.removeView(view)
+    (view as? WebView)?.let { guarded(it) }
     val protection = GradientProtection(WindowInsetsCompat.Side.TOP, color)
     statusBar = protection
     val layout = ProtectionLayout(this, listOf(protection))
@@ -110,6 +115,49 @@ class MainActivity : TauriActivity() {
       insets
     }
     super.setContentView(layout)
+  }
+
+  // wry's client wrapped once its webview is set up (wry sets its client
+  // after `onWebViewCreate`, before this), so a dead renderer comes to
+  // [survived] (`RenderGuard`).
+  private fun guarded(view: WebView) {
+    val client = view.webViewClient
+    if (client is RenderGuard) return
+    view.webViewClient = RenderGuard(client) { gone, detail -> survived(gone, detail) }
+  }
+
+  // The page's renderer gone (`onRenderProcessGone`): the dead webview taken
+  // off and destroyed, as Android's guide asks, and the app started again on
+  // its start page, wry making a webview only at an activity's start; in the
+  // background, where Android starts no screen, the app ends quietly. Once a
+  // minute at most: a page that crashes again ends the app as before, the
+  // guide's warning (developer.android.com, Termination Handling API; as an
+  // islands app on this stack, 2026-11-23).
+  private fun survived(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+    // An earlier activity's webview, should one outlive `onDestroy`: taken
+    // off alone, the current activity's guard, told of the same renderer,
+    // starting the app again.
+    if (isDestroyed || view !== webView) {
+      (view.parent as? ViewGroup)?.removeView(view)
+      view.destroy()
+      return true
+    }
+    val kept = getSharedPreferences(KEPT, MODE_PRIVATE)
+    val now = System.currentTimeMillis()
+    if (now - kept.getLong(RESTARTED_AT, 0L) in 0 until RESTART_WITHIN_MS) return false
+    kept.edit().putLong(RESTARTED_AT, now).commit()
+    Log.w(TAG, "renderer gone, crashed ${detail.didCrash()}: the app starts again")
+    CookieManager.getInstance().flush()
+    (view.parent as? ViewGroup)?.removeView(view)
+    view.destroy()
+    webView = null
+    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+      packageManager.getLaunchIntentForPackage(packageName)?.let {
+        startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+      }
+    }
+    Process.killProcess(Process.myPid())
+    return true
   }
 
   // The room the webview's page keeps clear on each side, in CSS pixels, as
@@ -232,6 +280,13 @@ class MainActivity : TauriActivity() {
     const val RESETTLE_MS = 300L
     const val BOLD_TEXT_AGENT = " app-bold-text"
     const val BOLD_ADJUSTMENT = 300
+    // When the app last started again over a dead renderer, and how long
+    // before it may again (`survived`), in the app's own preferences.
+    const val KEPT = "kept"
+    const val RESTARTED_AT = "restartedAt"
+    const val RESTART_WITHIN_MS = 60_000L
+    // The app's own lines in Android's log.
+    const val TAG = "app"
     val HEX = Regex("^#[0-9a-fA-F]{6}$")
   }
 }

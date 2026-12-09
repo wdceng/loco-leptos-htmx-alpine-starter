@@ -784,6 +784,77 @@ mod tests {
         assert!(gradle.contains(&format!("minSdk = {android}\n")), "minSdk");
     }
 
+    /// A file of a crate's own sources in Cargo's registry, at the version
+    /// `Cargo.lock` holds.
+    fn crate_source(name: &str, path: &str) -> String {
+        let version = include_str!("../Cargo.lock")
+            .split_once(&format!("name = \"{name}\"\nversion = \""))
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(version, _)| version)
+            .unwrap_or_else(|| panic!("{name} in Cargo.lock"));
+        let cargo = std::env::var("CARGO_HOME").map_or_else(
+            |_| std::path::PathBuf::from(std::env::var("HOME").expect("HOME")).join(".cargo"),
+            std::path::PathBuf::from,
+        );
+        let file = std::fs::read_dir(cargo.join("registry/src"))
+            .expect("Cargo's registry")
+            .filter_map(Result::ok)
+            .map(|index| index.path().join(format!("{name}-{version}/{path}")))
+            .find(|file| file.exists())
+            .unwrap_or_else(|| panic!("{name} {version}'s {path} not in Cargo's registry"));
+        std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    }
+
+    /// The methods a Kotlin class overrides, by name, in its order.
+    fn overrides(source: &str) -> Vec<String> {
+        source
+            .split("override fun ")
+            .skip(1)
+            .filter_map(|rest| rest.split_once('(').map(|(name, _)| name.trim().to_owned()))
+            .collect()
+    }
+
+    /// Every method wry's webview client overrides is passed on by the
+    /// app's guard around it (`RenderGuard.kt`), and only the dead
+    /// renderer's added: a method wry overrides later and the guard
+    /// missed would be lost, the default answering in its place (a link
+    /// the app hands the system loaded in the webview, a page's load never
+    /// told). And the activity puts the guard on wry's webview. As an
+    /// islands app on this stack holds it.
+    #[test]
+    fn the_render_guard_passes_on_all_of_wrys_client() {
+        // The client's own body, its file holding a stream class after it.
+        let source = crate_source("wry", "src/android/kotlin/RustWebViewClient.kt");
+        let client = source
+            .split_once("class RustWebViewClient(")
+            .and_then(|(_, rest)| rest.split_once("\n}\n"))
+            .map(|(body, _)| body)
+            .unwrap_or_default();
+        let mut wry = overrides(client);
+        assert!(!wry.is_empty(), "no override read in wry's client");
+        let guard = overrides(include_str!(
+            "../gen/android/app/src/main/java/com/example/app/RenderGuard.kt"
+        ));
+        let (gone, mut passed): (Vec<_>, Vec<_>) = guard
+            .into_iter()
+            .partition(|name| name == "onRenderProcessGone");
+        assert_eq!(gone.len(), 1, "the guard handles no dead renderer");
+        wry.sort();
+        passed.sort();
+        assert_eq!(passed, wry, "the guard's passed-on methods are not wry's");
+        let activity =
+            include_str!("../gen/android/app/src/main/java/com/example/app/MainActivity.kt");
+        let set_content = activity
+            .split_once("fun setContentView(")
+            .and_then(|(_, rest)| rest.split_once("\n  }\n"))
+            .map(|(body, _)| body)
+            .unwrap_or_default();
+        assert!(
+            set_content.contains("guarded("),
+            "MainActivity's setContentView puts no guard on wry's webview"
+        );
+    }
+
     /// No script is written in the Kotlin, the Swift or the Objective-C:
     /// Android's activity runs the page's scripts through its one helper,
     /// `inPage`, from the files in in-page/; every native file read, every
