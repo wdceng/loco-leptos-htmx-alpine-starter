@@ -15,7 +15,6 @@
 //! Android the status bar takes the page's colour as each page loads
 //! (`page_loaded`), read by a script of `in-page/` (`in_page`).
 
-#[cfg(any(target_os = "android", test))]
 mod in_page;
 
 #[cfg(desktop)]
@@ -42,9 +41,10 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        // The iOS app's word in its user agent (`app-mark/`); empty
-        // elsewhere, Android's in MainActivity.kt.
-        .plugin(tauri_plugin_app_mark::init())
+        // The iOS app's word in its user agent (`app-mark/`), WebKit's own
+        // read by the in-page `agent`; empty elsewhere, Android's in
+        // MainActivity.kt.
+        .plugin(tauri_plugin_app_mark::init(in_page::agent()))
         .setup(|app| {
             let Some(window) = app.config().app.windows.first().cloned() else {
                 return Err("tauri.conf.json describes no window".into());
@@ -860,14 +860,17 @@ mod tests {
 
     /// No script is written in the Kotlin, the Swift or the Objective-C:
     /// Android's activity runs the page's scripts through its one helper,
-    /// `inPage`, from the files in in-page/; every native file read, every
-    /// way of running a script counted (as an islands app on this stack).
+    /// `inPage`, and the iOS app mark its one, `name`, both from the files
+    /// in in-page/; every native file read, the app's own plugins' too (the
+    /// app mark's Swift read nowhere until 2026-12-09), every way of
+    /// running a script counted (as an islands app on this stack).
     #[test]
     fn no_script_is_written_in_the_kotlin_or_the_swift() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let mut folders = vec![
             root.join("gen/android/app/src/main/java"),
             root.join("gen/apple/Sources"),
+            root.join("app-mark/ios/Sources"),
         ];
         let mut files = vec![root.join("opaque.swift")];
         while let Some(folder) = folders.pop() {
@@ -889,10 +892,13 @@ mod tests {
                 }
             }
         }
-        assert!(
-            files.iter().any(|path| path.ends_with("MainActivity.kt")),
-            "the activity not read: {files:?}"
-        );
+        let helpers = ["MainActivity.kt", "AppMarkPlugin.swift"];
+        for helper in helpers {
+            assert!(
+                files.iter().any(|path| path.ends_with(helper)),
+                "{helper} not read: {files:?}"
+            );
+        }
         for path in files {
             let name = path
                 .file_name()
@@ -915,7 +921,7 @@ mod tests {
             .iter()
             .map(|way| code.matches(way).count())
             .sum();
-            let allowed = usize::from(name == "MainActivity.kt");
+            let allowed = usize::from(helpers.contains(&name.as_str()));
             assert_eq!(runs, allowed, "{name} runs a script {runs} times");
             for written in ["dispatchEvent(", "document.", "location.", "navigator."] {
                 assert!(!code.contains(written), "{name} writes {written}");

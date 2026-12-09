@@ -7,8 +7,10 @@ import WebKit
 /// Android's MainActivity.kt does the same. No Bold text word: WebKit draws
 /// the system font's text bolder by itself (decisions.md, 2026-12-07).
 ///
-/// WebKit's own agent is read from the page, the word after it
-/// (`customUserAgent`): Apple's `applicationNameForUserAgent` adds a word
+/// WebKit's own agent is read from the page by the in-page `agent`
+/// (src-tauri/in-page/agent.js), which the app hands in at its start
+/// (`mark`), never a script written here; the word goes after it
+/// (`customUserAgent`). Apple's `applicationNameForUserAgent` adds a word
 /// too, but only before the webview is made, which wry does. Tauri hands
 /// the webview here after the start page's load has begun, so the start
 /// page waits for the word before it opens the site (offline/start.js,
@@ -18,15 +20,45 @@ class AppMarkPlugin: Plugin {
   /// tests/one_job.rs holds the copies the same).
   private static let appAgent = " oxisle-app"
 
-  /// The webview, once Tauri has made it: named.
+  /// The webview, once Tauri has made it.
+  private weak var webview: WKWebView?
+  /// The in-page `agent`, until it has run.
+  private var agent: String?
+
+  /// The webview, once Tauri has made it: named when the script is here.
   override func load(webview: WKWebView) {
-    webview.evaluateJavaScript("navigator.userAgent") { [weak webview] agent, _ in
-      guard let webview = webview, let agent = agent as? String,
-        !agent.contains(AppMarkPlugin.appAgent)
-      else { return }
-      webview.customUserAgent = agent + AppMarkPlugin.appAgent
+    self.webview = webview
+    name()
+  }
+
+  /// The in-page `agent`, handed in by the app at its start.
+  @objc public func mark(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(MarkArgs.self)
+    invoke.resolve()
+    DispatchQueue.main.async { [weak self] in
+      self?.agent = args.script
+      self?.name()
     }
   }
+
+  /// The word added once both the webview and the script are here, in
+  /// whichever order they came; the one place a script runs here.
+  private func name() {
+    guard let webview = webview, let script = agent else { return }
+    agent = nil
+    webview.evaluateJavaScript("\(script)()") { [weak webview] value, _ in
+      guard let webview = webview, let own = value as? String,
+        !own.contains(AppMarkPlugin.appAgent)
+      else { return }
+      webview.customUserAgent = own + AppMarkPlugin.appAgent
+    }
+  }
+}
+
+/// `mark`'s arguments: the in-page script, an expression whose value is
+/// its function (the app's src/in_page.rs).
+class MarkArgs: Decodable {
+  let script: String
 }
 
 @_cdecl("init_plugin_app_mark")
