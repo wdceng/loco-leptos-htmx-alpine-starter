@@ -157,7 +157,12 @@ fn load(env: &Environment) -> Config {
 
 /// The mail secrets, which staging and production require and the dev
 /// server holds placeholders for.
-const MAIL_SECRETS: [&str; 4] = ["MAILER_HOST", "MAILER_USER", "MAILER_PASSWORD", "MAILER_FROM"];
+const MAIL_SECRETS: [&str; 4] = [
+    "MAILER_HOST",
+    "MAILER_USER",
+    "MAILER_PASSWORD",
+    "MAILER_FROM",
+];
 
 /// Staging takes production's shape (the maintainer's call, 2026-12-09:
 /// three servers, three jobs): the mail secrets each required with no
