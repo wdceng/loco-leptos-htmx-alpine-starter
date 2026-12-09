@@ -351,6 +351,10 @@ ci/merge.sh <hash> <source-branch> <target-branch>
 - **Refused, nothing merged** (exit 1, one line why): the hash not the
   source's tip on the remote, never run, marked red, or a branch of the
   wrong shape (a task into `main`, into another epic).
+- **An epic's first task makes its branch:** an epic's branch not on
+  the remote is made there from `main`, then the task merged. A branch
+  of that name here alone is set aside where `main` holds it all, and
+  refused, its commits named, where it holds some `main` lacks.
 - **The verdicts come from the run Mac's checkout** (`ci/lib.sh`'s
   `ci_run_mac` and `ci_run_repo`): its `refs/notes/ci` fetched, from the
   folder there or over ssh, since that Mac has no GitHub login to push
@@ -480,7 +484,9 @@ doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
 `ci/run.sh`'s runs at a hash, green and red, their marks, its failed
 starts, its lock, its flags and a carried line, with cargo and npm
-stand-ins, `ci/merge.sh`'s refusals and merges in scratch repos; each script's own lines run in bash on copies; no site,
+stand-ins, `ci/merge.sh`'s refusals and merges in scratch repos (an
+epic's branch made by its first task's), `ci/check.sh`'s checks as far
+as a change reaches; each script's own lines run in bash on copies; no site,
 browser or device.
 
 ### Format

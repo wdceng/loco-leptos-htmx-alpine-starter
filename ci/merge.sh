@@ -9,7 +9,8 @@
 # nothing merged) unless the hash is the source's tip on the remote and
 # its verdict is green: its own mark, fetched from the run Mac's checkout,
 # or, for a merge that changed nothing (its tree its second parent's, as
-# an epic's merge of a task), that parent's. Merged in a temporary
+# an epic's merge of a task), that parent's. An epic's branch not on the
+# remote yet is made there from main first. Merged in a temporary
 # worktree (--no-ff --no-edit), the target pushed, then read back holding
 # the hash; then a task's branch deleted on the remote, here and in the
 # run Mac's checkout, an epic's kept, and the worktree removed. A cleanup
@@ -55,7 +56,7 @@ else
   refused "$target is neither $ci_main nor an epic's branch"
 fi
 
-git fetch -q "$ci_remote" "$source" "$target" 2>/dev/null || refused "$source or $target not fetched from $ci_remote"
+git fetch -q "$ci_remote" "$source" "$ci_main" 2>/dev/null || refused "$source or $ci_main not fetched from $ci_remote"
 full=$(git rev-parse -q --verify "$hash^{commit}") || refused "not in $root"
 hash=$(git rev-parse --short=8 "$full")
 tip=$(git rev-parse "refs/remotes/$ci_remote/$source")
@@ -77,6 +78,22 @@ case $verdict in
   "") refused "unmarked, no run's verdict on it" ;;
   *) refused "its verdict is ${verdict%%:*}" ;;
 esac
+
+# An epic's branch not on the remote yet (its epic just started), made
+# there from main; one here alone is set aside where main holds it all,
+# a refusal where it holds commits main lacks.
+heads=$(git ls-remote --heads "$ci_remote" "refs/heads/$target" 2>/dev/null) || refused "$ci_remote not reached"
+if [[ -z $heads ]]; then
+  [[ $target != "$ci_main" ]] || refused "$ci_main is not on $ci_remote"
+  if git show-ref -q --verify "refs/heads/$target"; then
+    extra=$(git rev-list --abbrev-commit --abbrev=8 "refs/remotes/$ci_remote/$ci_main..refs/heads/$target" | paste -sd, -)
+    [[ -z $extra ]] || refused "$target, here alone, holds commits $ci_main lacks: $extra"
+    echo "ci/merge.sh: $target here alone, all in $ci_main: set aside"
+  fi
+  git push -q "$ci_remote" "refs/remotes/$ci_remote/$ci_main:refs/heads/$target" 2>/dev/null || refused "$target not made on $ci_remote"
+  echo "ci/merge.sh: $target made on $ci_remote from $ci_main"
+fi
+git fetch -q "$ci_remote" "$target" 2>/dev/null || refused "$target not fetched from $ci_remote"
 
 # The merge, in a worktree of its own, removed on every way out.
 worktree=$(mktemp -d "${TMPDIR:-/tmp}/merge.XXXXXX")

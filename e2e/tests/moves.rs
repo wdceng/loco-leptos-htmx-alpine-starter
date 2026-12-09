@@ -742,7 +742,9 @@ async fn the_page_left_while_a_link_waits_comes_back_with_no_line() {
         // page's requests going until that one answers.
         page.answer_with(
             RESET,
-            &format!("await original({SLOW:?}); await original({SLOW:?}); return original(...args);"),
+            &format!(
+                "await original({SLOW:?}); await original({SLOW:?}); return original(...args);"
+            ),
         )
         .await?;
         page.eval(
@@ -769,7 +771,11 @@ async fn the_page_left_while_a_link_waits_comes_back_with_no_line() {
             "return location.pathname === '/' && document.readyState === 'complete'",
         )
         .await?;
-        if page.eval("return sessionStorage.getItem('e2eBack')").await? != "kept" {
+        if page
+            .eval("return sessionStorage.getItem('e2eBack')")
+            .await?
+            != "kept"
+        {
             page.skip("Back loads the page again here: no page kept to check");
             return Ok(());
         }
