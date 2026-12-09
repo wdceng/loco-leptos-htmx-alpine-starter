@@ -147,7 +147,9 @@ cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --featu
 ```
 
 The stylesheet, the JS and the JSON by ESLint (`eslint.config.mjs`), the
-two helpers in `public/js/` by TypeScript (`jsconfig.json`), then the JS
+two helpers in `public/js/` by TypeScript (`jsconfig.json`, the page's
+globals), the JS unit tests and `ci/` too (`jsconfig.node.json`, Node's
+globals, kept apart so a page's script can't reach them), then the JS
 unit tests and Prettier's check (`npm install` once, Node 24+):
 
 ```bash

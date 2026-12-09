@@ -95,7 +95,7 @@ const start = async ({ answers, online = true, touch = false, agent = "" }) => {
     },
     AbortController,
     // A retry is the one timer handed `quiet`, the check's own argument.
-    /** @param {(...args: unknown[]) => void} again @param {number} _wait */
+    /** @param {(...args: unknown[]) => void} again @param {number} _wait @param {...unknown} args */
     setTimeout: (again, _wait, ...args) => {
       timers.push({ quiet: args[0] === true, again: () => again(...args) });
       return timers.length;
@@ -112,7 +112,8 @@ const start = async ({ answers, online = true, touch = false, agent = "" }) => {
             fail(new DOMException("timed out", "AbortError"))
           )
         );
-      if (answer === "hold") await new Promise((done) => held.push(done));
+      if (answer === "hold")
+        await new Promise((done) => held.push(() => done(undefined)));
       const status = typeof answer === "number" ? answer : 200;
       const body =
         typeof answer === "string" && answer !== "hold" ? answer : "ok";
