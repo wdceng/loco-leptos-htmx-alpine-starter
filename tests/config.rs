@@ -181,6 +181,26 @@ fn the_tests_database_is_their_own_variables() {
     assert!(database.dangerously_truncate && database.dangerously_recreate);
 }
 
+/// The database pool: ten connections wherever the app serves, development
+/// and the browser tests included, so it runs locally as deployed; one in
+/// the tests, where code that holds a connection while it asks for another
+/// fails at once (the maintainer's call, 2026-12-09, as the sister projects
+/// pin it).
+#[rstest]
+#[case::development(Environment::Development, 10)]
+#[case::test_env(Environment::Test, 1)]
+#[case::e2e(e2e(), 10)]
+#[case::dev_server(dev_server(), 10)]
+#[case::staging(staging(), 10)]
+#[case::production(Environment::Production, 10)]
+fn the_pool_is_ten_connections_and_one_in_the_tests(#[case] env: Environment, #[case] max: u32) {
+    assert_eq!(
+        load(&env).database.max_connections,
+        max,
+        "{env}: database.max_connections"
+    );
+}
+
 /// The mail secrets, which staging and production require and the dev
 /// server holds placeholders for.
 const MAIL_SECRETS: [&str; 4] = [
