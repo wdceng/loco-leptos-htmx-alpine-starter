@@ -1031,6 +1031,10 @@ change of mind gets a new line, and the old one moves to
   line): in `jsconfig.json` Node's globals would reach the page's
   scripts. **One Rust floor, 1.100** (`prerequisites.md`), the cargo the
   two weeks need. **rustc's crash reports into `target/`** (`RUSTC_ICE`).
+- 2026-12-09: **GitHub Actions stays off** (the maintainer's call): the
+  checks run on the Macs, a commit's runs by `ci/run.sh` at its hash, its
+  lines in the one results log. `.github/workflows/ci.yaml` stays for a
+  project that turns Actions on; this repo runs none of it.
 - 2026-10-03: **Generators run in a scratch `git worktree`**, their files
   brought over with editing tools, so every change shows as a diff.
 - 2026-10-05: **The maintainer commits:**

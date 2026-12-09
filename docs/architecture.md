@@ -4,7 +4,8 @@ Why things are built the way they are. To get started, read `README.md`
 instead.
 
 Versions: Loco 1.3, Leptos 0.9 (release candidate), Sea-ORM 2.0, Tailwind v4, and stable Rust
-1.94 or newer (edition 2024), which Loco 1.3 and Sea-ORM 2.0.4 need.
+1.100 or newer (edition 2024): cargo 1.100 holds the two weeks
+(`.cargo/config.toml`), above the 1.94 Loco 1.3 and Sea-ORM 2.0.4 need.
 
 ## One Crate, Two Builds
 
@@ -604,7 +605,7 @@ here.
 | The app's own queries | SQLx `query!`, checked at compile time | 0.9.1 |
 | The app on desktops and phones | Tauri 2 | 2.12.7 |
 | The build | cargo-leptos | 0.3.12 or newer |
-| The language | Rust | 1.94 or newer |
+| The language | Rust | 1.100 or newer |
 
 ## Fixed upstream
 
