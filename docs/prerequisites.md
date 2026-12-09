@@ -486,6 +486,11 @@ export LANG=en_US.UTF-8                                            # CocoaPods' 
 - **The emulators are shared with the other apps on this stack,** so
   they're set up one way: `android-phone` and `android-tablet` at half
   density for the browser tests, the `-full` pair for the pictures.
+- **Another AVD for a lane:** `e2e/run.sh` reads its name from a
+  variable, the names above its defaults: `E2E_AVD_PHONE`
+  (`android-phone`), `E2E_AVD_TABLET` (`android-tablet`),
+  `E2E_AVD_PHONE_LOW` (`android-phone-low`), `E2E_AVD_TABLET_LOW`
+  (`android-tablet-low`), `E2E_AVD_APP` (`android-phone-full`).
 
 ## Verify
 

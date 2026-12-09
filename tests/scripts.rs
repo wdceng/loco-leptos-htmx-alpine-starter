@@ -1175,6 +1175,45 @@ fn the_bars_hold_every_lane_once() {
     );
 }
 
+/// Each Android lane's AVD read from its variable, today's AVD its
+/// default, and each variable named in the prerequisites: a Mac whose
+/// emulators are named otherwise runs the lanes without an edit.
+#[test]
+fn each_android_lanes_avd_is_its_variables_with_the_usual_default() {
+    let run_sh = read("e2e/run.sh");
+    let prerequisites = read("docs/prerequisites.md");
+    for (lane, variable, default) in [
+        ("android", "E2E_AVD_PHONE", "android-phone"),
+        ("android-tablet", "E2E_AVD_TABLET", "android-tablet"),
+        ("android-low", "E2E_AVD_PHONE_LOW", "android-phone-low"),
+        (
+            "android-tablet-low",
+            "E2E_AVD_TABLET_LOW",
+            "android-tablet-low",
+        ),
+        ("app-android-17", "E2E_AVD_APP", "android-phone-full"),
+    ] {
+        let line = format!("  {lane}) avd=${{{variable}:-{default}}} ");
+        assert!(
+            run_sh.lines().any(|each| each.starts_with(&line)),
+            "run.sh: no `{}`",
+            line.trim()
+        );
+        assert!(
+            prerequisites.contains(&format!("`{variable}`")),
+            "docs/prerequisites.md names no {variable}"
+        );
+    }
+    assert_eq!(
+        run_sh
+            .lines()
+            .filter(|line| line.contains(") avd="))
+            .count(),
+        5,
+        "run.sh: an Android lane's AVD outside the table above"
+    );
+}
+
 /// The apps' lanes as run.sh's systems' table names them: each platform's
 /// lane and its system's major (`app-ios-27`).
 fn app_lanes() -> Vec<String> {
