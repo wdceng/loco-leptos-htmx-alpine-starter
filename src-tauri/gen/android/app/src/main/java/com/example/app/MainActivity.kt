@@ -11,10 +11,12 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.insets.GradientProtection
 import androidx.core.view.insets.ProtectionLayout
+import org.json.JSONObject
 
 // The page's colour behind the status bar, fading out downwards: Android
 // draws the bar see-through over an app (edge-to-edge, SDK 35 on), and the
@@ -101,7 +103,48 @@ class MainActivity : TauriActivity() {
     statusBar = protection
     val layout = ProtectionLayout(this, listOf(protection))
     layout.addView(view, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    // The bars' room heard as the layout is handed it, and passed on
+    // unchanged (`heardBars`).
+    ViewCompat.setOnApplyWindowInsetsListener(layout) { _, insets ->
+      heardBars(insets)
+      insets
+    }
     super.setContentView(layout)
+  }
+
+  // The room the webview's page keeps clear on each side, in CSS pixels, as
+  // the layout is handed it: the bars' and, on a phone on its side, the
+  // camera's.
+  private data class Room(val top: Float, val bottom: Float, val left: Float, val right: Float)
+
+  private var bars: Room? = null
+
+  private fun heardBars(insets: WindowInsetsCompat) {
+    val room = insets.getInsets(
+      WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+    )
+    val density = resources.displayMetrics.density
+    val now = Room(
+      top = room.top / density,
+      bottom = room.bottom / density,
+      left = room.left / density,
+      right = room.right / density,
+    )
+    if (now == bars) return
+    bars = now
+    tellBars()
+  }
+
+  // The bars told to the page (public/js/safe-area.js, `app:bars`), at every
+  // change and every page load: a webview under 144 hands the page no
+  // `env(safe-area-inset-*)`, and a phone that never updates its webview
+  // still keeps clear of its bars, the sides too, a turned phone's camera
+  // (as an islands app on this stack, 2026-11-23).
+  private fun tellBars() {
+    val (top, bottom, left, right) = bars ?: return
+    runOnUiThread {
+      inPage("bars", "$top", "$bottom", "$left", "$right")
+    }
   }
 
   // A turn, a day-night switch, the text's size or Bold text: androidx sets
@@ -118,10 +161,7 @@ class MainActivity : TauriActivity() {
     webView?.let { view ->
       view.settings.textZoom = (newConfig.fontScale * 100).toInt()
       view.settings.userAgentString = boldAgent(view.settings.userAgentString, newConfig)
-      view.evaluateJavascript(
-        "document.documentElement.toggleAttribute('data-bold-text', ${bold(newConfig)})",
-        null,
-      )
+      inPage("boldText", "${bold(newConfig)}")
     }
     window.decorView.post { iconsForColor() }
     webView?.postDelayed({ paintStatusBar() }, RESETTLE_MS)
@@ -149,14 +189,35 @@ class MainActivity : TauriActivity() {
       .isAppearanceLightStatusBars = ColorUtils.calculateLuminance(color) > 0.5
   }
 
-  // Called by the app's Rust at every page load (src-tauri/src/lib.rs) and
-  // above: the page's `theme-color` tag whose media query matches now, its
-  // colour given to the protection. No tag, or anything but #rrggbb, leaves
-  // the colour as it was.
-  fun paintStatusBar() {
+  // Called by the app's Rust at every page load (src-tauri/src/lib.rs,
+  // `page_loaded`), handed the scripts run in the page (src-tauri/in-page/).
+  fun pageLoaded(handed: String) {
+    val json = JSONObject(handed)
+    scripts = json.keys().asSequence().associateWith { json.getString(it) }
+    paintStatusBar()
+    tellBars()
+  }
+
+  // The scripts run in the page, by name, each an expression whose value is
+  // its function, handed by the app's Rust at every page load.
+  private var scripts: Map<String, String> = emptyMap()
+
+  // The page's script `name` called with `args`, each already JSON, its
+  // answer, JSON's, handed to `then`. Nothing run before the Rust handed the
+  // scripts, nor with no webview. On the UI thread, as the webview asks.
+  private fun inPage(name: String, vararg args: String, then: ((String?) -> Unit)? = null) {
+    val view = webView ?: return
+    val script = scripts[name] ?: return
+    view.evaluateJavascript("$script(${args.joinToString(", ")})", then)
+  }
+
+  // At every page load and above: the page's `theme-color` tag whose media
+  // query matches now, its colour given to the protection. No tag, or
+  // anything but #rrggbb, leaves the colour as it was.
+  private fun paintStatusBar() {
     runOnUiThread {
-      webView?.evaluateJavascript(THEME_COLOR) { answer ->
-        val hex = answer?.trim('"') ?: return@evaluateJavascript
+      inPage("themeColor") { answer ->
+        val hex = answer?.trim('"') ?: return@inPage
         if (HEX.matches(hex)) {
           color = Color.parseColor(hex)
           statusBar?.setColor(color)
@@ -171,9 +232,6 @@ class MainActivity : TauriActivity() {
     const val RESETTLE_MS = 300L
     const val BOLD_TEXT_AGENT = " app-bold-text"
     const val BOLD_ADJUSTMENT = 300
-    const val THEME_COLOR =
-      "(() => { for (const tag of document.querySelectorAll('meta[name=\"theme-color\"]')) " +
-        "{ if (!tag.media || matchMedia(tag.media).matches) return tag.content; } return null; })()"
     val HEX = Regex("^#[0-9a-fA-F]{6}$")
   }
 }
