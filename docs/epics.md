@@ -114,8 +114,8 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t56s3 | Testing | The harness's sessions: a hung session's browser ended, a broken lane listing the tests it never ran, a time limit on a session's opening and its driver requests, `engine.txt` | — |
 | E2t56s4 | To merge | Scripts tests: the desktop floor's refusal run, the low Android lanes' "not 124", every bar's real lanes once, an open Safari stopping its lane alone, a build refused beside a run going, a taken port refused before the build | — |
 | E2t57s1 | To merge | The app's start page script a file of its own, linted and unit-tested: the network's return asks at once, a silent check cut at its limit; Retry draws its press on iOS | — |
-| E2t57s2 | Testing | The Android app's in-page scripts files of their own, not Kotlin strings, unit-tested; the page told its bars' room under webview 144 | — |
-| E2t57s3 | Planning | The apps: a renderer crash survived, the iPhone following Dynamic Type up to the largest normal size, no pinch in the apps' pages | — |
+| E2t57s2 | To merge | The Android app's in-page scripts files of their own, not Kotlin strings, unit-tested; the page told its bars' room under webview 144 | — |
+| E2t57s3 | Testing | The apps: a renderer crash survived (Android's `RenderGuard`). The iPhone following Dynamic Type up to the largest normal size and no pinch in the apps' pages need the site to know it is in the app (a user-agent word, `Vary: User-Agent`), a new job: asked of the maintainer, 2026-12-09 | — |
 | E2t57s4 | Planning | App tests: Retry tapped, a new tab's link to the system, another scheme opening nowhere, a turn keeping the page, the page clear of the bars, another site's link on Android | — |
 | E2t57s5 | Planning | App lanes' runs: iOS in a second checkout beside Android's, the app started twice before the tests and its crashes read | — |
 | E2t57s6 | Planning | App lanes on a release build, opt-in (`E2E_APP_RELEASE=1`), run only when the maintainer calls the app lanes (the maintainer's call and go, 2026-12-09) | — |
