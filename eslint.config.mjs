@@ -42,8 +42,8 @@ export default defineConfig([
     },
   },
   {
-    // The ESLint config and the JS unit tests (tests/js/, `npm test`) are
-    // ES modules run by Node.
+    // The ESLint config, the JS unit tests (tests/js/, `npm test`) and the
+    // advisories' script (ci/) are ES modules run by Node.
     files: ["**/*.mjs"],
     plugins: { js },
     extends: ["js/recommended"],
