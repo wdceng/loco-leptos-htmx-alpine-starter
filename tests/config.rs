@@ -730,14 +730,23 @@ fn local_environments_key_on_the_peer_and_allow_live_reload(#[case] env: Environ
 /// `[package.metadata.leptos]`, read where it is set, so the CSP above
 /// follows it and a change made in one place alone fails.
 fn reload_port() -> u16 {
+    leptos_setting("reload-port")
+        .parse()
+        .expect("reload-port in Cargo.toml's [package.metadata.leptos]")
+}
+
+/// A `key = value` of Cargo.toml's `[package.metadata.leptos]`, its quotes
+/// dropped.
+fn leptos_setting(key: &str) -> String {
     let manifest =
         std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"))
             .expect("Cargo.toml");
+    let prefix = format!("{key} = ");
     manifest
         .lines()
-        .find_map(|line| line.trim().strip_prefix("reload-port = "))
-        .and_then(|port| port.trim().parse().ok())
-        .expect("reload-port in Cargo.toml's [package.metadata.leptos]")
+        .find_map(|line| line.trim().strip_prefix(prefix.as_str()))
+        .map(|value| value.trim().trim_matches('"').to_string())
+        .unwrap_or_else(|| panic!("{key} in Cargo.toml's [package.metadata.leptos]"))
 }
 
 /// No config carries a JWT key, nor asks for `JWT_SECRET`: the site signs
@@ -816,6 +825,58 @@ fn each_server_takes_its_port_in_the_block_the_loopback_rule_closes() {
             "{path}: the loopback rule doesn't close `{rule}`"
         );
     }
+}
+
+/// The block's ports in one order: the watch loop's `site-addr` X0 (where
+/// Loco listens by default), each server its digit, a release tried
+/// locally X3, the live reload X9, the block's last, never a server's, so
+/// no two copies of the template, each in its own block, collide.
+#[test]
+fn the_servers_ports_and_the_reload_are_in_one_order() {
+    let site_addr = leptos_setting("site-addr");
+    let local: u16 = site_addr
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse().ok())
+        .unwrap_or_else(|| panic!("site-addr {site_addr}: no port"));
+    assert_eq!(local % 10, 0, "site-addr {local} is not its block's first");
+    let mut ports = vec![("site-addr", local)];
+    for (path, prefix) in [
+        ("docs/production.md", "Environment=PORT="),
+        ("docs/staging.md", "Environment=PORT="),
+        ("docs/dev-server.md", "Environment=PORT="),
+        (
+            "docs/production.md",
+            "LEPTOS_SITE_ROOT=target/site-release PORT=",
+        ),
+    ] {
+        let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let port = text
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(prefix))
+            .and_then(|rest| rest.split_whitespace().next())
+            .and_then(|port| port.parse().ok())
+            .unwrap_or_else(|| panic!("{path}: no `{prefix}`"));
+        ports.push((path, port));
+    }
+    let digits: Vec<i32> = ports
+        .iter()
+        .map(|(_, port)| i32::from(*port) - i32::from(local))
+        .collect();
+    assert_eq!(
+        digits,
+        [0, 0, 1, 2, 3],
+        "the block from {local} out of order: {ports:?}"
+    );
+    let reload = reload_port();
+    assert_eq!(
+        reload,
+        local + 9,
+        "reload-port {reload} is not the block's last"
+    );
+    assert!(
+        ports.iter().all(|(_, port)| *port != reload),
+        "reload-port {reload} is a server's: {ports:?}"
+    );
 }
 
 /// SQLite's PRAGMAs are Loco's, the same on every connection of the pool

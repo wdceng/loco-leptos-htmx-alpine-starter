@@ -23,16 +23,16 @@ Adding a page or an island: "Add a page or an island", below.
 
 ## Run
 
-The dev loop for this Mac only, after freeing an old loop's 5150 and 3001:
+The dev loop for this Mac only, after freeing an old loop's 5150 and 5159:
 
 ```bash
-lsof -t -i tcp:5150 -i tcp:3001 -a -c app -c cargo-lep | xargs kill; cargo leptos watch --split -- start
+lsof -t -i tcp:5150 -i tcp:5159 -a -c app -c cargo-lep | xargs kill; cargo leptos watch --split -- start
 ```
 
 The same, for every device on the network:
 
 ```bash
-lsof -t -i tcp:5150 -i tcp:3001 -a -c app -c cargo-lep | xargs kill; BINDING=0.0.0.0 cargo leptos watch --split -- start
+lsof -t -i tcp:5150 -i tcp:5159 -a -c app -c cargo-lep | xargs kill; BINDING=0.0.0.0 cargo leptos watch --split -- start
 ```
 
 Open http://localhost:5150. Save a file and the page updates by itself, like
@@ -62,18 +62,16 @@ Or restart it on every change (needs cargo-watch):
 cargo loco watch
 ```
 
-Run one loop at a time, they share port 5150, and the watch loops 3001 for
-the live reload (`reload-port` in `Cargo.toml`, Leptos's default). The `lsof` above stops an old loop's
+Run one loop at a time, they share port 5150, and the watch loops 5159 for
+the live reload (`reload-port` in `Cargo.toml`, the block's last port). The `lsof` above stops an old loop's
 `app` and `cargo-leptos` alone, never another program on those ports. Another
 port: `PORT=5151 cargo leptos watch --split -- start`.
 
-- **"Reload TCP port 127.0.0.1:3001 already in use":** another program
-  holds 3001, VS Code's Markdown Preview Enhanced for one. Close its
-  preview, or put `LEPTOS_RELOAD_PORT=3002` on the command and the same
-  port in `config/development.yaml`'s `connect-src`, or the CSP blocks the
-  reload. For that run alone, never committed: `tests/config.rs` pins the
-  CSP's port to `reload-port` in `Cargo.toml`, so a lasting move changes
-  both there.
+- **"Reload TCP port 127.0.0.1:5159 already in use":** another copy of
+  this template keeps the same block. Give each project its own block
+  (`docs/decisions.md`): `site-addr` and `reload-port` in `Cargo.toml`,
+  the CSP's `connect-src` and the deploy docs' ports move together, and
+  `tests/config.rs` fails on one moved alone.
 
 Find the running app:
 
