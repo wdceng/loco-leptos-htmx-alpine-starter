@@ -1736,6 +1736,36 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
     );
 }
 
+/// The hash's npm packages come first: the suite reads them (its Alpine
+/// test), so a run whose `npm ci` fails is one red `run` line, its output
+/// kept, exit 1, and nothing after it runs, never a suite on the last
+/// hash's node_modules.
+#[test]
+fn a_failed_npm_install_stops_the_run_before_the_suite() {
+    let scratch = Scratch::new("ci-npm");
+    let ran_marker = scratch.path().join("cargo-ran");
+    let (hash, ran) = ci_run(
+        &scratch,
+        &format!("touch '{}'", ran_marker.display()),
+        "case \"$1\" in\n  ci) echo 'npm error network'; exit 1 ;;\nesac",
+        &[],
+    );
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    let out = scratch.path().join("out");
+    let out = out.to_str().expect("UTF-8");
+    assert_eq!(
+        logged(&scratch),
+        [format!(
+            "{hash} e9t1-words run test red: did not run: npm ci failed ({out}/checkout-npm-{hash}.log)"
+        )]
+    );
+    assert!(
+        read(&format!("{out}/checkout-npm-{hash}.log")).contains("npm error network"),
+        "npm's output kept by hash"
+    );
+    assert!(!ran_marker.exists(), "cargo ran after npm ci failed");
+}
+
 /// A `bin` folder in the scratch with each `(name, body)` a shell program,
 /// and the PATH that finds them before the Mac's own.
 fn stand_ins(scratch: &Scratch, programs: &[(&str, &str)]) -> String {
