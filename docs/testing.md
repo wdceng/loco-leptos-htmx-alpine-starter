@@ -309,9 +309,13 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
   since the branch left it (or there is none to compare with); `--app`
   or `--no-app` after the branch says so instead. No app, none run, and
   `--app` is refused.
-- **The lane:** `--lane <filter>` runs a browser change's own tests on
-  the project's lane, the filter named in the lane's line; `--lane all`
-  the whole lane; none by default. No lane, `--lane` is refused.
+- **The lane:** `--lane <part of a test's name>` runs a browser change's
+  own tests on the project's lane (`--lane swaps::`), the part named in
+  the lane's line; `--lane all` the whole lane; none by default. No lane,
+  `--lane` is refused.
+- **`--lane`'s word is never an `-E` expression:** it reaches nextest as
+  one word, a part of a test's name, so `test(/^swaps::/)` matches none
+  and the lane's line is red with 0 tests.
 - **A lane's line is green only where it booted** (its
   `target/e2e/<lane>/boot.txt` says `booted`), passed none below zero,
   ran tests and none failed; the runner's and a full run's alike.
