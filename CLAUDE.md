@@ -63,7 +63,7 @@ doing one thing.
 | Views are Tera templates or JSON (`src/views/`) | Pages are **Leptos** components (`src/views/`), rendered through `render_page` (`src/render.rs`). `src/views/auth.rs` holds the unmounted auth API's JSON shapes |
 | Mailers use Tera `.t` templates (`mail_template`) | The HTML part is a Leptos component (`src/views/mail.rs`), subject and text are `format!`, sent with `Mailer::mail`. `cargo loco generate mailer` writes Tera templates, which won't compile here; write new mails like `src/mailers/auth.rs` |
 | Query through Sea-ORM | Loco's own models stay on Sea-ORM. **The app's own queries use SQLx `query!`** on `sql::pool(&ctx)`: checked against the schema at compile time ("Sea-ORM and SQLx" in `docs/architecture.md`) |
-| Environments `development`, `test`, `production` (`LOCO_ENV`, default `development`) | The same three, plus **`dev-server`** and **`staging`**, which Loco reads as `Environment::Any`. `config/dev-server.yaml` must stay staging's copy apart from its defaults (`tests/config.rs`): change both together. Check "is this local?" with `settings::is_local` |
+| Environments `development`, `test`, `production` (`LOCO_ENV`, default `development`) | The same three, plus **`dev-server`** and **`staging`**, which Loco reads as `Environment::Any`. Staging is production's shape, dev-server keeps debug and placeholders (`tests/config.rs`). Check "is this local?" with `settings::is_local` |
 | Static files from `assets/static` | Files live in `public/` and are **linked only through `paths::assets`** (versioned constants from `build.rs`). A plain `"/favicon/..."` string fails the links test |
 
 ## Islands, htmx and Alpine
@@ -94,8 +94,8 @@ doing one thing.
 - **Never stage or print the secrets files** (`secrets*.env`). They hold
   real credentials and are git-ignored; check `git status` before every
   commit.
-- **Never export `DATABASE_URL`.** Every config reads it, so `cargo test`
-  would wipe that database. Set it on one command only.
+- **Never export `DATABASE_URL`;** the tests read `TEST_DATABASE_URL`
+  alone. Set either on one command only.
 - **Release builds go to `target/site-release`**
   (`LEPTOS_SITE_ROOT=target/site-release` on the build and the local run):
   `target/site` is the watch loop's. No cargo-leptos build at all while a
