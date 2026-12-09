@@ -2289,7 +2289,11 @@ fn a_carried_line_comes_from_a_green_run_alone() {
 /// `project`, a clone of upstream on main with the task's branch here
 /// too. The task's hash.
 fn merge_world(scratch: &Scratch) -> String {
-    let lib = read("ci/lib.sh");
+    merge_world_with(scratch, &read("ci/lib.sh"))
+}
+
+/// `merge_world` with `lib` as its ci/lib.sh: another project's values.
+fn merge_world_with(scratch: &Scratch, lib: &str) -> String {
     assert!(lib.contains("\nci_run_repo=Developer/oxisle-ci\n"));
     let hash = ci_checkout_with(
         scratch,
@@ -2308,6 +2312,118 @@ fn merge_world(scratch: &Scratch) -> String {
         &["branch", "-q", "-f", "e9t1-words", "origin/e9t1-words"],
     );
     hash
+}
+
+/// `upstream`'s new task branch `branch` from its main, `file` written,
+/// fetched into the project's repo as its own branch: its hash.
+fn next_task(scratch: &Scratch, branch: &str, file: &str) -> String {
+    let upstream = scratch.path().join("upstream");
+    let project = scratch.path().join("project");
+    git(&upstream, &["branch", "-q", branch, "main"]);
+    let hash = one_more_commit(scratch, branch, file);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    git(&project, &["fetch", "-q", "origin"]);
+    git(
+        &project,
+        &["branch", "-q", "-f", branch, &format!("origin/{branch}")],
+    );
+    hash
+}
+
+/// After a merge the run checkout reads the merged main, as its watcher
+/// does (`git fetch origin main`, then main's files). Its origin the
+/// project's repo: that repo's main fast-forwarded, checked out nowhere or
+/// checked out and clean; checked out with changes, left and said, the
+/// merge still done. Its origin a repo of its own (ci_run_origin): main
+/// pushed there, the project's own main left as it was.
+#[test]
+fn a_merge_moves_the_main_the_run_checkout_reads() {
+    let scratch = Scratch::new("ci-merge-main");
+    let first = merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    git(&checkout, &["remote", "set-url", "origin", "../project"]);
+    git(&project, &["branch", "-q", "main", "origin/main"]);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let run_and_merge = |hash: &str, branch: &str| {
+        git(&checkout, &["fetch", "-q", "origin"]);
+        let ran = ci_launch(&scratch, &[hash, branch, "--no-app"], &path);
+        assert!(ran.status.success(), "{}", stderr(&ran));
+        let merged = merge_sh(&scratch, &[hash, branch, "main"]);
+        assert!(merged.status.success(), "{}", stderr(&merged));
+        merged
+    };
+    let watcher_reads = |file: &str| {
+        git(&checkout, &["fetch", "-q", "origin", "main"]);
+        git(&checkout, &["show", &format!("origin/main:{file}")])
+    };
+
+    run_and_merge(&first, "e9t1-words");
+    assert_eq!(short(&project, "main"), short(&upstream, "main"));
+    assert_eq!(watcher_reads("src-tauri/.keep"), "changed\n");
+
+    let second = next_task(&scratch, "e9t2-words", "second.txt");
+    git(&project, &["switch", "-q", "main"]);
+    run_and_merge(&second, "e9t2-words");
+    assert_eq!(short(&project, "main"), short(&upstream, "main"));
+    assert_eq!(git(&project, &["branch", "--show-current"]).trim(), "main");
+    assert_eq!(watcher_reads("second.txt"), "e9t2-words second.txt\n");
+
+    let third = next_task(&scratch, "e9t3-words", "third.txt");
+    let before = short(&project, "main");
+    scratch.write("project/src-tauri/.keep", "a change not committed\n");
+    let merged = run_and_merge(&third, "e9t3-words");
+    assert!(
+        stderr(&merged).contains("main here not moved: ")
+            && stderr(&merged).contains("/project has changes"),
+        "{}",
+        stderr(&merged)
+    );
+    assert_eq!(short(&project, "main"), before, "a main with changes moved");
+    git(&upstream, &["merge-base", "--is-ancestor", &third, "main"]);
+
+    let scratch = Scratch::new("ci-merge-origin");
+    let runs = scratch.path().join("runs");
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_run_origin=''\n"));
+    let hash = merge_world_with(
+        &scratch,
+        &lib.replace(
+            "\nci_run_origin=''\n",
+            &format!("\nci_run_origin='{}'\n", runs.display()),
+        ),
+    );
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    git(scratch.path(), &["init", "-q", "--bare", "runs"]);
+    git(
+        &project,
+        &[
+            "push",
+            "-q",
+            "../runs",
+            "origin/main:refs/heads/main",
+            "origin/e9t1-words:refs/heads/e9t1-words",
+        ],
+    );
+    git(&checkout, &["remote", "set-url", "origin", "../runs"]);
+    git(&project, &["branch", "-q", "main", "origin/main"]);
+    let before = short(&project, "main");
+    git(&checkout, &["fetch", "-q", "origin"]);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    let merged = merge_sh(&scratch, &[&hash, "e9t1-words", "main"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    assert_eq!(short(&runs, "main"), short(&upstream, "main"));
+    git(&checkout, &["fetch", "-q", "origin", "main"]);
+    assert_eq!(
+        git(&checkout, &["show", "origin/main:src-tauri/.keep"]),
+        "changed\n"
+    );
+    assert_eq!(short(&project, "main"), before, "the project's main moved");
 }
 
 /// ci/merge.sh with `args`, from the project's repo on an M5, the run

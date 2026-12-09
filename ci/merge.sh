@@ -9,7 +9,8 @@
 # one line why, nothing merged) unless the hash is the source's tip on the
 # remote and its own mark, fetched from the run Mac's checkout, is green.
 # Merged in a temporary worktree (--no-ff --no-edit), main pushed, then
-# read back holding the hash; then the source deleted on the remote, here
+# read back holding the hash; the run checkout's origin brought to it
+# (ci/lib.sh's ci_run_origin, else main here); then the source deleted on the remote, here
 # and in the run Mac's checkout, and the worktree removed. A cleanup that
 # fails is said and the rest goes on. Exits 0 only after a merge read
 # back, 2 on a wrong call. Plain bash 3.2 too.
@@ -81,6 +82,23 @@ if ! git fetch -q "$ci_remote" "$target" 2>/dev/null || ! git merge-base --is-an
   exit 1
 fi
 echo "ci/merge.sh: $hash ($source) merged into $target, now $(git rev-parse --short=8 "refs/remotes/$ci_remote/$target")"
+
+# The run checkout's origin brought to the merged main, so its runs and its
+# watcher read it: pushed there, or this repo's own main fast-forwarded,
+# in the worktree that has it checked out where that one is clean.
+merged=refs/remotes/$ci_remote/$target
+if [[ -n $ci_run_origin ]]; then
+  git push -q "$ci_run_origin" "$merged:refs/heads/$target" 2>/dev/null || left "$target not pushed to $ci_run_origin: the runs read an old $target"
+else
+  home=$(git worktree list --porcelain | awk -v ref="refs/heads/$target" '/^worktree /{p=substr($0,10)} $0=="branch " ref {print p}')
+  if [[ -z $home ]]; then
+    git fetch -q "$ci_remote" "$target:$target" 2>/dev/null || left "$target here not moved: it is not behind $ci_remote's alone"
+  elif [[ -n $(git -C "$home" status --porcelain --untracked-files=no) ]]; then
+    left "$target here not moved: $home has changes (commit or stash, then git merge --ff-only $ci_remote/$target there)"
+  else
+    git -C "$home" merge -q --ff-only "$merged" 2>/dev/null || left "$target here not moved: it is not behind $ci_remote's alone"
+  fi
+fi
 
 # The source, gone.
 git push -q "$ci_remote" --delete "$source" 2>/dev/null || left "$source left on $ci_remote: its deletion failed"

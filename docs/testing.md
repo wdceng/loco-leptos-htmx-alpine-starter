@@ -402,11 +402,17 @@ ci/merge.sh <hash> <source-branch> main
   them. The hash's own mark alone.
 - **Merged in a temporary worktree,** `--no-ff --no-edit`, `main`
   pushed and read back holding the hash; exit 0 only then.
+- **Then the run checkout's origin gets the merged `main`,** so the runs
+  and the watcher read it: pushed to `ci_run_origin` where that names
+  a repo; where it is `''` (the checkout's origin is this repo), this
+  repo's own `main` fast-forwarded, in the folder that has it checked
+  out if one does and is clean. One that can't move is said.
 - **Then the source branch goes:** on the remote, here, and in the run
   Mac's checkout; the worktree removed. A step that fails is said and the
   rest goes on. A branch checked out here stays, said.
 - **The values,** in `ci/lib.sh`'s block: the remote (`ci_remote`), the
-  main branch (`ci_main`), the run Mac's checkout (`ci_run_repo`).
+  main branch (`ci_main`), the run Mac's checkout (`ci_run_repo`) and
+  its origin where that is not this repo (`ci_run_origin`).
 
 ### Advisories
 
