@@ -56,13 +56,15 @@ async fn the_start_page_says_no_internet_and_goes_on_once_its_back() {
 }
 
 /// Another site's link goes to the system, Android's browser on top, and
-/// the app stays on its page: Back brings the app back as it was (src/lib.rs,
-/// `destination`; `links.sh` taps the rest by hand).
+/// the app stays on its page: Back brings the app back on the same
+/// document, marked before, never a new start, which would show "/" too
+/// (src/lib.rs, `destination`; `links.sh` taps the rest by hand).
 #[tokio::test]
 async fn another_sites_link_goes_to_the_system_and_the_app_stays() {
     browse_app(|page| async move {
         page.app_arrives("/").await?;
         page.add_link("https://example.com/").await?;
+        page.mark().await?;
         page.press("#e2e-link").await?;
         let app = app_package();
         let browser = page
@@ -83,6 +85,10 @@ async fn another_sites_link_goes_to_the_system_and_the_app_stays() {
             page.path().await?,
             "/",
             "the app still on the page the link was on"
+        );
+        assert!(
+            page.in_place().await?,
+            "the app still on the document the link was on, not started again"
         );
         Ok(())
     })
