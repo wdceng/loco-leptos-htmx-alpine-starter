@@ -450,6 +450,24 @@ impl PageMeta {
 /// when the setting changes. As an islands app on this stack.
 pub const BOLD_TEXT_AGENT: &str = " app-bold-text";
 
+/// The phone apps' word in their webview's user agent (Android's
+/// `MainActivity`, the iOS app's `AppMarkPlugin.swift`): a page asked with
+/// it gets `data-app` on `<html>` ("android" or empty, style/tailwind.css)
+/// and the apps' viewport, no pinch; no browser carries it. A space before
+/// it, so no other word that ends in it counts.
+pub const APP_AGENT: &str = " oxisle-app";
+const VIEWPORT: &str = "width=device-width, initial-scale=1, viewport-fit=cover";
+const APP_VIEWPORT: &str =
+    "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+
+/// Who asked, by the user agent (`render::asker`): a phone app's
+/// `data-app` ([`APP_AGENT`]), and Bold text on ([`BOLD_TEXT_AGENT`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Asker {
+    pub app: Option<&'static str>,
+    pub bold_text: bool,
+}
+
 /// The site's language, a BCP 47 tag: every page's `<html lang>`, the
 /// mails', the 429 page's and the web manifest's. The start page built
 /// into the app (`src-tauri/offline/index.html`) writes it once more.
@@ -559,17 +577,17 @@ fn moved_head(address: &Address, canonical: Option<&str>) -> impl IntoView + use
 /// the link previews. `fetched`: the answer to a GET, which htmx may swap in
 /// as a move, so it carries its head's address for htmx ([`moved_head`]); a
 /// post's answer stays at the address the browser is at, so it carries none.
-/// `bold_text`: asked by the phone app with Bold text on
-/// ([`BOLD_TEXT_AGENT`]).
+/// `asker`: a browser, or a phone app and its Bold text ([`Asker`]).
 pub fn shell(
     options: LeptosOptions,
     assets: Assets,
     address: Address,
     meta: PageMeta,
     fetched: bool,
-    bold_text: bool,
+    asker: Asker,
     page: impl IntoView,
 ) -> impl IntoView {
+    let Asker { app, bold_text } = asker;
     // Rendered per request on the server, so the footer never goes stale.
     // UTC rather than the server's local zone: deterministic wherever it runs.
     let year = chrono::Utc::now().year();
@@ -582,7 +600,7 @@ pub fn shell(
 
     view! {
         <!DOCTYPE html>
-        <html lang=meta.lang data-bold-text=bold_text.then_some("")>
+        <html lang=meta.lang data-app=app data-bold-text=bold_text.then_some("")>
             <head>
                 <meta charset="utf-8"/>
                 // `viewport-fit=cover`: the page reaches the glass, its
@@ -591,7 +609,9 @@ pub fn shell(
                 // camera, the rounded corners and the app's status bar by
                 // the safe-area insets (`COLUMN`, the skip link, the
                 // header's top; style/tailwind.css).
-                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+                // No pinch in the phone apps, whose text follows the phone's
+                // size (style/tailwind.css); a browser keeps it (WCAG 1.4.4).
+                <meta name="viewport" content=if app.is_some() { APP_VIEWPORT } else { VIEWPORT }/>
                 // The title as the element's own escaped text, never a child
                 // view: a title holds characters alone, so the marker a dev
                 // build's erased view leaves after its content (`<!>`)

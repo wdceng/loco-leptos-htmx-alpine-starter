@@ -4,7 +4,7 @@ use app::{
     paths::assets::{favicon::ANDROID_CHROME_192X192_PNG, js::SAFE_AREA_JS},
     views::{
         home::TAGLINE,
-        layout::{APP_NAME, BOLD_TEXT_AGENT, OG_LOCALE},
+        layout::{APP_AGENT, APP_NAME, BOLD_TEXT_AGENT, OG_LOCALE},
     },
 };
 use chrono::Datelike;
@@ -523,6 +523,58 @@ async fn the_page_reaches_the_glass_and_marks_its_safe_side_first() {
             .find(r#"<link rel="stylesheet""#)
             .expect("the stylesheet");
         assert!(at < stylesheet, "the helper after the stylesheet:\n{page}");
+    })
+    .await;
+}
+
+/// The phone apps' word in the user agent marks the page's `<html>`
+/// (`data-app`, "android" on Android, empty on iOS) and drops the pinch
+/// from its viewport; a browser's page keeps both as they are. Every page
+/// says it differs by the user agent (`Vary`).
+#[tokio::test]
+#[serial]
+async fn the_apps_word_marks_the_page_and_its_viewport() {
+    request::<App, _, _>(|request, _ctx| async move {
+        const ANDROID: &str =
+            "Mozilla/5.0 (Linux; Android 17; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0 Mobile Safari/537.36";
+        const IPHONE: &str =
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+        for (agent, mark) in [
+            (format!("{ANDROID}{APP_AGENT}{BOLD_TEXT_AGENT}"), Some("android")),
+            (format!("{IPHONE}{APP_AGENT}"), Some("")),
+            (ANDROID.to_owned(), None),
+            (format!("{IPHONE} not{}", APP_AGENT.trim()), None),
+        ] {
+            let res = request.get("/").add_header("user-agent", agent.clone()).await;
+            let vary = res
+                .headers()
+                .get_all("vary")
+                .iter()
+                .filter_map(|value| value.to_str().ok())
+                .collect::<Vec<_>>()
+                .join(", ");
+            assert!(vary.contains("User-Agent"), "{agent}: Vary {vary}");
+            let page = res.text();
+            let html = page
+                .split("<html")
+                .nth(1)
+                .and_then(|rest| rest.split('>').next())
+                .unwrap_or_default();
+            let marked = mark.map(|app| format!(r#"data-app="{app}""#));
+            assert_eq!(
+                html.contains("data-app"),
+                marked.is_some(),
+                "{agent}: <html{html}>"
+            );
+            if let Some(marked) = marked {
+                assert!(html.contains(&marked), "{agent}: <html{html}>");
+            }
+            assert_eq!(
+                page.contains("user-scalable=no"),
+                mark.is_some(),
+                "{agent}: the viewport"
+            );
+        }
     })
     .await;
 }

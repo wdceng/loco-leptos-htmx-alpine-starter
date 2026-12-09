@@ -42,11 +42,12 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
   }
 
-  // Bold text's word on the webview's user agent from its first page, by
-  // which the site draws its text a step bolder (BOLD_TEXT_AGENT).
+  // The apps' word on the webview's user agent from its first page, by
+  // which the site draws itself as the app's (APP_AGENT), and Bold text's
+  // after it, its text a step bolder (BOLD_TEXT_AGENT).
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
-    webView.settings.userAgentString = boldAgent(webView.settings.userAgentString, resources.configuration)
+    webView.settings.userAgentString = appAgent(webView.settings.userAgentString, resources.configuration)
   }
 
   // Back with no page left to go back to: the app goes to the background,
@@ -208,7 +209,7 @@ class MainActivity : TauriActivity() {
     // and the open page marked at once, since a move in place keeps <html>.
     webView?.let { view ->
       view.settings.textZoom = (newConfig.fontScale * 100).toInt()
-      view.settings.userAgentString = boldAgent(view.settings.userAgentString, newConfig)
+      view.settings.userAgentString = appAgent(view.settings.userAgentString, newConfig)
       inPage("boldText", "${bold(newConfig)}")
     }
     window.decorView.post { iconsForColor() }
@@ -222,11 +223,12 @@ class MainActivity : TauriActivity() {
     return adjustment != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED && adjustment >= BOLD_ADJUSTMENT
   }
 
-  // The user agent `agent` with Bold text's word at its end as `config`
-  // says, the rest kept (the site's `BOLD_TEXT_AGENT`, src/views/layout.rs).
-  private fun boldAgent(agent: String, config: Configuration): String {
-    val plain = agent.replace(BOLD_TEXT_AGENT, "")
-    return if (bold(config)) plain + BOLD_TEXT_AGENT else plain
+  // The user agent `agent` with the apps' word, then Bold text's at its end
+  // as `config` says, the rest kept (the site's `APP_AGENT` and
+  // `BOLD_TEXT_AGENT`, src/views/layout.rs).
+  private fun appAgent(agent: String, config: Configuration): String {
+    val plain = agent.replace(BOLD_TEXT_AGENT, "").replace(APP_AGENT, "")
+    return plain + APP_AGENT + if (bold(config)) BOLD_TEXT_AGENT else ""
   }
 
   // The clock and icons dark on a light colour and light on a dark one,
@@ -278,6 +280,7 @@ class MainActivity : TauriActivity() {
 
   private companion object {
     const val RESETTLE_MS = 300L
+    const val APP_AGENT = " oxisle-app"
     const val BOLD_TEXT_AGENT = " app-bold-text"
     const val BOLD_ADJUSTMENT = 300
     // When the app last started again over a dead renderer, and how long

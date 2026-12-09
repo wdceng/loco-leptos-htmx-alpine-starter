@@ -1014,6 +1014,14 @@ change of mind gets a new line, and the old one moves to
   through the start page and lost its scroll. Bold text the webview never
   reads: kept, the page simply stays. As an islands app on this stack;
   the app lane's two `…_keeps_the_page` tests hold it.
+- 2026-12-09: **The site knows it is in the app** (the maintainer's call,
+  the hybrid frameworks' way): both apps add ` oxisle-app` to the
+  webview's user agent (Android's `MainActivity`, the iOS app's own
+  plugin, `src-tauri/app-mark/`, as Tauri and wry only replace the whole
+  agent), and `render_page` draws `data-app` on `<html>`, the apps'
+  viewport with no pinch, and on iOS the text following Dynamic Type
+  (style/tailwind.css); every page says `Vary: User-Agent`. The start page
+  waits up to a second for the word on a phone. A browser keeps its pinch.
 - 2026-12-07: **Bold text is drawn by the site, from the app's word:**
   Android's `MainActivity` puts `BOLD_TEXT_AGENT` at the end of the
   webview's user agent while Bold text is on, `render_page` marks

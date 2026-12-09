@@ -35,6 +35,10 @@ async fn the_app_opens_the_site_from_its_start_page() {
         page.app_arrives("/").await?;
         let inside = page.eval("return window.isTauri === true").await?;
         assert_eq!(inside, true, "the site inside the app's webview");
+        let mark = page
+            .eval("return document.documentElement.dataset.app ?? null")
+            .await?;
+        assert_eq!(mark, "", "the page drawn as the iOS app's (`data-app`)");
         if page.browser == Browser::IphoneApp {
             let agent = page.text("return navigator.userAgent").await?;
             assert!(agent.contains("iPhone"), "an iPhone's agent: {agent}");

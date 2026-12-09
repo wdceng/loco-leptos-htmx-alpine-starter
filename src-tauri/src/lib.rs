@@ -42,6 +42,9 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        // The iOS app's word in its user agent (`app-mark/`); empty
+        // elsewhere, Android's in MainActivity.kt.
+        .plugin(tauri_plugin_app_mark::init())
         .setup(|app| {
             let Some(window) = app.config().app.windows.first().cloned() else {
                 return Err("tauri.conf.json describes no window".into());
