@@ -652,6 +652,45 @@ fn an_app_lane_runs_alone() {
     }
 }
 
+/// The apps' bar's second checkout (`E2E_IOS_CHECKOUT`) refused before the
+/// build where it is this one, no checkout at all, or one with changes a
+/// checkout would throw away.
+#[test]
+fn the_apps_bars_second_checkout_is_clean_and_its_own_or_refused() {
+    let scratch = with_run_sh("ios-checkout");
+    let plain = scratch.path().join("plain");
+    scratch.write("plain/notes.txt", "no repository here\n");
+    let changed = scratch.path().join("changed");
+    scratch.write("changed/notes.txt", "never committed\n");
+    let made = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&changed)
+        .status()
+        .expect("git runs");
+    assert!(made.success(), "the changed checkout made");
+    let here = scratch.path().to_string_lossy().into_owned();
+    for checkout in [
+        here.as_str(),
+        &plain.to_string_lossy(),
+        &changed.to_string_lossy(),
+        "/no/such/checkout",
+    ] {
+        let refused = run_sh(&scratch, &["apps"], &[("E2E_IOS_CHECKOUT", checkout)]);
+        assert_eq!(
+            refused.status.code(),
+            Some(2),
+            "{checkout}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            stderr(&refused).contains("a clean checkout of its own, not this one"),
+            "{checkout}: {}",
+            stderr(&refused)
+        );
+        assert_nothing_started(&scratch, "app", checkout);
+    }
+}
+
 /// A copy of run.sh, its site's file and the app's config (every lane reads
 /// the app's id) in a folder of its own: no lane of the repo's is seen
 /// beside it, and nothing of the repo's is touched.

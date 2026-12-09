@@ -246,7 +246,7 @@ is_device() {
 # the last run's counts under this run's hash.
 fresh_lane() {
   rm -f "$e2e/$1/nextest.txt" "$e2e/$1/boot.txt" "$e2e/$1/skipped.txt" "$e2e/$1/no-session" \
-    "$e2e/$1/not-run.txt" "$e2e/$1/engine.txt"
+    "$e2e/$1/not-run.txt" "$e2e/$1/engine.txt" "$e2e/$1/started.txt"
 }
 
 # A lane's line from nextest's summary in its output: a skipped test is a
@@ -384,6 +384,48 @@ fi
 if [[ ! $browser =~ ^(app|app-ios|app-ipad|apps)$ ]] && grep -qE '^(app|app-ios|app-ipad|apps)$' <<<"$running"; then
   echo "no lane beside an app lane: $(grep -E '^app' <<<"$running" | sort -u | tr '\n' ' ')running in this repo; it runs alone" >&2
   exit 1
+fi
+
+# The apps' bar with E2E_IOS_CHECKOUT, a clean checkout of its own: the
+# iPhone's and the iPad's lanes there beside Android's here (as an islands
+# app on this stack runs them, 2026-11-28). Refused before the build where
+# it is this one, has changes a checkout would throw away, or is none; at
+# this commit before Android's lane starts. The other checkout builds only
+# once Android's lane's tests begin, never two builds at once, then the
+# iPhone's and the iPad's one after the other.
+if [[ $browser == apps && -n ${E2E_IOS_CHECKOUT:-} ]]; then
+  beside=$(cd "$E2E_IOS_CHECKOUT" 2>/dev/null && pwd) || beside=
+  if [[ -z $beside || $beside == "$root" ]] || ! git -C "$beside" rev-parse --git-dir >/dev/null 2>&1 ||
+    [[ -n $(git -C "$beside" status --porcelain) ]]; then
+    echo "E2E_IOS_CHECKOUT=$E2E_IOS_CHECKOUT: a clean checkout of its own, not this one" >&2
+    exit 2
+  fi
+  git -C "$beside" checkout -q --force --detach "$(git rev-parse HEAD)"
+  build
+  failed=0
+  fresh_lane app
+  mkdir -p "$e2e/app"
+  since=$(mktemp)
+  E2E_BUILT=1 "$self" app "$@" >"$e2e/app/run.txt" 2>&1 &
+  android_pid=$!
+  ios_pid=
+  # A stop ends both lanes, each by its own stop.
+  trap 'kill -TERM "$android_pid" $ios_pid 2>/dev/null; exit 130' INT TERM
+  until [[ $e2e/app/nextest.txt -nt $since ]] || ! kill -0 "$android_pid" 2>/dev/null; do sleep 5; done
+  rm -f "$since"
+  for each in app-ios app-ipad; do
+    # `exec`, so the pid stopped is the lane's own, not a subshell's.
+    (cd "$beside" && exec "$beside/e2e/run.sh" "$each" "$@") &
+    ios_pid=$!
+    wait "$ios_pid" || failed=1
+  done
+  ios_pid=
+  wait "$android_pid" || failed=1
+  trap - INT TERM
+  summary app "$e2e/app/nextest.txt"
+  grep -E "$stopped_because" "$e2e/app/run.txt" || true
+  for each in app-ios app-ipad; do summary "$each" "$beside/target/e2e/$each/nextest.txt"; done
+  exit "$failed"
 fi
 
 if [[ $browser =~ ^(desktop|phones|tablets|main|high|all|low|beta|apps)$ ]]; then
@@ -675,6 +717,184 @@ built() {
   cat "$lane/app-path.txt"
 }
 
+# The app started twice before the tests, as a person's update and a new
+# phone's first launch: over the last green build kept here, then fresh,
+# each watched 10 s, what came of it a line in the lane's started.txt,
+# which the lane's own test reads (e2e/tests/app.rs, app_ios.rs,
+# `the_app_starts_over_its_last_build_and_fresh`; as an islands app on this
+# stack, 2026-11-14). The build is kept where the lane ends green, under
+# the lane's own name.
+kept="$e2e/kept/$kind"
+built_app=
+started() {
+  echo "$1" >>"$lane/started.txt"
+}
+
+# The iOS app installed, five tries: just after its boot the Simulator's
+# service once answered "(ipc/mig) server died" (an islands app on this
+# stack, 2026-11-07).
+ios_install() {
+  local try said
+  for try in 1 2 3 4 5; do
+    said=$(xcrun simctl install "$device" "$1" 2>&1) && return 0
+    if ((try == 5)); then
+      echo "the iOS app would not install on $device_name: $(tail -1 <<<"$said")" >&2
+      exit 1
+    fi
+    sleep 5
+  done
+}
+
+# The iOS app launched and watched for 10 s, then ended; `1` says which
+# start. A crash report of its own since the launch, or no process left.
+ios_watch() {
+  local what=$1 exe mark="$lane/started.mark" crash running
+  exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$built_app/Info.plist")
+  touch "$mark"
+  xcrun simctl launch "$device" "$app_id" >/dev/null 2>&1 || true
+  sleep 10
+  crash=$(find "$HOME/Library/Logs/DiagnosticReports" -newer "$mark" -name "$exe*" 2>/dev/null | head -1 || true)
+  running=$(xcrun simctl spawn "$device" launchctl list 2>/dev/null |
+    awk -v id="UIKitApplication:$app_id" 'index($3, id) == 1 && $1 ~ /^[0-9]+$/ { print $1 }' || true)
+  if [[ -n $crash ]]; then
+    started "$what: crashed ($crash)"
+  elif [[ -z $running ]]; then
+    started "$what: did not stay up"
+  else
+    started "$what: started"
+  fi
+  xcrun simctl terminate "$device" "$app_id" 2>/dev/null || true
+}
+
+# The iOS app over the last green build, then fresh, its data gone between.
+ios_start_over() {
+  xcrun simctl uninstall "$device" "$app_id" 2>/dev/null || true
+  local earlier
+  earlier=$(find "$kept" -maxdepth 1 -name '*.app' 2>/dev/null | head -1 || true)
+  if [[ -n $earlier ]]; then
+    ios_install "$earlier"
+    ios_watch "the last green build"
+    ios_install "$built_app"
+    ios_watch "over the last green build"
+    xcrun simctl uninstall "$device" "$app_id" 2>/dev/null || true
+  else
+    started "the last green build: none kept yet"
+  fi
+  ios_install "$built_app"
+  ios_watch "fresh install"
+}
+
+# The Android app's processes' ids just before and after its last install
+# (`android_install`).
+pids_before_install=
+pids_after_install=
+
+# The Android app's processes' ids, as `pidof` says them; empty where none
+# runs.
+android_pids() {
+  "$adb" -s "$device" shell pidof "$app_id" 2>/dev/null | tr -d '\r' || true
+}
+
+# The process a crash buffer's line `1` names ("pid 1234 (…)", "pid: 1234,",
+# "PID: 1234"); empty where it names none.
+crash_pid() {
+  local named='(^|[^A-Za-z])(pid|PID):? ([0-9]+)'
+  if [[ $1 =~ $named ]]; then
+    echo "${BASH_REMATCH[3]}"
+  fi
+}
+
+# Android's own start after an install that ended the app running, waited
+# for before the lane's (`1` says which start): an update ends the app in
+# front and Android may start its activity again itself, and a start beside
+# it made a second MainActivity, the first ended with the process (an
+# islands app on this stack, 2026-11-19). Up to 5 s for the app's activity
+# resumed.
+android_own_start() {
+  local said until=$((SECONDS + 5))
+  [[ -n $pids_before_install ]] || return 0
+  while ((SECONDS < until)); do
+    # Read whole, never piped into `grep -q`, whose closed pipe could end
+    # adb under pipefail.
+    said=$("$adb" -s "$device" shell dumpsys activity activities 2>/dev/null || true)
+    if grep -q "ResumedActivity.*$app_id/" <<<"$said"; then
+      started "Android started the app again itself after the install ($1), the lane's start waited for it"
+      return 0
+    fi
+    sleep 0.25
+  done
+}
+
+# The Android app installed over what is there, five tries: a fresh
+# emulator's package service answers late.
+android_install() {
+  local try said
+  pids_before_install=$(android_pids)
+  for try in 1 2 3 4 5; do
+    if said=$("$adb" -s "$device" install -r "$1" 2>&1); then
+      pids_after_install=$(android_pids)
+      return 0
+    fi
+    if ((try == 5)); then
+      echo "the app would not install on $avd: $(tail -1 <<<"$said")" >&2
+      exit 1
+    fi
+    sleep 5
+  done
+}
+
+# The Android app launched and watched for 10 s, its crashes read from the
+# crash buffer (a native one, the Rust library's abort, too); `1` says which
+# start. A crash is the start's unless its line names a process that ran
+# before the install, which the install ended: said on a line of its own,
+# never charged to the start. The start stays up while a process it made
+# runs 10 s on. Whatever went wrong keeps the crash buffer and the
+# processes' ids in why-<start>.txt.
+android_watch() {
+  local what=$1 slug=${1// /-} before after now crashes line pid
+  local earlier=" $pids_before_install " made='' stayed='' charged='' theirs=''
+  "$adb" -s "$device" logcat -b crash -c 2>/dev/null || true
+  android_own_start "$what"
+  before=$(android_pids)
+  "$adb" -s "$device" shell am start -W -n "$app_id/.MainActivity" >/dev/null
+  after=$(android_pids)
+  for pid in $after; do
+    [[ $earlier == *" $pid "* ]] || made+="$pid "
+  done
+  sleep 10
+  now=$(android_pids)
+  for pid in $made; do
+    [[ " $now " == *" $pid "* ]] && stayed+="$pid "
+  done
+  # No process to follow (it ended before `pidof`): any of the app's.
+  [[ -z $made ]] && stayed=$now
+  # Read whole first (`android_own_start`).
+  crashes=$("$adb" -s "$device" logcat -b crash -d 2>/dev/null || true)
+  while IFS= read -r line; do
+    [[ $line == *"$app_id"* ]] || continue
+    pid=$(crash_pid "$line")
+    if [[ -n $pid && $earlier == *" $pid "* ]]; then
+      [[ -n $theirs ]] || theirs=$line
+    elif [[ -z $charged ]]; then
+      charged=$line
+    fi
+  done <<<"$crashes"
+  local ids="before the install: ${pids_before_install:-none}; after it: ${pids_after_install:-none}; before the start: ${before:-none}; after it: ${after:-none}; 10 s on: ${now:-none}"
+  if [[ -n $theirs ]]; then
+    started "an earlier process's crash, not the start's ($what): $theirs"
+  fi
+  if [[ -n $charged ]]; then
+    started "$what: crashed ($charged; why-$slug.txt)"
+  elif [[ -z $stayed ]]; then
+    started "$what: did not stay up ($ids; why-$slug.txt)"
+  else
+    started "$what: started"
+  fi
+  if [[ -n $theirs || -n $charged || -z $stayed ]]; then
+    printf '%s\n\n%s\n' "$ids" "$crashes" >"$lane/why-$slug.txt"
+  fi
+}
+
 # A process and every process under it, stopped.
 stop_tree() {
   local child
@@ -735,21 +955,11 @@ print(found[0] if found else "")' "$runtime" "$device_name")
           exit 1
         fi
       fi
-      # The app taken off first, so every run starts with its data fresh,
-      # then installed, five tries: just after its boot the Simulator's
-      # service once answered "(ipc/mig) server died" (an islands app on
-      # this stack, 2026-11-07).
+      # Started over the last green build, then fresh, its data gone first
+      # (`ios_start_over`); the session starts it again for the tests.
       if [[ -n $app_bundle ]]; then
-        xcrun simctl uninstall "$device" "$app_id" 2>/dev/null || true
-        local try
-        for try in 1 2 3 4 5; do
-          said=$(xcrun simctl install "$device" "$app_bundle" 2>&1) && break
-          if ((try == 5)); then
-            echo "the iOS app would not install on $device_name: $(tail -1 <<<"$said")" >&2
-            exit 1
-          fi
-          sleep 5
-        done
+        built_app=$app_bundle
+        ios_start_over
       fi
       ;;
     android | android-tablet | app)
@@ -853,26 +1063,31 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       if [[ $kind == app ]]; then
         # A fresh boot says it is done a moment before its package manager
         # takes an install (devices.sh's lesson): its answer waited for,
-        # the install tried five times. The app taken off first: one signed
+        # each install tried five times. The app taken off first: one signed
         # by another Mac's debug key refuses an install over it, and every
-        # run starts with the app's data fresh. The app started on its
-        # start page, which waits for the site.
+        # run starts with the app's data fresh. Started over the last green
+        # build, then fresh (`android_watch`), left on its start page, which
+        # waits for the site.
         for _ in $(seq 1 30); do
           "$adb" -s "$device" shell pm path android 2>/dev/null | grep -q '^package:' && break
           sleep 2
         done
+        built_app=$apk
         "$adb" -s "$device" uninstall "$app_id" >/dev/null 2>&1 || true
-        local try said
-        for try in 1 2 3 4 5; do
-          said=$("$adb" -s "$device" install -r "$apk" 2>&1) && break
-          if ((try == 5)); then
-            echo "the app would not install on $avd: $(tail -1 <<<"$said")" >&2
-            exit 1
-          fi
-          sleep 5
-        done
+        local earlier
+        earlier=$(find "$kept" -maxdepth 1 -name '*.apk' 2>/dev/null | head -1 || true)
+        if [[ -n $earlier ]]; then
+          android_install "$earlier"
+          android_watch "the last green build"
+          android_install "$apk"
+          android_watch "over the last green build"
+          "$adb" -s "$device" uninstall "$app_id" >/dev/null 2>&1 || true
+        else
+          started "the last green build: none kept yet"
+        fi
+        android_install "$apk"
         "$adb" -s "$device" shell svc power stayon true
-        "$adb" -s "$device" shell am start -W -n "$app_id/.MainActivity" >/dev/null
+        android_watch "fresh install"
       fi
       # The low bar's Chrome is the image's own 124, the Play Store off: on
       # 2026-10-29 it had moved both low emulators to 156, and the lanes ran
@@ -1003,7 +1218,7 @@ fi
 # next's; its database is `start_site`'s. The start mark: the reports newer
 # than it are this lane's.
 rm -f "$lane/skipped.txt" "$lane/no-session" "$lane/session-failures" "$lane/hung-sessions" \
-  "$lane/not-run.txt" "$lane/engine.txt"
+  "$lane/not-run.txt" "$lane/engine.txt" "$lane/started.txt" "$lane"/why-*.txt
 rm -rf "$lane/failures"
 touch "$lane/started"
 
@@ -1195,4 +1410,28 @@ if [[ -s $lane/skipped.txt ]]; then
 fi
 echo
 summary "$browser" "$lane/nextest.txt"
+
+# An app's starts judged here as well as by its test, which a filtered run
+# leaves out: the new build's own two, over the kept one and fresh. A kept
+# build that no longer starts itself is said and dropped, never held
+# against the new one, the next green run keeping its own.
+if [[ -n $built_app ]]; then
+  if grep -qE '^(over the last green build|fresh install): (crashed|did not stay up)' "$lane/started.txt" 2>/dev/null ||
+    ! grep -qx 'fresh install: started' "$lane/started.txt" 2>/dev/null; then
+    echo "   STARTS: the app crashed or went away ($lane/started.txt):"
+    sed 's/^/     /' "$lane/started.txt" 2>/dev/null || true
+    failed=1
+  fi
+  if grep -qE '^the last green build: (crashed|did not stay up)' "$lane/started.txt" 2>/dev/null; then
+    echo "   the kept build no longer starts; dropped: $kept"
+    rm -rf "$kept"
+  fi
+fi
+
+# An app's lane green, all its tests run: its build kept, the next run's
+# start over it (above). A filtered run keeps nothing: a dozen tests are no
+# green build.
+if [[ -n $built_app && ${failed:-0} == 0 && $# == 0 ]]; then
+  rm -rf "$kept" && mkdir -p "$kept" && cp -R "$built_app" "$kept/"
+fi
 exit "${failed:-0}"

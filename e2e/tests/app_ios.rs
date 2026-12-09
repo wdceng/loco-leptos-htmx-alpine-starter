@@ -11,7 +11,16 @@
 
 use std::time::Duration;
 
-use app_e2e::{Browser, app_package, browse_app, browse_app_offline};
+use app_e2e::{Browser, app_package, app_started, browse_app, browse_app_offline};
+
+/// The app started over the last green build and fresh before the tests
+/// (`e2e/run.sh`): no crash on either path, an update or a first launch.
+#[test]
+fn the_app_starts_over_its_last_build_and_fresh() {
+    if let Err(said) = app_started() {
+        panic!("{said}");
+    }
+}
 
 /// Safari's bundle id, the app another site's link goes to.
 const SAFARI: &str = "com.apple.mobilesafari";
