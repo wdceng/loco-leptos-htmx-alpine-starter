@@ -143,7 +143,7 @@ ci/check.sh
   Changed since the branch left main, committed or not.
 - **Its builds go to `target/claude`,** whatever `CARGO_TARGET_DIR`
   says, apart from the watch loop's `target/`. The runs and the lanes
-  (`ci/run.sh`, `e2e/run.sh`, `e2e/full.sh`) drop a `CARGO_TARGET_DIR`
+  (`ci/run.sh`, `ci/watch.sh`, `e2e/run.sh`, `e2e/full.sh`) drop a `CARGO_TARGET_DIR`
   they are given and build in the checkout's own `target/`.
 - **The values,** in `ci/lib.sh`'s block: the folder
   (`ci_check_target`), the browser half's crate where it is one of its
@@ -189,7 +189,7 @@ following what they source (`ci/lib.sh` through the scripts that source it);
 prints nothing when clean:
 
 ```bash
-shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
+shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.sh ci/watch.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
 ```
 
 The wasm32 clippy checks the browser half. It's the only one that sees

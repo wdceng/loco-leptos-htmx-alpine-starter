@@ -306,7 +306,9 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 - **The project's values,** the one block of `ci/lib.sh` another project
   changes: the Mac (`ci_run_mac`, another refused), the lane (`ci_lane`,
   chrome) and the app's folder (`ci_app`, `src-tauri`), `''` for none;
-  `ci_main`, the branch compared with; the merge's below.
+  `ci_main`, the branch compared with; a browser change's paths
+  (`ci_browser_paths`) and the watcher on battery (`ci_battery`, `wait`);
+  the merge's below.
 - **The app's tests:** run where `src-tauri/` differs from `origin/main`
   since the branch left it (or there is none to compare with); `--app`
   or `--no-app` after the branch says so instead. No app, none run, and
@@ -315,6 +317,17 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
   own tests on the project's lane (`--lane swaps::`), the part named in
   the lane's line; `--lane all` the whole lane; none by default. No lane,
   `--lane` is refused.
+- **A browser change runs its own lane:** where the branch changes a path
+  in `ci_browser_paths` (`ci/lib.sh`: the islands, the views, `public/`,
+  `style/`, `e2e/`) and no `--lane` was given, the lane takes its tests
+  from the hash's note `refs/notes/ci-lane`, fetched from origin once
+  the suite is done; no note, the lane's line is red and says how to add
+  one, in the repo the checkout fetches from:
+
+```bash
+git notes --ref=ci-lane add -m 'swaps::' <hash>
+```
+
 - **`--lane`'s word is never an `-E` expression:** it reaches nextest as
   one word, a part of a test's name, so `test(/^swaps::/)` matches none
   and the lane's line is red with 0 tests.
@@ -337,6 +350,35 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
   mark, and nothing after it: another Mac, a tool not on the PATH (over
   ssh, `bash -lc` gives the login PATH), the lock that cannot be made,
   the checkout with changes, the fetch or the checkout, `npm ci`.
+
+### The watcher
+
+A push starts its run: `ci/watch.sh`, main's copy, every 2 minutes
+under launchd on the run Mac (`ci/watch.plist`). Each pass fetches
+origin in the checkout and starts `ci/run.sh`, the hash's own copy, on
+the oldest task tip (`e<N>t<M>…`, `claude-<words>`) with no mark that
+`main` doesn't hold, then ends. It never merges.
+
+Install it on the run Mac, from the project's repo:
+
+```bash
+cp ci/watch.plist ~/Library/LaunchAgents/local.oxisle.ci-watch.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.oxisle.ci-watch.plist
+```
+
+Stop it:
+
+```bash
+launchctl bootout gui/$(id -u)/local.oxisle.ci-watch
+```
+
+- **Nothing starts** on another Mac, on battery (`ci_battery=wait`),
+  or while a run holds the lock; the next pass looks again.
+- **A hash is tried once:** its start in `target/ci/watch-tried.txt`, so
+  a failed start is not retried every pass; a new commit is.
+- **Its output:** each pass's in `/tmp/oxisle-ci-watch.log`, each run's
+  in `target/ci/watch-<hash>.txt`.
+- **Its own runs are throttled** (launchd's default for an agent): a
+  run started by hand is faster.
 
 ### Merging
 
@@ -477,8 +519,9 @@ view whose Alpine no page there renders fails it too. It needs `npm ci`.
 doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
 `ci/run.sh`'s runs at a hash, green and red, their marks, its failed
-starts, its lock, its flags and a carried line, with cargo and npm
-stand-ins, `ci/merge.sh`'s refusals and merges in scratch repos,
+starts, its lock, its flags, a carried line and a browser change's lane,
+with cargo and npm stand-ins, `ci/watch.sh`'s passes and its launchd
+job, `ci/merge.sh`'s refusals and merges in scratch repos,
 `ci/check.sh`'s checks as far
 as a change reaches; each script's own lines run in bash on copies; no site,
 browser or device.

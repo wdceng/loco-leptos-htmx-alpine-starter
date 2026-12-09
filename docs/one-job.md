@@ -197,3 +197,6 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A hash's verdict: marked by its run, read by the merge | `mark` (`git notes --ref=ci`), `verdict_of` | `ci/run.sh`, `ci/lib.sh` |
 | A merge into `main` (a task's branch, the instruction files' `claude-` branch); an epic has no branch | `ci/merge.sh`, never by hand | `ci/merge.sh` |
 | The checks a task passes before its commit | `ci/check.sh` | `ci/check.sh` |
+| A pushed task tip's run, started | `ci/watch.sh` under launchd, never a second watcher | `ci/watch.sh`, `ci/watch.plist` |
+| A browser change's own lane tests, named for its run | `git notes --ref=ci-lane`, or `--lane` by hand | `ci/run.sh` |
+| A path list matched against a change | `any_matches` | `ci/lib.sh` |

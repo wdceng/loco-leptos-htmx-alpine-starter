@@ -10,7 +10,10 @@
 #                               run where the app's folder differs from
 #                               origin/main since the branch left it
 #   --lane none|all|<filter>    the project's browser lane (e2e/run.sh),
-#                               its line the lane's own; none by default
+#                               its line the lane's own; by default the
+#                               hash's ci-lane note's filter where the
+#                               branch changed a browser path (red where
+#                               it has none), else none
 #   --carried-from <hash> <why> no run: the suite's line carried from an
 #                               earlier hash marked green by a run of its
 #                               own (never a carry), and why
@@ -191,6 +194,17 @@ app_changed() {
   ! git diff --quiet "$base" HEAD -- "$ci_app/"
 }
 
+# Whether the branch changed a browser path (ci/lib.sh's ci_browser_paths)
+# since it left main.
+browser_changed() {
+  local base globs
+  [[ -n $ci_lane && -n $ci_browser_paths ]] || return 1
+  base=$(git merge-base "origin/$ci_main" HEAD 2>/dev/null) || return 1
+  # The globs read as words, never matched against this folder's files.
+  read -r -a globs <<<"$ci_browser_paths"
+  any_matches "${globs[@]}" <<<"$(git diff --name-only "$base" HEAD)"
+}
+
 # The hash's own npm packages first: the suite reads them too (its Alpine
 # test), so a run never tests one hash with another's node_modules.
 out=$(kept npm)
@@ -233,6 +247,18 @@ elif [[ $last == "red: "* ]]; then
   line advisories red "${last#red: } ($out)"
 else
   line advisories red "no answer, exit $status ($out)"
+fi
+
+# A browser change is green only with its own lane run: the tests its
+# ci-lane note names where no --lane was given, else a red line. The notes
+# fetched here, after the suite, so one added after the push still counts.
+if [[ $lane == none ]] && browser_changed; then
+  git fetch -q origin "+refs/notes/ci-lane:refs/notes/ci-lane" 2>/dev/null || true
+  lane=$(git notes --ref=ci-lane show "$hash" 2>/dev/null | head -1 || true)
+  if [[ -z $lane ]]; then
+    lane=none
+    line "$ci_lane" red "a browser change, its lane not run: name its tests, git notes --ref=ci-lane add -m '<part of a test's name>' $hash"
+  fi
 fi
 
 # The project's lane, its whole or a filter's tests: the lane's own line,

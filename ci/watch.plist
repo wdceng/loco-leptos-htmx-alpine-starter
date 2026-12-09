@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ci/watch.sh every 2 minutes on the run Mac, main's copy, in its checkout (ci/lib.sh's ci_run_repo); docs/testing.md, The watcher. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.oxisle.ci-watch</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lc</string>
+    <string>cd "$HOME/Developer/oxisle-ci" &amp;&amp; git fetch -q origin main &amp;&amp; git show origin/main:ci/watch.sh &gt; "${TMPDIR:-/tmp}/oxisle-watch.sh" &amp;&amp; bash "${TMPDIR:-/tmp}/oxisle-watch.sh" origin/main</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>120</integer>
+  <key>StandardOutPath</key>
+  <string>/tmp/oxisle-ci-watch.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/oxisle-ci-watch.log</string>
+</dict>
+</plist>

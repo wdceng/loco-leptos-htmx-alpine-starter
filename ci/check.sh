@@ -41,16 +41,7 @@ fi
 
 # Whether a changed file matches one of the globs given.
 touched() {
-  local file glob
-  while read -r file; do
-    for glob in "$@"; do
-      # shellcheck disable=SC2254 # a glob of ci/lib.sh's, matched as one
-      case $file in
-        $glob) return 0 ;;
-      esac
-    done
-  done <<<"$files"
-  return 1
+  any_matches "$@" <<<"$files"
 }
 
 # A command run in a folder of the project's.
