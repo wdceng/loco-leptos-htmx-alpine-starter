@@ -17,13 +17,21 @@ type:
 
 # Nothing that loads the site to break it or floods it with payloads, and
 # the rest of the templates' own default list (.nuclei-ignore at their
-# tag), which Nuclei in Docker never reads.
+# tag; its files the type and tags above leave in), which Nuclei in
+# Docker never reads: it looks for it in /root/.config/nuclei alone (an
+# islands app on this stack, 2026-12-01: the file mounted there changed
+# nothing).
 exclude-tags:
   - dos
   - fuzz
   - local
   - bruteforce
   - txt-service
+exclude-templates:
+  - /templates/http/cves/2019/CVE-2019-14696.yaml
+  - /templates/http/cves/2021/CVE-2021-28164.yaml
+  - /templates/http/miscellaneous/crypto-address-detect.yaml
+  - /templates/http/vulnerabilities/wp-functions-php-disclosure.yaml
 
 # A debug build answers a slow page (Argon2's hash at the sign-in) past
 # the default 10 s; the site's own limit is 15 s (timeout_request).
@@ -38,6 +46,10 @@ timeout: 20
 max-host-error: 100
 
 exclude-id:
+  # A Finder file in public/ (git-ignored) copied into the local site;
+  # every deploy deletes them (docs/dev-server.md, staging.md,
+  # production.md), so it is never served. ZAP's rule 40035 the same.
+  - ds-store-file
   # It flags 'wasm-unsafe-eval', which the islands' WASM needs; the CSP is
   # pinned per environment by tests/config.rs, no 'unsafe-inline' or
   # 'unsafe-eval' in it.

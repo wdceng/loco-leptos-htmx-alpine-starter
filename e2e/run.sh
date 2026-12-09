@@ -74,7 +74,10 @@
 # alone (e2e/tests/app.rs, app_ios.rs), which every other lane leaves out;
 # `apps` runs the three one after another, in no other family, run when
 # the app changes. As an islands app on this stack tests its own. The
-# Android lane's AVD is that app's lane's too: never the two at once.
+# Android lane's AVD is that app's lane's too: never the two at once. With
+# E2E_APP_RELEASE=1, an app's lane on a release build, its starts and what
+# R8 or a store's build could break alone, in target/e2e/<lane>-release/;
+# run only when the maintainer calls the app lanes.
 #
 #   app                 5180  9535  the Android app, android-phone-full, emulator 5570
 #   app-ios             5182  9537  the iOS app, Appium, iPhone 18 Pro Max Simulator
@@ -529,7 +532,13 @@ if [[ $app_platform == ios ]]; then wda_port=$((8200 + n)); fi
 # side the tests read the mails from (e2e/src/mail.rs).
 smtp=$((1100 + n))
 web=$((8100 + n))
-lane="$e2e/$browser"
+# An app's release build (E2E_APP_RELEASE=1, src-tauri/app-for.sh) keeps
+# its files apart from its lane's debug run.
+lane_name=$browser
+if [[ -n $app_platform && ${E2E_APP_RELEASE:-} == 1 ]]; then
+  lane_name+=-release
+fi
+lane="$e2e/$lane_name"
 # The lane's boot, timed from here and said in its boot.txt (`watch_boots`,
 # above): "booted" once its boot test passed, else "did not boot",
 # whatever stopped it first, a port, Safari, its device, its driver.
@@ -1352,8 +1361,20 @@ case $app_platform in
   android) own='test(/^app::/)' ;;
   ios) own='test(/^app_ios::/)' ;;
 esac
+# An app's release build runs what R8 or a store's build could break: its
+# starts, the site from the start page, another site's link through the
+# opener, and on Android the in-page scripts' JNI call (the bars' room, the
+# bold text), the renderer's guard and Back (proguard-rules.pro).
+release_tests='the_app_starts_over_its_last_build_and_fresh|the_app_opens_the_site_from_its_start_page'
+android_release_tests='another_sites_link_goes_to_the_system_and_the_app_stays|the_page_stays_clear_of_the_bars|a_bold_text_change_keeps_the_page|the_app_survives_its_renderers_crash|back_goes_to_the_page_before_then_the_app_to_the_background'
+ios_release_tests='another_sites_link_goes_to_safari_and_the_app_stays'
 filter=()
-if (($# == 0)); then
+if (($# == 0)) && [[ $lane_name == *-release ]]; then
+  case $app_platform in
+    android) filter=(-E "test(/^app::(${release_tests}|${android_release_tests})\$/)") ;;
+    ios) filter=(-E "test(/^app_ios::(${release_tests}|${ios_release_tests})\$/)") ;;
+  esac
+elif (($# == 0)); then
   if [[ -n $own ]]; then
     filter=(-E "$own")
   else
@@ -1409,7 +1430,7 @@ if [[ -s $lane/skipped.txt ]]; then
   sort -u "$lane/skipped.txt"
 fi
 echo
-summary "$browser" "$lane/nextest.txt"
+summary "$lane_name" "$lane/nextest.txt"
 
 # An app's starts judged here as well as by its test, which a filtered run
 # leaves out: the new build's own two, over the kept one and fresh. A kept
@@ -1429,9 +1450,9 @@ if [[ -n $built_app ]]; then
 fi
 
 # An app's lane green, all its tests run: its build kept, the next run's
-# start over it (above). A filtered run keeps nothing: a dozen tests are no
-# green build.
-if [[ -n $built_app && ${failed:-0} == 0 && $# == 0 ]]; then
+# start over it (above). A filtered run and a release build keep nothing: a
+# dozen tests are no green build.
+if [[ -n $built_app && ${failed:-0} == 0 && $# == 0 && $lane_name == "$browser" ]]; then
   rm -rf "$kept" && mkdir -p "$kept" && cp -R "$built_app" "$kept/"
 fi
 exit "${failed:-0}"

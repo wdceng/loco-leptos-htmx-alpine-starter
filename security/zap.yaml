@@ -66,6 +66,14 @@ jobs:
         newRisk: False Positive
         url: https?://[^/]+/(js|pkg)/.*
         urlRegex: true
+      # A Finder file in public/ (git-ignored) copied into the local site;
+      # every deploy deletes them (docs/dev-server.md, staging.md,
+      # production.md), so it is never served. Nuclei's `ds-store-file` the
+      # same.
+      - ruleId: 40035
+        newRisk: False Positive
+        url: https?://[^/]+/(.*/)?\.DS_Store$
+        urlRegex: true
 
   # The signed-out pages and their forms, sent once into ZAP's tree for the
   # spiders and the attacks: the only page linking them, /login, shows a
