@@ -24,6 +24,11 @@ ci_app=src-tauri
 # task's branch merges into.
 # shellcheck disable=SC2034 # read by ci/merge.sh
 ci_run_repo=Developer/oxisle-ci
+# The run checkout's origin, where ci/merge.sh pushes the merged main (an
+# ssh alias and a path); '' where its origin is the project's repo, whose
+# own main the merge moves.
+# shellcheck disable=SC2034 # read by ci/merge.sh
+ci_run_origin=''
 # shellcheck disable=SC2034 # read by ci/merge.sh
 ci_remote=origin
 # shellcheck disable=SC2034 # read by ci/run.sh and ci/merge.sh
