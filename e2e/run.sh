@@ -48,7 +48,7 @@
 #
 # Their browsers in E2E_LOW (~/Library/Caches/e2e-floor), their iOS
 # E2E_IOS_LOW, their AVDs android-phone-low and android-tablet-low
-# (docs/testing.md, The Low Bar).
+# (E2E_AVD_PHONE_LOW, E2E_AVD_TABLET_LOW; docs/testing.md, The Low Bar).
 #
 # The beta bar: the four desktop lanes' twins on the browsers' next
 # releases, each its own binary and driver, to see a browser's change
@@ -98,7 +98,8 @@
 # The devices' lanes start their device and shut it down after: an iOS
 # Simulator (E2E_IOS, the iOS whose Simulator safaridriver can drive;
 # E2E_IPHONE, E2E_IPAD_AIR, the devices on it), an Android
-# emulator (the AVDs android-phone and android-tablet, docs/prerequisites.md)
+# emulator (the AVDs android-phone and android-tablet, E2E_AVD_PHONE and
+# E2E_AVD_TABLET, the app's android-phone-full E2E_AVD_APP; docs/prerequisites.md)
 # with the lane's port reversed to the Mac, so its Chrome reaches the site
 # at the same address, and a chromedriver of that Chrome's own version.
 #
@@ -711,17 +712,17 @@ case $browser in
   iphone) device_name=${E2E_IPHONE:-iPhone 18 Pro} ;;
   # Upright, as a Simulator boots: 820 pixels, the middle layout.
   ipad-air) device_name=${E2E_IPAD_AIR:-iPad Air 11-inch (M4)} ;;
-  android) avd=android-phone emulator_port=5560 ;;
-  android-tablet) avd=android-tablet emulator_port=5562 ;;
+  android) avd=${E2E_AVD_PHONE:-android-phone} emulator_port=5560 ;;
+  android-tablet) avd=${E2E_AVD_TABLET:-android-tablet} emulator_port=5562 ;;
   # The low bar's: the devices iOS 17.5 came with, the iPad Air upright as
   # the top bar's; the Android 15 image's emulators, its Chrome 124.
   iphone-low) device_name=${E2E_IPHONE_LOW:-iPhone 15} ;;
   ipad-air-low) device_name=${E2E_IPAD_AIR_LOW:-iPad Air 11-inch (M2)} ;;
-  android-low) avd=android-phone-low emulator_port=5564 ;;
-  android-tablet-low) avd=android-tablet-low emulator_port=5566 ;;
+  android-low) avd=${E2E_AVD_PHONE_LOW:-android-phone-low} emulator_port=5564 ;;
+  android-tablet-low) avd=${E2E_AVD_TABLET_LOW:-android-tablet-low} emulator_port=5566 ;;
   # The Play image's, as links.sh's: `android-phone` stays the browser
   # lane's, the two side by side.
-  app-android-17) avd=android-phone-full emulator_port=5570 ;;
+  app-android-17) avd=${E2E_AVD_APP:-android-phone-full} emulator_port=5570 ;;
   # A Simulator of its own, the `iphone` lane's beside it.
   app-ios-27) device_name=${E2E_IPHONE_APP:-iPhone 18 Pro Max} ;;
   # An iPad of its own, upright, the universal app in the iPad's layout.
