@@ -23,8 +23,10 @@
 # (docs/testing.md, The results log) as its round ends: green where it
 # booted, ran tests and none failed, red otherwise, a lane that did not
 # boot, passed fewer than none or ran none included (ci/lib.sh);
-# then the round's own line with run.sh's exit, red where no lane said a
-# word; then "full <half> done", each line naming this Mac by its chip.
+# then the round's own line with run.sh's exit, green only where every
+# lane was green and run.sh exited 0, red otherwise (no lane said a word
+# among them); then "full <half> done", each line naming this Mac by its
+# chip.
 # Each line written by ci/lib.sh's `line`, as ci/run.sh writes its own;
 # the log, its branch and its way there are ci/lib.sh's. On the test
 # half, Safari and its Technology Preview are quit first (a lane refuses
@@ -63,9 +65,10 @@ trap stop INT TERM
 
 # A round: its bar run, its output shown as it comes and kept, each lane's
 # `== <lane>: …` line logged green or red, then the round's line with
-# run.sh's exit, whatever the bar found.
+# run.sh's exit: green only where every lane was green and run.sh exited
+# 0, red otherwise.
 round() {
-  local name=$1 bar=$2 status=0 lines lane verdict counts
+  local name=$1 bar=$2 status=0 lines lane verdict counts all_green=1
   shift 2
   out=$(mktemp)
   "$@" e2e/run.sh "$bar" >"$out" 2>&1 &
@@ -82,12 +85,15 @@ round() {
   lines=$(lane_lines "$out")
   while read -r lane verdict counts; do
     [[ -n $lane ]] || continue
+    [[ $verdict == green ]] || all_green=0
     line "$lane" "$verdict" "$counts"
   done <<<"$lines"
   if [[ -z $lines ]]; then
     line round red "$name, no lane ran, exit $status"
+  elif ((all_green && status == 0)); then
+    line round green "$name, exit $status"
   else
-    line round "done" "$name, exit $status"
+    line round red "$name, exit $status"
   fi
   rm -f "$out"
   out=

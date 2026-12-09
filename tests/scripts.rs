@@ -1519,9 +1519,10 @@ fn the_lanes_emulators_crash_is_said_with_its_top_frame() {
 /// scratch folder's home: green where it booted (its boot.txt says so),
 /// ran tests and none failed; red where it did not boot (its summary may
 /// be the last run's), passed fewer than none, or ran none; then a line a
-/// round with run.sh's exit,
-/// red where no lane said a word (a build that failed), and its last
-/// line; the rounds go on past a red one; each line in the results log's
+/// round with run.sh's exit, green only where every lane was green and
+/// run.sh exited 0, red where a lane was red, run.sh failed or no lane
+/// said a word (a build that failed), and its last line; the rounds go on
+/// past a red one; each half its own rounds; each line in the results log's
 /// one shape, the branch `CI_BRANCH`'s, the Mac its chip's (a `sysctl`
 /// stand-in, the Mac that keeps the log). Its run.sh a stand-in that
 /// prints each bar's lanes and exits as run.sh does, its checkout a git
@@ -1534,37 +1535,61 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; echo '== chrome-low: 9 passed, 0 flaky, 0 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     let hash = committed(&checkout);
-    let path = stand_ins(&scratch, &[("sysctl", "echo 'Apple M1 Max'")]);
-    let ran = Command::new(bash())
-        .arg(checkout.join("e2e/full.sh"))
-        .arg("dev")
-        .env("PATH", path)
-        .env("HOME", scratch.path())
-        .env("E2E_RESULTS_LOG", "results.log")
-        .env("CI_BRANCH", "e9t1-words")
-        .env_remove("E2E_HALF")
-        .stdin(Stdio::null())
-        .output()
-        .expect("the copy of full.sh runs");
-    assert!(ran.status.success(), "{}", stderr(&ran));
+    // Safari is never asked to quit from a test.
+    let path = stand_ins(
+        &scratch,
+        &[("sysctl", "echo 'Apple M1 Max'"), ("osascript", "exit 0")],
+    );
+    let half = |name: &str| {
+        let _ = fs::remove_file(scratch.path().join("results.log"));
+        let ran = Command::new(bash())
+            .arg(checkout.join("e2e/full.sh"))
+            .arg(name)
+            .env("PATH", &path)
+            .env("HOME", scratch.path())
+            .env("E2E_RESULTS_LOG", "results.log")
+            .env("CI_BRANCH", "e9t1-words")
+            .env_remove("E2E_HALF")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the copy of full.sh runs");
+        assert!(ran.status.success(), "{}", stderr(&ran));
+        logged(&scratch)
+    };
     assert_eq!(
-        logged(&scratch),
+        half("test"),
+        [
+            format!("{hash} e9t1-words chrome M1 green: 9 passed, 0 flaky, 0 failed, 0 skipped"),
+            format!("{hash} e9t1-words round M1 green: 1 high, exit 0"),
+            format!(
+                "{hash} e9t1-words chrome-low M1 green: 9 passed, 0 flaky, 0 failed, 0 skipped"
+            ),
+            format!("{hash} e9t1-words round M1 red: 2 low, exit 1"),
+            format!(
+                "{hash} e9t1-words chrome-beta M1 green: 9 passed, 1 flaky, 0 failed, 0 skipped"
+            ),
+            format!("{hash} e9t1-words round M1 green: 3 beta, exit 0"),
+            format!("{hash} e9t1-words full M1 done: the test half"),
+        ]
+    );
+    assert_eq!(
+        half("dev"),
         [
             format!("{hash} e9t1-words android M1 green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
             format!(
                 "{hash} e9t1-words android-tablet M1 red: -1 passed, 2 flaky, 0 failed, 3 skipped"
             ),
-            format!("{hash} e9t1-words round M1 done: 1 high, exit 1"),
+            format!("{hash} e9t1-words round M1 red: 1 high, exit 1"),
             format!(
                 "{hash} e9t1-words android-low M1 red: did not boot (target/e2e/android-low/boot.txt)"
             ),
             format!(
                 "{hash} e9t1-words android-tablet-low M1 red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
             ),
-            format!("{hash} e9t1-words round M1 done: 2 low, exit 0"),
+            format!("{hash} e9t1-words round M1 red: 2 low, exit 0"),
             format!("{hash} e9t1-words round M1 red: 3 apps, no lane ran, exit 101"),
             format!("{hash} e9t1-words full M1 done: the dev half"),
         ]
@@ -1672,7 +1697,7 @@ fn ci_checkout_with(scratch: &Scratch, lib: &str) -> String {
     );
     scratch.write(
         "upstream/.claude/deps.md",
-        "# Dependency check\n\n## Accepted advisories\n\n- GHSA-gggg-hhhh-iiii, `old-package`.\n",
+        "# Dependency check\n\n## Accepted advisories\n\n### npm\n\n- GHSA-gggg-hhhh-iiii, `old-package`.\n",
     );
     scratch.write("upstream/src-tauri/.keep", "");
     committed(&upstream);

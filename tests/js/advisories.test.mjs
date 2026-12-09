@@ -70,8 +70,17 @@ const deps = `# Dependency check
 
 ## Accepted advisories
 
+### Cargo
+
 - RUSTSEC-2024-0436, \`paste\`.
+
+### npm
+
 - GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f, \`cross-spawn\`.
+
+### Gradle
+
+- GHSA-r937-wjx7-w2jp, a Gradle library's, not npm's.
 
 ## Workarounds
 
@@ -119,12 +128,19 @@ test("a clean answer reads none, a failed one throws", () => {
   );
 });
 
-test("the accepted ids are the Accepted advisories section's alone", () => {
+test("the accepted ids are the Accepted advisories' npm ones alone", () => {
   assert.deepEqual(
     [...accepted(deps)],
     ["GHSA-ghv9-86vm-4v8m", "GHSA-w3gc-668g-rf8f"]
   );
   assert.throws(() => accepted("# Dependency check\n"), /Accepted advisories/);
+  assert.throws(
+    () =>
+      accepted(
+        "# Dependency check\n\n## Accepted advisories\n\n- GHSA-ghv9-86vm-4v8m\n"
+      ),
+    /### npm/
+  );
 });
 
 test("green while only accepted ones remain, red on a new one, an ended one named", () => {
