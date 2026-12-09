@@ -803,28 +803,32 @@ mod tests {
         found
     }
 
-    /// Leptos's timer helpers, called bare as the prelude brings them.
+    /// Leptos's timer helpers, called bare as the prelude brings them, or
+    /// in their cancellable `_with_handle` form.
     const HELPERS: [&str; 5] = [
-        "set_timeout(",
-        "set_interval(",
-        "request_animation_frame(",
-        "request_idle_callback(",
+        "set_timeout",
+        "set_interval",
+        "request_animation_frame",
+        "request_idle_callback",
         // A `set_timeout` on every event it debounces.
-        "debounce(",
+        "debounce",
     ];
 
-    /// The helper a line of code calls bare, if any: the browser's own
-    /// methods (`window().request_animation_frame(…)`, a [`super::Job`]'s)
-    /// are no call of it, a `.` or a longer name before the helper's.
-    /// Comments aside.
+    /// The helper a line of code calls bare, if any, by itself or as its
+    /// `_with_handle` form: the browser's own methods
+    /// (`window().request_animation_frame(…)`, a [`super::Job`]'s) are no
+    /// call of it, a `.` or a longer name before the helper's. Comments
+    /// aside.
     fn bare_helper(line: &str) -> Option<&'static str> {
         let code = line.split("//").next().unwrap_or_default();
         HELPERS.into_iter().find(|helper| {
             code.match_indices(helper).any(|(start, _)| {
+                let after = &code[start + helper.len()..];
                 !code[..start]
                     .chars()
                     .next_back()
                     .is_some_and(|c| c == '.' || c == '_' || c.is_alphanumeric())
+                    && (after.starts_with('(') || after.starts_with("_with_handle("))
             })
         })
     }
@@ -858,9 +862,17 @@ mod tests {
     fn the_timer_check_finds_a_bare_call() {
         assert_eq!(
             bare_helper("    set_timeout(|| {}, Duration::ZERO);"),
-            Some("set_timeout(")
+            Some("set_timeout")
         );
         assert!(bare_helper("let _ = request_animation_frame(f);").is_some());
+        assert_eq!(
+            bare_helper("let handle = set_timeout_with_handle(f, delay)?;"),
+            Some("set_timeout")
+        );
+        assert!(bare_helper("request_animation_frame_with_handle(f)").is_some());
+        assert!(bare_helper("request_idle_callback_with_handle(f)").is_some());
+        assert!(bare_helper("set_interval_with_handle(f, delay)").is_some());
+        assert!(bare_helper("let set_timeout_ms = 3;").is_none());
         assert!(bare_helper("let on_input = debounce(delay, move |_| {});").is_some());
         assert!(bare_helper("window().request_animation_frame(f)").is_none());
         assert!(

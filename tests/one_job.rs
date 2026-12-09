@@ -758,11 +758,14 @@ fn every_secret_is_made_and_digested_one_way() {
     );
 }
 
-/// Every SQLx transaction begins in one place, `BEGIN IMMEDIATE`. Sea-ORM's own, Loco's
-/// users model's `db.begin()`, is the other library's and stays.
+/// Every transaction begins in one place, `BEGIN IMMEDIATE`, whatever
+/// reaches the pool: `sql::pool(ctx).begin()` slipped past a guard that
+/// read `pool.begin` alone (as an islands app on this stack, 2026-12-09).
 #[test]
 fn every_sqlx_transaction_begins_one_way() {
-    assert_one_home("pool.begin", &["sql.rs"], "`write` (src/sql.rs)");
+    for pattern in [".begin(", ".begin_with("] {
+        assert_one_home(pattern, &["sql.rs"], "`write` (src/sql.rs)");
+    }
 }
 
 /// A write that hands rows back (`RETURNING`) runs in `sql::write`'s
