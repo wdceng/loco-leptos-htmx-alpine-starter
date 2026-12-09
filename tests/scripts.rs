@@ -1908,9 +1908,10 @@ fn a_run_waits_on_the_lock_a_live_run_holds() {
 
 /// The runs at a hash, red: each runs whatever the one before found; the
 /// suite's line names the test that failed, the lint's its exit, the
-/// advisories' every id no one accepted and a lock that gave no answer,
-/// each with its output's file; the app's tests left out on --no-app;
-/// the run exits 1.
+/// advisories' every id no one accepted (a crate's with its lock), a lock
+/// that gave no answer (its errors kept) and an accepted id npm no longer
+/// reports, each with its output's file; the app's tests left out on
+/// --no-app; the run exits 1.
 #[test]
 fn a_red_run_names_what_failed_and_the_rest_still_run() {
     let scratch = Scratch::new("ci-red");
@@ -1935,9 +1936,14 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
                 "{hash} e9t1-words lint M5 red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/lint.txt)"
             ),
             format!(
-                "{hash} e9t1-words advisories M5 red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate), GHSA-aaaa-bbbb-cccc (b-package) ({out}/advisories.txt)"
+                "{hash} e9t1-words advisories M5 red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate) in e2e/Cargo.lock, GHSA-aaaa-bbbb-cccc (b-package); no longer reported, out of .claude/deps.md: GHSA-gggg-hhhh-iiii ({out}/advisories.txt)"
             ),
         ]
+    );
+    assert!(
+        read(&format!("{out}/advisories.txt"))
+            .contains("  error: the database could not be fetched"),
+        "cargo's errors kept with its lock"
     );
 }
 
@@ -1974,8 +1980,9 @@ fn a_failed_npm_install_stops_the_run_before_the_suite() {
 /// no advisory.
 const GREEN_CARGO: &str = "case \"$1:$PWD\" in\n  nextest:*/src-tauri) echo '     Summary [   1.000s] 2 tests run: 2 passed, 0 skipped' ;;\n  nextest:*) echo '     Summary [   1.000s] 1 test run: 1 passed, 0 skipped' ;;\n  audit:*) echo '{\"vulnerabilities\":{\"list\":[]},\"warnings\":{}}' ;;\nesac";
 
-/// The npm stand-in of a green run: the lint's 1 test, no advisory.
-const GREEN_NPM: &str = "case \"$1\" in\n  run) echo 'ℹ pass 1'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{}}' ;;\nesac";
+/// The npm stand-in of a green run: the lint's 1 test, the accepted
+/// advisory alone.
+const GREEN_NPM: &str = "case \"$1\" in\n  run) echo 'ℹ pass 1'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{\"old-package\":{\"via\":[{\"source\":1,\"name\":\"old-package\",\"url\":\"https://github.com/advisories/GHSA-gggg-hhhh-iiii\"}]}}}' ;;\nesac";
 
 /// The flags: `--no-app` leaves the app's tests out where src-tauri/
 /// changed, `--app` runs them where it did not; `--chrome <filter>` runs
