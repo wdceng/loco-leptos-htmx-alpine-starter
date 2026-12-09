@@ -694,6 +694,16 @@ change of mind gets a new line, and the old one moves to
   that keeps it, over ssh from the other, never a second log; `test` and
   `dev` named a role, not a machine. **A hand check's line is
   `hand <check>`**, two fields, as the sister projects write it.
+- 2026-12-09: **The runner starts itself, from the hash's own copy**
+  (`ci/run.sh <hash> <branch>`, the go of the day): it takes the
+  checkout's lock, fetches and checks out the hash, so a run waiting on
+  the lock never runs a script the run before changed under it. A
+  failed start is a red `run` line, never a silent nothing; another Mac
+  is refused (`ci_run_mac`). The lock is `/usr/bin/shlock`, as the
+  sister projects use, though its manual calls it deprecated for
+  `lockf`; it reads a missing file as a held lock, so the runner looks
+  for the file first. `ci/lib.sh` runs on plain bash 3.2 too, the one
+  file the other projects copy whole.
 - 2026-12-01: **A cross-site post is refused by tower-http's `CsrfLayer`
   on every route** (`CrossSite`), in place of the `SameSite` extractor
   (2026-11-17), which read `Sec-Fetch-Site` alone: a post without it was

@@ -7,9 +7,11 @@
 # This project's own values, the one block another project changes.
 # The Mac that keeps the results log, by its chip (its ssh alias the
 # chip's name in lower case), and the log's path under its home folder
-# (E2E_RESULTS_LOG on the command for another).
+# (E2E_RESULTS_LOG on the command for another). The Mac ci/run.sh runs on,
+# any other refused.
 ci_log_mac=M1
 ci_log=Developer/oxisle-ci-results.log
+ci_run_mac=M5
 
 # The date and time a line opens with.
 stamp() {
@@ -28,6 +30,11 @@ mac_of() {
   fi
 }
 
+# Whether this is the Mac ci/run.sh runs on.
+on_run_mac() {
+  [[ $(mac_of) == "$ci_run_mac" ]]
+}
+
 # The branch a line names: CI_BRANCH, else the checkout's own, else "-"
 # (a detached hash).
 branch_of() {
@@ -37,7 +44,7 @@ branch_of() {
 
 # Lines from stdin to the results log: appended on the Mac that keeps it,
 # over ssh from any other, never into a log of this Mac's own. One that
-# does not get there is said and the run goes on.
+# does not get there is said and the run goes on. Plain bash 3.2 too.
 to_log() {
   local log=${E2E_RESULTS_LOG:-$ci_log}
   if [[ $(mac_of) == "$ci_log_mac" ]]; then
@@ -45,7 +52,7 @@ to_log() {
   else
     # The log's path made here, quoted for the other side's shell.
     # shellcheck disable=SC2029
-    ssh "${ci_log_mac,,}" "cat >> ~/$(printf '%q' "$log")"
+    ssh "$(tr '[:upper:]' '[:lower:]' <<<"$ci_log_mac")" "cat >> ~/$(printf '%q' "$log")"
   fi || echo "the results log not reached: its lines are in this output" >&2
 }
 

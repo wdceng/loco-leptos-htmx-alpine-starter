@@ -1,44 +1,43 @@
 #!/usr/bin/env bash
-# A commit's runs at the checkout's hash (docs/testing.md, The runs at a
-# hash):
+# A commit's runs, by its hash (docs/testing.md, The runs at a hash), from
+# the checkout of its own as the working folder, launched from the hash's
+# own copy, so a run waiting on the lock never runs a script another
+# checkout changed under it:
 #
-#   ci/run.sh [branch]
+#   git show <hash>:ci/run.sh > /tmp/<name>-run.sh && bash /tmp/<name>-run.sh <hash> <branch>
 #
-# the hash's npm packages installed first (a failed install a red `run`
-# line, and nothing after it), then the suite, the lint, the app's Rust
-# tests after a change in src-tauri/, and the advisories, each run
-# whatever the one before found, its output
-# kept by hash (CI_OUT, /tmp by default) and its line in the results log
-# (ci/lib.sh). Run in a checkout of its own, the hash checked out first,
-# never the maintainer's folder. The branch names the lines (else
-# CI_BRANCH, the checkout's own, "-"). CI_APP=1 or 0 runs the app's tests
-# or not; else they run where src-tauri/ differs from origin/main, or
-# where there is no origin/main to compare with. Each line names this Mac
-# by its chip (ci/lib.sh). Exits 1 when a line is red.
+# One run a checkout at a time, the next waiting on the lock. The hash and
+# main fetched from origin and the hash checked out, the hash's npm
+# packages installed, then the suite, the lint, the app's Rust tests after
+# a change in src-tauri/, and the advisories, each run whatever the one
+# before found, its output kept in target/ci/<hash>/ and its line in the
+# results log (ci/lib.sh). Every start that fails (the wrong Mac, a tool
+# missing, the lock, the checkout with changes, the fetch or the checkout,
+# npm ci) is one red `run` line, and nothing after it. CI_APP=1 or 0 runs
+# the app's tests or not; else they run where src-tauri/ differs from
+# origin/main since the branch left it. CI_LOCK_POLL is the seconds between
+# two looks at the lock (20; the tests' 1). Plain bash 3.2 too. Exits 1
+# when a line is red, 2 on a wrong call.
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/.." && pwd)
+hash=${1:-} branch=${2:-}
+if [[ -z $hash || -z $branch ]]; then
+  echo "usage: ci/run.sh <hash> <branch>, from its checkout" >&2
+  exit 2
+fi
+if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
+  echo "ci/run.sh: run it from its checkout, the working folder a git repo" >&2
+  exit 2
+fi
 cd "$root"
+# The hash's own lib, before its checkout.
+if ! hash=$(git rev-parse -q --verify --short=8 "$hash^{commit}") || ! lib=$(git show "$hash:ci/lib.sh"); then
+  echo "ci/run.sh: ${1} is not in $root: fetch it first" >&2
+  exit 2
+fi
 # shellcheck source=ci/lib.sh
-source "$root/ci/lib.sh"
-[[ -z ${1:-} ]] || CI_BRANCH=$1
-branch=$(branch_of)
-hash=$(git rev-parse --short=8 HEAD)
-if ! git diff --quiet HEAD; then
-  echo "ci/run.sh: the checkout has changes; run at a clean hash" >&2
-  exit 2
-fi
-missing=()
-for tool in cargo cargo-nextest cargo-audit npm node bc; do
-  command -v "$tool" >/dev/null || missing+=("$tool")
-done
-if ((${#missing[@]} > 0)); then
-  echo "ci/run.sh: not on the PATH: ${missing[*]} (a login shell has them: zsh -lc)" >&2
-  exit 2
-fi
+source /dev/stdin <<<"$lib"
 where=$(mac_of)
-out_dir=${CI_OUT:-/tmp}
-mkdir -p "$out_dir"
 name=$(basename "$root")
 red=0
 
@@ -51,9 +50,43 @@ line() {
   echo "$text" | to_log
 }
 
+# A start that failed: its red `run` line, and nothing after it.
+refused() {
+  line run red "did not run: $1"
+  exit 1
+}
+
+on_run_mac || refused "on $where, the runs are on $ci_run_mac (ci/lib.sh)"
+missing=()
+for tool in cargo cargo-nextest cargo-audit npm node bc; do
+  command -v "$tool" >/dev/null || missing+=("$tool")
+done
+((${#missing[@]} == 0)) || refused "not on the PATH: ${missing[*]} (a login shell has them: bash -lc)"
+
+# The lock: taken, or waited on while a live run holds it; one that cannot
+# be made at all is a failed start. shlock reads a missing file as held.
+lock=$root/target/ci/run.pid
+mkdir -p "$root/target/ci" 2>/dev/null || true
+until /usr/bin/shlock -p $$ -f "$lock" 2>/dev/null; do
+  if [[ ! -e $lock ]] || ! /usr/bin/shlock -f "$lock" 2>/dev/null; then
+    # No live run holds it (its run just ended, or it cannot be made).
+    /usr/bin/shlock -p $$ -f "$lock" 2>/dev/null || refused "the lock $lock could not be taken"
+    break
+  fi
+  sleep "${CI_LOCK_POLL:-20}"
+done
+trap 'rm -f "$lock"' EXIT
+
+git diff --quiet HEAD || refused "the checkout has changes; run in a checkout of its own"
+if ! git fetch -q origin "$branch" main || ! git checkout -q --force --detach "$hash"; then
+  refused "the fetch or the checkout of $hash failed"
+fi
+out_dir=$root/target/ci/$hash
+mkdir -p "$out_dir"
+
 # A run's output file.
 kept() {
-  echo "$out_dir/$name-$1-$hash.log"
+  echo "$out_dir/$1.txt"
 }
 
 # A nextest run's line from its output and exit: green where it ran tests,
@@ -89,10 +122,7 @@ app_changed() {
 # The hash's own npm packages first: the suite reads them too (its Alpine
 # test), so a run never tests one hash with another's node_modules.
 out=$(kept npm)
-if ! npm ci --no-audit --no-fund >"$out" 2>&1; then
-  line run red "did not run: npm ci failed ($out)"
-  exit 1
-fi
+npm ci --no-audit --no-fund >"$out" 2>&1 || refused "npm ci failed ($out)"
 
 out=$(kept suite)
 status=0
