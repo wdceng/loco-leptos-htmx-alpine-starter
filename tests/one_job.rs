@@ -1540,6 +1540,26 @@ fn no_derived_debug_prints_a_secret() {
     );
 }
 
+/// Every way into an account is closed through `Session::close_ways_in`
+/// alone (models/sessions.rs): a password's set and change and the account
+/// page's "sign out every other browser" each closed their own list, the
+/// last leaving a sign-in waiting for its code, until 2026-12-09 (as an
+/// islands app on this stack guards it).
+#[test]
+fn every_way_in_is_closed_in_one_place() {
+    for pattern in [
+        "Session::close_all(",
+        "Session::close_others(",
+        "SignIn::close_all(",
+    ] {
+        assert_one_home(
+            pattern,
+            &["models/sessions.rs"],
+            "`Session::close_ways_in` (models/sessions.rs)",
+        );
+    }
+}
+
 /// The browser's own timers are called in the `Job`'s home alone
 /// (src/islands.rs): a wait written again beside it drifted from it in an
 /// islands app on this stack (three copies, one clamping its delay; guarded

@@ -125,6 +125,10 @@ settings:
     auth:
       per_second: 1
       burst: 30
+    # The second step's code, its own bucket in place of the one above.
+    second_step:
+      per_second: 1
+      burst: 30
   # The static files (src/controllers/not_found.rs): off locally.
   # `no-cache` makes the browser recheck every file on every page view, and
   # the live reload reloads constantly.

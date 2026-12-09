@@ -121,12 +121,16 @@ async fn the_browsers_are_listed_and_signed_out() {
         let pool = sql::pool(&ctx);
         assert_eq!(Session::count(pool, user.id).await.expect("counted"), 2);
 
+        // A browser that typed the password and waits for its code is
+        // another way in, signed out with the rest.
+        let (waiting, _, _) = SignIn::open(pool, user.id, true).await.expect("opened");
         let rest = request
             .post("/account/browsers/close-others")
             .add_header("cookie", here.clone())
             .await;
         assert_eq!(rest.status_code(), 303);
         assert_eq!(Session::count(pool, user.id).await.expect("counted"), 1);
+        assert!(SignIn::find(pool, &waiting).await.expect("read").is_none());
         let gone = request
             .get("/account")
             .add_header("cookie", third)
