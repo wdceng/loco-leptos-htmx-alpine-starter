@@ -207,6 +207,22 @@ rather than fails at once. The `-wal` and `-shm` files are part of the database,
 back up with `sqlite3 <file> ".backup <copy>"`, never by copying the file
 alone.
 
+## Browsers
+
+Two bars: the top bar is the current browsers; the low bar is the oldest
+the template supports, about 30 months back (the maintainer's call,
+2026-10-19). A new CSS or JavaScript feature is checked against the low
+bar, and one it lacks gets a fallback (`@supports`, a Tailwind variant),
+never a sniffed browser. The lanes that test them: `docs/testing.md`,
+"The Low Bar".
+
+| Browser | Low bar | Why that version |
+|---|---|---|
+| desktop Chrome | 124 (Apr 2024) | Android 15's Chrome, the same floor as the phones; 114 drew no ring nor backdrop (Tailwind's empty `var()` fallbacks on registered properties), as an islands app on this stack found (2026-11-21; here since 2026-12-08) |
+| Firefox | 128 (Jul 2024) | Tailwind v4's floor |
+| iOS | 17.5 (May 2024) | last iOS 17 |
+| Android | 15, Chrome 124 (Apr 2024) | Android 14's Chrome is 113, before popovers |
+
 ## Sea-ORM and SQLx
 
 Both, each for its own job, on one connection pool.

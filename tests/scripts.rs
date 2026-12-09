@@ -275,6 +275,61 @@ fn an_unknown_half_or_one_with_a_bar_it_does_not_split_is_refused() {
             "{half} {bar}: something started before the refusal"
         );
     }
+    // A half beside E2E_LANES, which would win over it silently.
+    let refused = Command::new(bash())
+        .arg(scratch.path().join("e2e/run.sh"))
+        .arg("high")
+        .env("E2E_HALF", "test")
+        .env("E2E_LANES", "chrome")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of run.sh runs");
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("not E2E_LANES as well"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(
+        !scratch.path().join("target").exists(),
+        "E2E_LANES: something started before the refusal"
+    );
+}
+
+/// The Mac's own bash 3.2 lacks `${browsers[-1]}`: run.sh says so and
+/// stops before anything, never dying later with words that name no cause
+/// (as an islands app on this stack found, 2026-11-18). Shown where
+/// `/bin/bash` is older than 4, as on every Mac.
+#[test]
+fn an_old_bash_is_refused_with_its_reason_before_anything_starts() {
+    let Ok(version) = Command::new("/bin/bash")
+        .args(["-c", "echo ${BASH_VERSINFO[0]}"])
+        .output()
+    else {
+        return;
+    };
+    if stdout(&version).trim().parse::<u32>().unwrap_or(0) >= 4 {
+        return;
+    }
+    let scratch = Scratch::new("old-bash");
+    scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    let refused = Command::new("/bin/bash")
+        .arg(scratch.path().join("e2e/run.sh"))
+        .arg("chrome")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of run.sh runs");
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("needs bash 4 or newer"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(
+        !scratch.path().join("target").exists(),
+        "something started before the refusal"
+    );
 }
 
 /// A lane a half's bar starts (E2E_BUILT) is never refused for the half:
