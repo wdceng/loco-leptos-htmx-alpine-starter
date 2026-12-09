@@ -1,7 +1,8 @@
 //! The iOS app's own tests, the iOS app lanes' alone (`e2e/run.sh app-ios`,
 //! then `app-ipad`, the same app on an iPad): what the app does that no
-//! browser lane sees, its start page handing over to the site, and another
-//! site's link leaving the app for Safari while the app stays on its page
+//! browser lane sees, its start page handing over to the site and its
+//! "Try again", another site's link and a new tab's leaving the app while
+//! the app stays on its page, and a scheme the app hands to nobody
 //! (src-tauri/src/lib.rs, `destination`). Each session starts the app
 //! afresh, one of them with the lane's site paused, the page in its
 //! webview; the system's side through Appium (e2e/src/device_ios.rs).
@@ -53,6 +54,28 @@ async fn the_start_page_says_the_site_is_unreachable_and_goes_on_once_its_back()
         page.app_arrives("/").await
     })
     .await;
+}
+
+/// The start page's button opens the site once it is back
+/// (`Page::app_start_page_tries_again_on_its_button`).
+#[tokio::test]
+async fn the_start_pages_button_tries_again() {
+    browse_app_offline(|page| async move { page.app_start_page_tries_again_on_its_button().await })
+        .await;
+}
+
+/// A new tab's link to another site opens another app, the app kept on its
+/// page (`Page::app_hands_a_new_tab_to_the_phone`).
+#[tokio::test]
+async fn a_new_tabs_link_opens_another_app() {
+    browse_app(|page| async move { page.app_hands_a_new_tab_to_the_phone().await }).await;
+}
+
+/// A scheme the app hands to nobody leaves the page where it was
+/// (`Page::app_opens_no_other_scheme`).
+#[tokio::test]
+async fn no_other_scheme_opens() {
+    browse_app(|page| async move { page.app_opens_no_other_scheme().await }).await;
 }
 
 /// Another site's link goes to Safari, and the app stays on its page: woken

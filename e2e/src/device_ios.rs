@@ -44,6 +44,39 @@ pub(crate) async fn on_top(page: &Page) -> WebDriverResult<String> {
     Ok(active["bundleId"].as_str().unwrap_or_default().to_owned())
 }
 
+/// A finger's tap at `x`, `y` on the screen, in points, on the native side,
+/// so the webview takes it as a person's; the session left there.
+pub(crate) async fn tap_at(page: &Page, x: f64, y: f64) -> WebDriverResult<()> {
+    use thirtyfour::common::command::{Actions, Command as Driven};
+    page.to_native().await?;
+    let tap = json!([{
+        "type": "pointer",
+        "id": "finger",
+        "parameters": { "pointerType": "touch" },
+        "actions": [
+            { "type": "pointerMove", "duration": 0, "origin": "viewport", "x": x.round(), "y": y.round() },
+            { "type": "pointerDown", "button": 0 },
+            { "type": "pause", "duration": 50 },
+            { "type": "pointerUp", "button": 0 },
+        ],
+    }]);
+    page.driver
+        .handle()
+        .cmd(Driven::PerformActions(Actions::from(tap)))
+        .await
+        .map(drop)
+}
+
+/// The page's button `label` tapped as a finger does, found on the native
+/// side by its label: the start page leaves the safe area's margins (no
+/// `viewport-fit=cover`), so its points are not the screen's. The session
+/// left on the native side.
+pub(crate) async fn tap_button(page: &Page, label: &str) -> WebDriverResult<()> {
+    page.to_native().await?;
+    let button = thirtyfour::By::XPath(format!("//XCUIElementTypeButton[@label={label:?}]"));
+    page.driver.find(button).await?.click().await
+}
+
 /// The lane's site back from [`SitePaused`] before its guard is dropped,
 /// the session on the native side after: no script is sent into the start
 /// page's hand-over, and [`Page::app_arrives`] switches to the site's page.
