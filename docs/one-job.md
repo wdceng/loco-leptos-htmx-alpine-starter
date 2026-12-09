@@ -11,8 +11,9 @@ button, row or check gets written a second and a third time, each a little
 different, and a change reaches only one of them. Two ways for one job is
 a **one-job break** (CLAUDE.md, Rule no. 1).
 
-- **How to use it:** find the job, build from its row. A plan names the
-  rows it checked.
+- **How to use it:** find the job, build from its row. A plan opens with
+  it: the rows it checked, then the component it reuses, or the new job and
+  its new row.
 - **Guarded:** a row marked so has a test in `tests/one_job.rs` that fails
   on the job's pattern anywhere but its home.
 - **One file, one job:** a Rust file past 800 lines before its tests

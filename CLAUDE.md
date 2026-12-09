@@ -13,16 +13,15 @@ touches it. A rule a test can check becomes a test, not a line here.
 The first check of every plan and every change. A visitor sees one way of
 doing one thing.
 
-- **Before planning,** look the job up in `docs/one-job.md`, then search
-  the code. Build from what already does it.
-- **A plan opens with it:** the rows it checked, then the component it
-  reuses, or the new job and its new row.
+- **Before planning,** look the job up in `docs/one-job.md` (its head: how
+  a plan opens with it), then search the code. Build from what already
+  does it.
 - **A second mechanism only with a reason** the maintainer agrees to, and
   it still looks and moves the same.
 - **A one-job break** (two ways for one job) found while working: say so,
-  with a plan to make them one. Never add a third.
-- **A break that could come back gets a guard** in `tests/one_job.rs`,
-  failing on its pattern outside its one home.
+  with a plan to make them one. Never add a third. A break that could come
+  back gets a guard in `tests/one_job.rs`, failing on its pattern outside
+  its one home.
 
 ## Where things are written down
 
@@ -33,7 +32,8 @@ doing one thing.
 | `docs/tried-and-dropped.md` | Before suggesting something: what failed, and why. Never suggested again without a new reason |
 | `docs/one-job.md` | Before adding a component, a constant or a helper |
 | `docs/security.md` | Before touching auth, sessions, headers or the CSP; it's updated in the same commit |
-| `docs/development.md`, `docs/testing.md` | Commands, environments, builds, checks |
+| `docs/development.md`, `docs/testing.md` | Commands, environments, builds (release builds, `--split`), generators, checks |
+| `docs/development.md`, "Start a new project" | Starting a new project from this template |
 | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` | Deploys. Parallel files: a change to one section goes into all three in the same pass |
 
 ## How to change files
@@ -42,15 +42,6 @@ doing one thing.
   never with `sed`, `perl` or scripts in the shell. The maintainer reviews
   each change in the editor. `git mv` and `git rm` change files too: hand
   them over as commands.
-- **Generators are welcome, but never in the repo itself.** Run
-  `cargo loco generate …`, `sea-orm-cli` and the like in a scratch
-  `git worktree` of the current branch, then bring each new file and each
-  change to an existing file (`src/app.rs`, `mod.rs`, migrations) over with
-  your editing tools. Say what the generator wrote and what you changed
-  after. Delete the worktree. A generated mailer's Tera templates are not
-  brought over (the mailers row below).
-- `cargo fmt` and `cargo sqlx prepare` may rewrite files; a `cargo fmt`
-  goes in a commit of its own.
 - **Keep Loco's starter code.** Extend what `loco new` generated, don't
   delete or unmount it, unless the maintainer asks.
 - **Ask before changing a framework default** (Loco's `development`,
@@ -72,13 +63,8 @@ doing one thing.
   for what needs the server, Alpine's CSP build for small page state, an
   island only for what neither can.** Links and forms stay plain;
   `#page` boosts them.
-- **No `hx-on`, no full Alpine:** both need `'unsafe-eval'`, which the CSP
-  refuses (`tests/config.rs`). No site JavaScript beyond two
-  helpers in `public/js/` (`src/paths.rs` tests it).
 - **Islands live in `src/islands.rs`**, the one module both halves
   compile. An island anywhere else renders but never runs.
-- **`--split` on every cargo-leptos command:** watch, build, deploys, CI.
-  Without it no island runs; the server refuses to boot that build.
 - **Lazy (`#[island(lazy)]`) when only some pages use an island,** and
   render every island only where it's needed: rendered means fetched.
 - **Thin islands:** content passed in as `children`, props plain data.
@@ -96,10 +82,6 @@ doing one thing.
   commit.
 - **Never export `DATABASE_URL`;** the tests read `TEST_DATABASE_URL`
   alone. Set either on one command only.
-- **Release builds go to `target/site-release`**
-  (`LEPTOS_SITE_ROOT=target/site-release` on the build and the local run):
-  `target/site` is the watch loop's. No cargo-leptos build at all while a
-  watch loop runs in this repo (`pgrep -fl cargo-leptos`).
 - **English** for every identifier, comment, doc, config key and CSS class.
   Only text a visitor reads on a page may be another language.
 - **Docs in a plain human voice:** short sentences, few words, one
@@ -137,13 +119,3 @@ Commit messages are plain sentences about the change, with no tool or AI
 named in them. A maintainer's own way of working (who commits, where the
 tests run, in what order) goes in a `CLAUDE.local.md` beside this file,
 kept out of git.
-
-## Starting a new project from this template
-
-1. Work through "Start a new project" in `docs/development.md`.
-2. Replace this file's first line with what the project is, in one
-   sentence.
-3. Empty `docs/decisions.md`, `docs/tried-and-dropped.md` and
-   `docs/epics.md` down to their headings, keeping the entries the new
-   project still lives by.
-4. Keep the rules. Grow `docs/one-job.md` from the first component.
