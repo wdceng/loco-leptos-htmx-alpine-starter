@@ -19,7 +19,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use app::views::{layout::BOLD_TEXT_AGENT, pages};
+use app::views::{
+    layout::{APP_AGENT, BOLD_TEXT_AGENT},
+    pages,
+};
 
 /// The project's `src/`.
 fn src() -> PathBuf {
@@ -1309,6 +1312,22 @@ fn bold_text_steps_every_weight_the_views_use() {
             "const val BOLD_TEXT_AGENT = \"{BOLD_TEXT_AGENT}\""
         )),
         "{activity}: Bold text's word, the site's `BOLD_TEXT_AGENT`"
+    );
+    assert!(
+        kotlin.contains(&format!("const val APP_AGENT = \"{APP_AGENT}\"")),
+        "{activity}: the apps' word, the site's `APP_AGENT`"
+    );
+    let start = "src-tauri/offline/start.js";
+    let start = fs::read_to_string(start).unwrap_or_else(|e| panic!("{start}: {e}"));
+    assert!(
+        start.contains(&format!("const APP_AGENT = \"{APP_AGENT}\";")),
+        "start.js: the apps' word, the site's `APP_AGENT`"
+    );
+    let swift = "src-tauri/app-mark/ios/Sources/AppMarkPlugin.swift";
+    let swift = fs::read_to_string(swift).unwrap_or_else(|e| panic!("{swift}: {e}"));
+    assert!(
+        swift.contains(&format!("appAgent = \"{APP_AGENT}\"")),
+        "AppMarkPlugin.swift: the apps' word, the site's `APP_AGENT`"
     );
 }
 

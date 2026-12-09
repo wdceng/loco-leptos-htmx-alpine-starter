@@ -37,6 +37,13 @@ async fn the_app_opens_the_site_from_its_start_page() {
         page.app_arrives("/").await?;
         let inside = page.eval("return window.isTauri === true").await?;
         assert_eq!(inside, true, "the site inside the app's webview");
+        let mark = page
+            .eval("return document.documentElement.dataset.app ?? null")
+            .await?;
+        assert_eq!(
+            mark, "android",
+            "the page drawn as Android's app (`data-app`)"
+        );
         Ok(())
     })
     .await;

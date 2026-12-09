@@ -21,7 +21,9 @@ use axum::{
     extract::Request,
     http::{
         HeaderMap, HeaderName, HeaderValue, Method, StatusCode,
-        header::{ACCEPT, CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY, USER_AGENT},
+        header::{
+            ACCEPT, CACHE_CONTROL, CONTENT_SECURITY_POLICY, REFERRER_POLICY, USER_AGENT, VARY,
+        },
     },
 };
 use leptos::{
@@ -36,7 +38,7 @@ use crate::{
     assets::Assets,
     islands,
     settings::{NONCE_PLACEHOLDER, Settings},
-    views::layout::{Address, BOLD_TEXT_AGENT, PageMeta, shell},
+    views::layout::{APP_AGENT, Address, Asker, BOLD_TEXT_AGENT, PageMeta, shell},
 };
 
 /// The header every page names its build in ([`Assets::build`]), by the
@@ -58,13 +60,25 @@ pub fn accepts_html(headers: &HeaderMap) -> bool {
         .is_some_and(|accept| accept.contains("text/html"))
 }
 
-/// Whether the phone app asked with the system's Bold text on: its word at
-/// the end of the user agent ([`BOLD_TEXT_AGENT`]).
-fn bold_text(headers: &HeaderMap) -> bool {
-    headers
+/// Who asked, by the user agent, the one place that reads the apps' words:
+/// a phone app ([`APP_AGENT`]), Android's by its own "Android", and the
+/// system's Bold text on, its word at the end ([`BOLD_TEXT_AGENT`]).
+fn asker(headers: &HeaderMap) -> Asker {
+    let agent = headers
         .get(USER_AGENT)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|agent| agent.ends_with(BOLD_TEXT_AGENT))
+        .unwrap_or_default();
+    let app = agent.contains(APP_AGENT).then(|| {
+        if agent.contains("Android") {
+            "android"
+        } else {
+            ""
+        }
+    });
+    Asker {
+        app,
+        bold_text: agent.ends_with(BOLD_TEXT_AGENT),
+    }
 }
 
 /// Renders `page` inside the document shell and returns the HTTP response,
@@ -107,7 +121,7 @@ where
     // redirects leads to a GET's page, which pushes as usual. A GET's page
     // carries its head's address for a move (`shell`'s `fetched`).
     let posted = !matches!(*req.method(), Method::GET | Method::HEAD);
-    let bold_text = bold_text(req.headers());
+    let asker = asker(req.headers());
 
     let render = leptos_axum::render_app_to_stream_with_context(
         move || provide_context(nonce.clone()),
@@ -118,7 +132,7 @@ where
                 address.clone(),
                 meta.clone(),
                 !posted,
-                bold_text,
+                asker,
                 page(),
             )
         },
@@ -127,6 +141,10 @@ where
     let headers = res.headers_mut();
     headers.insert(CONTENT_SECURITY_POLICY, csp);
     headers.insert(BUILD_HEADER, build);
+    // A page differs by the user agent (the apps' `data-app`, their
+    // viewport, `data-bold-text`): said, so no cache on the way hands the
+    // app's page to a browser or back. Added to any other `Vary`.
+    headers.append(VARY, HeaderValue::from_static("User-Agent"));
     if posted {
         headers.insert(PUSH_URL_HEADER, HeaderValue::from_static("false"));
     }

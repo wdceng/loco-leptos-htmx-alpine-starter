@@ -43,9 +43,10 @@ const part = () => {
  * status, `"hold"` an answer kept until `release`, `"offline"`, or
  * `"silent"` no answer until the check's own time limit aborts it), the
  * script run and its first check let finish.
- * @param {{ answers: (string | number)[], online?: boolean }} at
+ * `touch`: a phone's screen, its user agent `agent`.
+ * @param {{ answers: (string | number)[], online?: boolean, touch?: boolean, agent?: string }} at
  */
-const start = async ({ answers, online = true }) => {
+const start = async ({ answers, online = true, touch = false, agent = "" }) => {
   const parts = {
     connecting: part(),
     problem: part(),
@@ -61,7 +62,11 @@ const start = async ({ answers, online = true }) => {
   let asked = 0;
   /** @type {(() => void)[]} */
   const held = [];
-  const navigator = { onLine: online };
+  const navigator = {
+    onLine: online,
+    maxTouchPoints: touch ? 5 : 0,
+    userAgent: agent,
+  };
   /** @type {Record<string, { listener: () => void, options: { passive?: boolean } | undefined }>} */
   const documentListeners = {};
   const document = {
@@ -118,6 +123,7 @@ const start = async ({ answers, online = true }) => {
   await settle();
   return {
     parts,
+    navigator,
     document,
     documentListeners,
     replaced,
@@ -148,6 +154,26 @@ const start = async ({ answers, online = true }) => {
 test("the site's own ok opens the site", async () => {
   const page = await start({ answers: ["ok"] });
   assert.deepEqual(page.replaced, [SITE]);
+});
+
+test("on a phone the site waits for the app's word in the user agent", async () => {
+  const page = await start({ answers: ["ok"], touch: true, agent: "WebKit" });
+  assert.deepEqual(page.replaced, [], "opened before the word came");
+  page.navigator.userAgent += " oxisle-app";
+  const look = [...page.timers].reverse().find((timer) => !timer.quiet);
+  look?.again();
+  await page.settle();
+  assert.deepEqual(page.replaced, [SITE]);
+  const named = await start({
+    answers: ["ok"],
+    touch: true,
+    agent: "Android oxisle-app",
+  });
+  assert.deepEqual(
+    named.replaced,
+    [SITE],
+    "a word there at once waits for nothing"
+  );
 });
 
 test("an error page is no answer: the site unreachable, tried again", async () => {
