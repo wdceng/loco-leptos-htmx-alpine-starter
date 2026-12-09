@@ -128,6 +128,29 @@ LOCO_CONFIG_FOLDER=/path/to/copy cargo loco start
 Run these before you push; CI runs the same when Actions is on
 (`testing.md`, "CI").
 
+The checks a task passes before its commit, at once, as far as its
+change reaches; prints `green:` and what ran, or the first that failed
+and its output's file:
+
+```bash
+ci/check.sh
+```
+
+- **What it runs:** fmt's check and both halves' clippy always; the
+  browser tests' crate's fmt and clippy where `e2e/` changed; `npm run
+  lint` where JS, a `jsconfig`, `package.json` or a stylesheet changed.
+  Changed since the branch left main, committed or not.
+- **Its builds go to `target/claude`,** whatever `CARGO_TARGET_DIR`
+  says, apart from the watch loop's `target/`. The runs and the lanes
+  (`ci/run.sh`, `e2e/run.sh`, `e2e/full.sh`) drop a `CARGO_TARGET_DIR`
+  they are given and build in the checkout's own `target/`.
+- **The values,** in `ci/lib.sh`'s block: the folder
+  (`ci_check_target`), the browser half's crate where it is one of its
+  own (`ci_wasm_package`, `''` here: the root's), the browser tests'
+  crate (`ci_e2e`), the lint's paths (`ci_lint_paths`).
+
+Each one alone:
+
 Format:
 
 ```bash
@@ -162,7 +185,7 @@ following what they source (`ci/lib.sh` through the scripts that source it);
 prints nothing when clean:
 
 ```bash
-shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
+shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
 ```
 
 The wasm32 clippy checks the browser half. It's the only one that sees

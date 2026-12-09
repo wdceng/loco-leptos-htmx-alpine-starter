@@ -1535,7 +1535,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; printf '%s\\n' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 1 FAIL [   1.000s] (───) e2e::moves a_reload_comes_back' '     Summary [   9.000s] 9 tests run: 6 passed, 3 failed, 0 skipped' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 2 FAIL [   2.000s] (5/9) e2e::moves a_reload_comes_back' '  TRY 2 TIMEOUT [  60.000s] (6/9) e2e::swaps a_slow_answer_shows' > target/e2e/chrome-low/nextest.txt; echo '== chrome-low: 6 passed, 0 flaky, 3 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\necho \"${CARGO_TARGET_DIR-unset}\" >> \"$HOME/target-dirs\"\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; printf '%s\\n' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 1 FAIL [   1.000s] (───) e2e::moves a_reload_comes_back' '     Summary [   9.000s] 9 tests run: 6 passed, 3 failed, 0 skipped' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '  TRY 2 FAIL [   2.000s] (5/9) e2e::moves a_reload_comes_back' '  TRY 2 TIMEOUT [  60.000s] (6/9) e2e::swaps a_slow_answer_shows' > target/e2e/chrome-low/nextest.txt; echo '== chrome-low: 6 passed, 0 flaky, 3 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     let hash = committed(&checkout);
     // Safari is never asked to quit from a test.
@@ -1552,6 +1552,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             .env("HOME", scratch.path())
             .env("E2E_RESULTS_LOG", "results.log")
             .env("CI_BRANCH", "e9t1-words")
+            .env("CARGO_TARGET_DIR", CALLERS_TARGET)
             .env_remove("E2E_HALF")
             .stdin(Stdio::null())
             .output()
@@ -1593,6 +1594,11 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} e9t1-words round M1 red: 3 apps, no lane ran, exit 101"),
             format!("{hash} e9t1-words full M1 done: the dev half"),
         ]
+    );
+    let dirs = read(scratch.path().join("target-dirs").to_str().expect("UTF-8"));
+    assert!(
+        !dirs.is_empty() && dirs.lines().all(|dir| dir == "unset"),
+        "a lane built in the caller's target folder: {dirs}"
     );
 }
 
@@ -1689,6 +1695,7 @@ fn ci_checkout(scratch: &Scratch) -> String {
 fn ci_checkout_with(scratch: &Scratch, lib: &str) -> String {
     let upstream = scratch.path().join("upstream");
     scratch.write("upstream/ci/run.sh", &read("ci/run.sh"));
+    scratch.write("upstream/ci/merge.sh", &read("ci/merge.sh"));
     scratch.write("upstream/ci/lib.sh", lib);
     scratch.executable("upstream/e2e/run.sh", "#!/bin/sh\nexec e2e-run \"$@\"\n");
     scratch.write(
@@ -1752,6 +1759,7 @@ fn ci_launch(scratch: &Scratch, args: &[&str], path: &str) -> Output {
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
         .env("CI_LOCK_POLL", "1")
+        .env("CARGO_TARGET_DIR", CALLERS_TARGET)
         .env_remove("CI_BRANCH")
         .stdin(Stdio::null());
     command.output().expect("the copy of ci/run.sh runs")
@@ -1814,6 +1822,20 @@ fn the_runs_at_a_hash_log_a_line_each() {
         !checkout.join("target/ci/run.pid").exists(),
         "the lock let go"
     );
+    assert_eq!(
+        verdict(&checkout, &hash),
+        "green: suite, lint, app, advisories",
+        "the verdict marked on the hash"
+    );
+}
+
+/// The verdict ci/run.sh marked on `hash` in `repo`: its mark's first line.
+fn verdict(repo: &Path, hash: &str) -> String {
+    git(repo, &["notes", "--ref=ci", "show", hash])
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// A start that fails is one red `run` line, exit 1, and nothing after it
@@ -1978,6 +2000,10 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
         read(&format!("{out}/advisories.txt"))
             .contains("  error: the database could not be fetched"),
         "cargo's errors kept with its lock"
+    );
+    assert_eq!(
+        verdict(&scratch.path().join("checkout"), &hash),
+        "red: suite, lint, advisories"
     );
 }
 
@@ -2152,7 +2178,8 @@ fn the_lane_and_the_app_are_the_blocks_values() {
 
 /// The suite runs every crate of the workspace, `--workspace`, so a root
 /// with no default members leaves none out; the app's tests in its own
-/// folder.
+/// folder; both built in the checkout's own target/, never the folder a
+/// caller's CARGO_TARGET_DIR names.
 #[test]
 fn the_suite_runs_the_whole_workspace() {
     let scratch = Scratch::new("ci-workspace");
@@ -2160,7 +2187,7 @@ fn the_suite_runs_the_whole_workspace() {
     let (_, ran) = ci_run(
         &scratch,
         &format!(
-            "case \"$1\" in nextest) echo \"$* @${{PWD##*/}}\" >> '{}' ;; esac\n{GREEN_CARGO}",
+            "case \"$1\" in nextest) echo \"$* @${{PWD##*/}} ${{CARGO_TARGET_DIR-unset}}\" >> '{}' ;; esac\n{GREEN_CARGO}",
             asked.display()
         ),
         GREEN_NPM,
@@ -2169,64 +2196,492 @@ fn the_suite_runs_the_whole_workspace() {
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
     assert_eq!(
         read(asked.to_str().expect("UTF-8")),
-        "nextest run --workspace @checkout\nnextest run --no-fail-fast @src-tauri\n"
+        "nextest run --workspace @checkout unset\nnextest run --no-fail-fast @src-tauri unset\n"
     );
 }
 
-/// `--carried-from <hash> <why>`: no run, the suite's line carried from
-/// an earlier hash whose suite the results log has green, the reason in
-/// it; refused (exit 1, no line) where the log has none; a wrong call
-/// (exit 2) without the reason.
+/// A CARGO_TARGET_DIR the caller set (an agent's settings name one), as
+/// the tests launch the runs with it.
+const CALLERS_TARGET: &str = "/a/target/the/caller/set";
+
+/// The scripts that build drop a CARGO_TARGET_DIR the caller set before
+/// anything else, so a run's or a lane's builds stay in the checkout's own
+/// target/ (`ci/run.sh` and `e2e/full.sh` run with one in their tests too).
 #[test]
-fn a_carried_line_comes_from_a_green_suite_alone() {
+fn the_runs_and_lanes_drop_a_callers_target_folder() {
+    for script in ["ci/run.sh", "e2e/run.sh", "e2e/full.sh"] {
+        let text = read(script);
+        let unset = text.find("\nunset CARGO_TARGET_DIR\n");
+        let first_source = text.find("\nsource ");
+        assert!(
+            unset.is_some() && unset < first_source,
+            "{script}: no `unset CARGO_TARGET_DIR` before its first source"
+        );
+    }
+}
+
+/// `--carried-from <hash> <why>`: no run, the suite's line carried from
+/// an earlier hash a run of its own marked green, the reason in it, and
+/// the carry marked on the hash; refused (exit 1, no line) from a hash
+/// not marked green or itself carried; a wrong call (exit 2) without the
+/// reason.
+#[test]
+fn a_carried_line_comes_from_a_green_run_alone() {
     let scratch = Scratch::new("ci-carried");
     let hash = ci_checkout(&scratch);
+    let checkout = scratch.path().join("checkout");
     let npm_ran = scratch.path().join("npm-ran");
-    let path = ci_path(
-        &scratch,
-        "exit 0",
-        &format!("touch '{}'", npm_ran.display()),
-    );
+    let carry_path =
+        |scratch: &Scratch| ci_path(scratch, "exit 0", &format!("touch '{}'", npm_ran.display()));
     let main = git(
         &scratch.path().join("upstream"),
         &["rev-parse", "--short=8", "main"],
     )
     .trim()
     .to_string();
-    let green = format!("{main} main suite M5 green: 1 passed, 0 flaky, 0 failed");
-    scratch.write("results.log", &format!("2026-12-09 10:00 {green}\n"));
+    let carry = |from: &str, path: &str| {
+        ci_launch(
+            &scratch,
+            &[&hash, "e9t1-words", "--carried-from", from, "docs", "only"],
+            path,
+        )
+    };
 
-    let ran = ci_launch(
+    let refused = carry(&main, &carry_path(&scratch));
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("is not marked green"));
+    assert!(!scratch.path().join("results.log").exists());
+
+    let green = ci_launch(
         &scratch,
-        &[
-            &hash,
-            "e9t1-words",
-            "--carried-from",
-            &main[..7],
-            "docs",
-            "only",
-        ],
-        &path,
+        &[&main, "main", "--no-app"],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
     );
+    assert!(green.status.success(), "{}", stderr(&green));
+    let path = carry_path(&scratch);
+    let ran = carry(&main[..7], &path);
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
     let carried = format!("{hash} e9t1-words suite M5 carried: from {main}, docs only");
-    assert_eq!(logged(&scratch), [green.clone(), carried.clone()]);
+    assert_eq!(logged(&scratch).last(), Some(&carried));
+    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
     assert!(!npm_ran.exists(), "a carry ran something");
-
-    let refused = ci_launch(
-        &scratch,
-        &[&hash, "e9t1-words", "--carried-from", &hash, "docs"],
-        &path,
+    assert_eq!(
+        verdict(&checkout, &hash),
+        format!("green: carried from {main}, docs only")
     );
+
+    let refused = carry(&hash, &path);
     assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
-    assert!(stderr(&refused).contains("has no green suite line"));
+    assert!(stderr(&refused).contains("is itself carried"));
     let wrong = ci_launch(
         &scratch,
         &[&hash, "e9t1-words", "--carried-from", &main],
         &path,
     );
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
-    assert_eq!(logged(&scratch), [green, carried]);
+    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
+}
+
+/// ci/merge.sh's world: `ci_checkout`'s origin `upstream` with its epic's
+/// branch `e9-words` at main, left detached as a remote is; the run Mac's
+/// checkout `checkout` (ci/lib.sh's `ci_run_repo`); the project's repo
+/// `project`, a clone of upstream on main with the task's branch here
+/// too. The task's hash.
+fn merge_world(scratch: &Scratch) -> String {
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_run_repo=Developer/oxisle-ci\n"));
+    let hash = ci_checkout_with(
+        scratch,
+        &lib.replace(
+            "\nci_run_repo=Developer/oxisle-ci\n",
+            "\nci_run_repo=checkout\n",
+        ),
+    );
+    let upstream = scratch.path().join("upstream");
+    git(&upstream, &["branch", "-q", "e9-words", "main"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    git(scratch.path(), &["clone", "-q", "upstream", "project"]);
+    let project = scratch.path().join("project");
+    git(&project, &["switch", "-q", "--detach", "origin/main"]);
+    git(
+        &project,
+        &["branch", "-q", "-f", "e9t1-words", "origin/e9t1-words"],
+    );
+    hash
+}
+
+/// ci/merge.sh with `args`, from the project's repo on an M5, the run
+/// Mac: what it did.
+fn merge_sh(scratch: &Scratch, args: &[&str]) -> Output {
+    let path = stand_ins(scratch, &[("sysctl", "echo 'Apple M5 Pro'")]);
+    Command::new("/bin/bash")
+        .arg("ci/merge.sh")
+        .args(args)
+        .current_dir(scratch.path().join("project"))
+        .env("PATH", path)
+        .env("HOME", scratch.path())
+        .env("GIT_AUTHOR_NAME", "test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.com")
+        .env("GIT_COMMITTER_NAME", "test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.com")
+        .stdin(Stdio::null())
+        .output()
+        .expect("ci/merge.sh runs")
+}
+
+/// The short hash of `rev` in `repo`.
+fn short(repo: &Path, rev: &str) -> String {
+    git(repo, &["rev-parse", "--short=8", rev])
+        .trim()
+        .to_string()
+}
+
+/// ci/merge.sh merges a task's tip whose run marked it green, and nothing
+/// else (exit 1, one line why): a hash behind the tip, one never run, one
+/// marked red, a task into main or another epic's branch. Merged, the
+/// task's branch is gone from the remote, the project's repo and the run
+/// Mac's checkout, no worktree left. The epic's merge then goes into main
+/// on the task's verdict (its tree the task's), the epic's branch kept.
+/// A wrong call exits 2.
+#[test]
+fn a_merge_takes_a_green_tip_alone() {
+    let scratch = Scratch::new("ci-merge");
+    let first = merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    let refused = |args: &[&str], why: &str| {
+        let ran = merge_sh(&scratch, args);
+        assert_eq!(ran.status.code(), Some(1), "{why}: {}", stderr(&ran));
+        assert!(stderr(&ran).contains(why), "{why}: {}", stderr(&ran));
+    };
+    let run = |hash: &str, cargo: &str| {
+        let path = ci_path(&scratch, cargo, GREEN_NPM);
+        git(&checkout, &["fetch", "-q", "origin", "e9t1-words"]);
+        ci_launch(&scratch, &[hash, "e9t1-words", "--no-app"], &path)
+    };
+
+    assert!(run(&first, GREEN_CARGO).status.success());
+    git(&upstream, &["switch", "-q", "e9t1-words"]);
+    scratch.write("upstream/src-tauri/.keep", "changed again\n");
+    git(&upstream, &["commit", "-q", "-am", "another change"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    let second = short(&upstream, "e9t1-words");
+    git(&project, &["fetch", "-q", "origin"]);
+    git(
+        &project,
+        &["branch", "-q", "-f", "e9t1-words", "origin/e9t1-words"],
+    );
+    refused(
+        &[&first, "e9t1-words", "e9-words"],
+        &format!("the tip of e9t1-words is {second}"),
+    );
+    refused(&[&second, "e9t1-words", "e9-words"], "unmarked");
+    assert_eq!(run(&second, "exit 1").status.code(), Some(1));
+    refused(&[&second, "e9t1-words", "e9-words"], "its verdict is red");
+    refused(&[&second, "e9t1-words", "main"], "only an epic's branch");
+    refused(
+        &[&second, "e9t1-words", "e8-other"],
+        "only a task of epic 8",
+    );
+    assert_eq!(
+        short(&upstream, "e9-words"),
+        short(&upstream, "main"),
+        "a refused merge moved the epic"
+    );
+
+    assert!(run(&second, GREEN_CARGO).status.success());
+    let merged = merge_sh(&scratch, &[&second, "e9t1-words", "e9-words"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", &second, "e9-words"],
+    );
+    for repo in [&upstream, &project, &checkout] {
+        assert_eq!(
+            git(
+                repo,
+                &[
+                    "for-each-ref",
+                    "refs/heads/e9t1-words",
+                    "refs/remotes/origin/e9t1-words"
+                ]
+            ),
+            "",
+            "the task's branch left in {}",
+            repo.display()
+        );
+    }
+    assert_eq!(git(&project, &["worktree", "list"]).lines().count(), 1);
+
+    let epic = short(&upstream, "e9-words");
+    let merged = merge_sh(&scratch, &[&epic, "e9-words", "main"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(&upstream, &["merge-base", "--is-ancestor", &second, "main"]);
+    assert_eq!(short(&upstream, "e9-words"), epic, "the epic's branch kept");
+
+    let wrong = merge_sh(&scratch, &[&second, "e9t1-words"]);
+    assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+}
+
+/// An epic's branch not on the remote yet is made there from main by its
+/// first task's merge: refused, naming them, while a branch of that name
+/// here alone holds commits main lacks; set aside, said, where main holds
+/// it all; made the same with none here.
+#[test]
+fn a_first_task_makes_its_epics_branch() {
+    let scratch = Scratch::new("ci-merge-epic");
+    let first = merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    git(&upstream, &["switch", "-q", "-c", "e9t2-more", "main"]);
+    scratch.write("upstream/more.txt", "more\n");
+    git(&upstream, &["add", "more.txt"]);
+    git(&upstream, &["commit", "-q", "-m", "a second task"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    let second = short(&upstream, "e9t2-more");
+    git(&checkout, &["fetch", "-q", "origin", "e9t2-more"]);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    for (hash, task) in [(&first, "e9t1-words"), (&second, "e9t2-more")] {
+        let ran = ci_launch(&scratch, &[hash, task, "--no-app"], &path);
+        assert!(ran.status.success(), "{}", stderr(&ran));
+    }
+
+    git(&project, &["branch", "-q", "e9-new", "origin/e9t1-words"]);
+    let refused = merge_sh(&scratch, &[&first, "e9t1-words", "e9-new"]);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains(&format!(
+            "e9-new, here alone, holds commits main lacks: {first}"
+        )),
+        "{}",
+        stderr(&refused)
+    );
+    assert_eq!(git(&upstream, &["branch", "--list", "e9-new"]), "");
+
+    git(&project, &["branch", "-q", "-f", "e9-new", "origin/main"]);
+    let merged = merge_sh(&scratch, &[&first, "e9t1-words", "e9-new"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    assert!(stdout(&merged).contains("e9-new here alone, all in main: set aside"));
+    assert!(stdout(&merged).contains("e9-new made on origin from main"));
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", &first, "e9-new"],
+    );
+
+    let merged = merge_sh(&scratch, &[&second, "e9t2-more", "e9-other"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    assert!(!stdout(&merged).contains("set aside"));
+    assert!(stdout(&merged).contains("e9-other made on origin from main"));
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", &second, "e9-other"],
+    );
+    git(
+        &upstream,
+        &["merge-base", "--is-ancestor", "main", "e9-other"],
+    );
+}
+
+/// The instruction files' branch (`claude-words`) merges into main alone,
+/// on the same terms as any: refused while unmarked, marked red, or into
+/// an epic's branch; merged on a carry from its green parent, its tip
+/// docs alone; then deleted, as a task's.
+#[test]
+fn the_instruction_files_branch_merges_into_main_alone() {
+    let scratch = Scratch::new("ci-merge-claude");
+    merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let project = scratch.path().join("project");
+    let main = short(&upstream, "main");
+    git(&upstream, &["switch", "-q", "-c", "claude-words", "main"]);
+    scratch.write("upstream/CLAUDE.md", "# Rules\n");
+    git(&upstream, &["add", "CLAUDE.md"]);
+    git(&upstream, &["commit", "-q", "-m", "Shorter rules"]);
+    git(&upstream, &["switch", "-q", "--detach"]);
+    let tip = short(&upstream, "claude-words");
+    git(&checkout, &["fetch", "-q", "origin", "claude-words"]);
+    git(&project, &["fetch", "-q", "origin"]);
+    let refused = |args: &[&str], why: &str| {
+        let ran = merge_sh(&scratch, args);
+        assert_eq!(ran.status.code(), Some(1), "{why}: {}", stderr(&ran));
+        assert!(stderr(&ran).contains(why), "{why}: {}", stderr(&ran));
+    };
+
+    // The run Mac's notes made first, by main's own green run.
+    let green = ci_launch(
+        &scratch,
+        &[&main, "main", "--no-app"],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
+    );
+    assert!(green.status.success(), "{}", stderr(&green));
+    refused(&[&tip, "claude-words", "main"], "unmarked");
+    let red = ci_launch(
+        &scratch,
+        &[&tip, "claude-words", "--no-app"],
+        &ci_path(&scratch, "exit 1", GREEN_NPM),
+    );
+    assert_eq!(red.status.code(), Some(1), "{}", stderr(&red));
+    refused(&[&tip, "claude-words", "main"], "its verdict is red");
+    refused(&[&tip, "claude-words", "e9-words"], "only a task of epic 9");
+
+    let carried = ci_launch(
+        &scratch,
+        &[
+            &tip,
+            "claude-words",
+            "--carried-from",
+            &main,
+            "docs",
+            "only",
+        ],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
+    );
+    assert!(carried.status.success(), "{}", stderr(&carried));
+    let merged = merge_sh(&scratch, &[&tip, "claude-words", "main"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(&upstream, &["merge-base", "--is-ancestor", &tip, "main"]);
+    for repo in [&upstream, &project, &checkout] {
+        assert_eq!(
+            git(
+                repo,
+                &[
+                    "for-each-ref",
+                    "refs/heads/claude-words",
+                    "refs/remotes/origin/claude-words"
+                ]
+            ),
+            "",
+            "the instruction files' branch left in {}",
+            repo.display()
+        );
+    }
+}
+
+/// ci/check.sh's world: `upstream`'s main with ci/check.sh, `lib` as its
+/// ci/lib.sh, a Rust file, the browser tests' crate and a stylesheet, its
+/// branch `e9t1-words` a Rust change, cloned as `project` on that branch.
+fn check_world(scratch: &Scratch, lib: &str) {
+    scratch.write("upstream/ci/check.sh", &read("ci/check.sh"));
+    scratch.write("upstream/ci/lib.sh", lib);
+    scratch.write("upstream/src/lib.rs", "");
+    scratch.write("upstream/e2e/src/lib.rs", "");
+    scratch.write("upstream/style/site.css", "");
+    let upstream = scratch.path().join("upstream");
+    committed(&upstream);
+    git(&upstream, &["branch", "-q", "-M", "main"]);
+    git(&upstream, &["switch", "-q", "-c", "e9t1-words"]);
+    scratch.write("upstream/src/lib.rs", "// a change\n");
+    git(&upstream, &["commit", "-q", "-am", "a Rust change"]);
+    git(scratch.path(), &["clone", "-q", "upstream", "project"]);
+}
+
+/// ci/check.sh from the project's repo, a CARGO_TARGET_DIR of the
+/// caller's set, `cargo` the cargo stand-in's body: what it did, and each
+/// cargo and npm call with its folder and its target folder.
+fn check_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
+    let calls = scratch.path().join("calls");
+    let _ = fs::remove_file(&calls);
+    let note = format!(
+        "echo \"${{0##*/}} $* @${{PWD##*/}} ${{CARGO_TARGET_DIR-unset}}\" >> '{}'",
+        calls.display()
+    );
+    let path = stand_ins(
+        scratch,
+        &[("cargo", &format!("{note}\n{cargo}")), ("npm", &note)],
+    );
+    let ran = Command::new("/bin/bash")
+        .arg("ci/check.sh")
+        .args(args)
+        .current_dir(scratch.path().join("project"))
+        .env("PATH", path)
+        .env("HOME", scratch.path())
+        .env("CARGO_TARGET_DIR", CALLERS_TARGET)
+        .stdin(Stdio::null())
+        .output()
+        .expect("ci/check.sh runs");
+    (ran, fs::read_to_string(&calls).unwrap_or_default())
+}
+
+/// ci/check.sh runs fmt's check and both halves' clippy on every change,
+/// the browser tests' crate's fmt and clippy in its folder where it
+/// changed, the lint where a stylesheet (or JS) changed, a file not yet
+/// committed or new counted; its builds in ci/lib.sh's folder, never the
+/// caller's. The first check that fails ends it: one line naming it,
+/// exit 1, nothing after. A word after it exits 2.
+#[test]
+fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
+    let scratch = Scratch::new("ci-check");
+    check_world(&scratch, &read("ci/lib.sh"));
+    let project = fs::canonicalize(scratch.path().join("project")).expect("the project");
+    let target = format!("{}/target/claude", project.display());
+    let both_halves = format!(
+        "cargo fmt --all -- --check @project {target}\ncargo clippy --workspace --all-targets -- -D warnings @project {target}\ncargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings @project {target}\n"
+    );
+
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        stdout(&ran).trim(),
+        "ci/check.sh: green: fmt clippy clippy-wasm"
+    );
+    assert_eq!(calls, both_halves);
+
+    scratch.write("project/e2e/src/lib.rs", "// not committed\n");
+    scratch.write("project/style/new.css", "");
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        stdout(&ran).trim(),
+        "ci/check.sh: green: fmt clippy clippy-wasm e2e-fmt e2e-clippy lint"
+    );
+    assert_eq!(
+        calls,
+        format!(
+            "{both_halves}cargo fmt --all -- --check @e2e {target}\ncargo clippy --all-targets -- -D warnings @e2e {target}\nnpm run lint @project {target}\n"
+        )
+    );
+
+    let (ran, calls) = check_sh(
+        &scratch,
+        "case \"$*\" in *--workspace*) exit 1 ;; esac",
+        &[],
+    );
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert_eq!(
+        stderr(&ran).trim(),
+        format!(
+            "ci/check.sh: red at clippy: cargo clippy --workspace --all-targets -- -D warnings ({target}/check/clippy.txt)"
+        )
+    );
+    assert!(!calls.contains("wasm32"), "a check ran after the red one");
+
+    let (wrong, _) = check_sh(&scratch, "exit 0", &["--all"]);
+    assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+}
+
+/// A project whose browser half is a crate of its own names it in
+/// ci/lib.sh's block: the browser half's clippy runs on it (`-p`), '' on
+/// the root's (the test above).
+#[test]
+fn the_browser_halfs_clippy_takes_its_own_crate() {
+    let scratch = Scratch::new("ci-check-wasm");
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_wasm_package=''\n"));
+    check_world(
+        &scratch,
+        &lib.replace("\nci_wasm_package=''\n", "\nci_wasm_package=site-ui\n"),
+    );
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert!(
+        calls.contains(
+            "cargo clippy -p site-ui --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings @project "
+        ),
+        "{calls}"
+    );
 }
 
 /// A `bin` folder in the scratch with each `(name, body)` a shell program,

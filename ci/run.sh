@@ -12,7 +12,8 @@
 #   --lane none|all|<filter>    the project's browser lane (e2e/run.sh),
 #                               its line the lane's own; none by default
 #   --carried-from <hash> <why> no run: the suite's line carried from an
-#                               earlier hash whose suite was green, and why
+#                               earlier hash marked green by a run of its
+#                               own (never a carry), and why
 #
 # The lane and the app's folder are ci/lib.sh's values; a project with
 # neither refuses its flag. One run a checkout at a time, the next waiting
@@ -21,12 +22,17 @@
 # lint, the app's Rust tests, the advisories and the lane, each run
 # whatever the one before found,
 # its output kept in target/ci/<hash>/ and its line in the results log
-# (ci/lib.sh). Every start that fails (the wrong Mac, a tool missing, the
-# lock, the checkout with changes, the fetch or the checkout, npm ci) is
-# one red `run` line, and nothing after it. CI_LOCK_POLL is the seconds
-# between two looks at the lock (20; the tests' 1). Plain bash 3.2 too.
-# Exits 1 when a line is red or a carry is refused, 2 on a wrong call.
+# (ci/lib.sh). A run, or a carry, marks the hash's verdict on it last
+# (`git notes --ref=ci`), which ci/merge.sh reads. Every start that fails
+# (the wrong Mac, a tool missing, the lock, the checkout with changes, the
+# fetch or the checkout, npm ci) is one red `run` line, no mark, and
+# nothing after it. CI_LOCK_POLL is the seconds between two looks at the
+# lock (20; the tests' 1). Plain bash 3.2 too. Exits 1 when a line is red,
+# a carry is refused or the mark is not made, 2 on a wrong call.
 set -euo pipefail
+# The builds in the checkout's own target/, never a folder the caller's
+# settings name.
+unset CARGO_TARGET_DIR
 
 usage() {
   echo "usage: ci/run.sh <hash> <branch> [--app|--no-app] [--lane none|all|<filter>] [--carried-from <hash> <why>], from its checkout" >&2
@@ -89,17 +95,35 @@ refused() {
 
 on_run_mac || refused "on $where, the runs are on $ci_run_mac (ci/lib.sh)"
 
-# A carried line: only from a hash whose suite the log has green.
+# The hash's verdict marked on it, `<verdict>: <what>` then the run's
+# lines; a later run's mark takes its place.
+mark() {
+  if ! printf '%s\n\n%s' "$1" "$ci_said" |
+    git -c user.name=ci/run.sh -c user.email=ci@localhost notes --ref=ci add -f -F - "$hash" >/dev/null 2>&1; then
+    echo "ci/run.sh: the verdict not marked on $hash" >&2
+    exit 1
+  fi
+}
+
+# A carried line: only from a hash a run of its own marked green.
 if [[ -n $from ]]; then
   if ! carried=$(git rev-parse -q --verify --short=8 "$from^{commit}"); then
     echo "ci/run.sh: $from is not in $root" >&2
     exit 2
   fi
-  if ! grep -qE "^[0-9-]+ [0-9:]+ $carried [^ ]+ suite [^ ]+ green: " <<<"$(from_log)"; then
-    echo "ci/run.sh: $carried has no green suite line in the results log: nothing to carry" >&2
-    exit 1
-  fi
+  case $(verdict_of "$carried") in
+    "green: carried "*)
+      echo "ci/run.sh: $carried is itself carried: carry from the hash it names" >&2
+      exit 1
+      ;;
+    green:*) ;;
+    *)
+      echo "ci/run.sh: $carried is not marked green: nothing to carry" >&2
+      exit 1
+      ;;
+  esac
   line suite carried "from $carried, $why"
+  mark "green: carried from $carried, $why"
   exit 0
 fi
 
@@ -124,7 +148,7 @@ done
 trap 'rm -f "$lock"' EXIT
 
 git diff --quiet HEAD || refused "the checkout has changes; run in a checkout of its own"
-if ! git fetch -q origin "$branch" main || ! git checkout -q --force --detach "$hash"; then
+if ! git fetch -q origin "$branch" "$ci_main" || ! git checkout -q --force --detach "$hash"; then
   refused "the fetch or the checkout of $hash failed"
 fi
 out_dir=$root/target/ci/$hash
@@ -163,7 +187,7 @@ app_changed() {
   esac
   [[ -n $ci_app ]] || return 1
   local base
-  base=$(git merge-base origin/main HEAD 2>/dev/null) || return 0
+  base=$(git merge-base "origin/$ci_main" HEAD 2>/dev/null) || return 0
   ! git diff --quiet "$base" HEAD -- "$ci_app/"
 }
 
@@ -221,8 +245,8 @@ if [[ $lane != none ]]; then
   else
     e2e/run.sh "$ci_lane" "$lane" >"$out" 2>&1 || status=$?
   fi
-  said=$(lane_lines "$out")
-  if [[ -z $said ]]; then
+  lanes=$(lane_lines "$out")
+  if [[ -z $lanes ]]; then
     line "$ci_lane" red "did not run, the lane said no word, exit $status ($out)"
   fi
   while read -r ran verdict counts; do
@@ -230,7 +254,10 @@ if [[ $lane != none ]]; then
     [[ $lane == all ]] || counts="$counts; filter $lane"
     [[ $verdict == green ]] || counts="$counts ($out)"
     line "$ran" "$verdict" "$counts"
-  done <<<"$said"
+  done <<<"$lanes"
 fi
 
+# The verdict, and the runs that gave it, marked on the hash.
+ran=$(awk 'NF { print $5 }' <<<"$ci_said" | paste -sd, - | sed 's/,/, /g')
+if ((red)); then mark "red: $ran"; else mark "green: $ran"; fi
 exit "$red"

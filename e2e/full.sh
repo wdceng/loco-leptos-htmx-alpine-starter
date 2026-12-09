@@ -33,6 +33,9 @@
 # while either is open), unless another run of the browser tests drives
 # them.
 set -euo pipefail
+# The lanes' builds in the checkout's own target/, never a folder the
+# caller's settings name.
+unset CARGO_TARGET_DIR
 
 half=${1:-}
 if [[ ! $half =~ ^(test|dev)$ ]]; then

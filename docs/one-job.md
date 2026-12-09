@@ -187,3 +187,12 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A mail's HTML part | a component in `views/mail.rs`, wrapped by `document` | `src/views/mail.rs` |
 | Send a mail: sender, link origin, subject and text, 5 s at most, after the answer | `AuthMailer`'s `send` | `src/mailers/auth.rs` |
 | Work after the answer, or that must outlive a dropped request, waited for at a stop. Guarded (`work_after_the_answer_is_waited_for_at_a_stop`, its list `SPAWNS`) | `after::spawn` | `src/after.rs`, `src/app.rs` (`serve`) |
+
+## Runs and merges
+
+| Job | Use | Where |
+|---|---|---|
+| A results line, to its one log | `line`, `to_log` | `ci/lib.sh` |
+| A hash's verdict: marked by its run, read by the merge | `mark` (`git notes --ref=ci`), `verdict_of` | `ci/run.sh`, `ci/lib.sh` |
+| A merge into an epic's branch or `main` (a task's, an epic's, the instruction files' `claude-` branch), and an epic's branch made | `ci/merge.sh`, never by hand | `ci/merge.sh` |
+| The checks a task passes before its commit | `ci/check.sh` | `ci/check.sh` |

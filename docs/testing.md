@@ -290,8 +290,9 @@ suite's Alpine test reads too), then the suite (`--workspace`, every
 crate), the lint, the app's Rust tests after a change in `src-tauri/`,
 the advisories and the lane, each run
 whatever the one before found, its output kept in
-`target/ci/<hash>/<run>.txt`, its line in the results log (below). Exits
-1 when a line is red. The hash fetched, its copy run, from the checkout:
+`target/ci/<hash>/<run>.txt`, its line in the results log (below), and
+last the hash's verdict marked on it (below). Exits 1 when a line is
+red. The hash fetched, its copy run, from the checkout:
 
 ```bash
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run.sh && bash /tmp/<project>-run.sh <hash> <branch>
@@ -304,7 +305,8 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
   there.
 - **The project's values,** the one block of `ci/lib.sh` another project
   changes: the Mac (`ci_run_mac`, another refused), the lane (`ci_lane`,
-  chrome) and the app's folder (`ci_app`, `src-tauri`), `''` for none.
+  chrome) and the app's folder (`ci_app`, `src-tauri`), `''` for none;
+  `ci_main`, the branch compared with; the merge's below.
 - **The app's tests:** run where `src-tauri/` differs from `origin/main`
   since the branch left it (or there is none to compare with); `--app`
   or `--no-app` after the branch says so instead. No app, none run, and
@@ -322,13 +324,58 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 - **A lane is judged on the Mac it ran on,** in its checkout: its
   `boot.txt` is read from there, so judged anywhere else every lane
   reads "did not boot".
+- **The verdict is a mark on the hash,** a git note in the checkout
+  (`refs/notes/ci`): its first line `green: <runs>` or `red: <runs>`,
+  then the run's lines. A later run of the hash replaces it.
+  `ci/merge.sh` reads it, never the log.
 - **A commit that needs no run** (docs or the test scripts alone):
   `--carried-from <hash> <why>` writes its `suite … carried:` line from
-  the earlier hash, refused unless the log has that hash's suite green.
-- **A failed start is one red `run` line,** `did not run:` and why, and
-  nothing after it: another Mac, a tool not on the PATH (over ssh,
-  `bash -lc` gives the login PATH), the lock that cannot be made, the
-  checkout with changes, the fetch or the checkout, `npm ci`.
+  the earlier hash and marks the commit `green: carried from <hash>,
+  <why>`; refused unless that hash's own run marked it green (a carry of
+  a carry is refused).
+- **A failed start is one red `run` line,** `did not run:` and why, no
+  mark, and nothing after it: another Mac, a tool not on the PATH (over
+  ssh, `bash -lc` gives the login PATH), the lock that cannot be made,
+  the checkout with changes, the fetch or the checkout, `npm ci`.
+
+### Merging
+
+`ci/merge.sh` is the one way `main` and an epic's branch move: a task's
+branch into its epic's, an epic's into `main`, and the instruction
+files' (`claude-<words>`, the agent's rules written on a branch of
+their own) into `main`. From the project's repo, it prints the merge and
+its new tip:
+
+```bash
+ci/merge.sh <hash> <source-branch> <target-branch>
+```
+
+- **Refused, nothing merged** (exit 1, one line why): the hash not the
+  source's tip on the remote, never run, marked red, or a branch of the
+  wrong shape (a task into `main`, into another epic; the instruction
+  files' into anything but `main`). A docs-only tip is merged on its
+  carry (`--carried-from`, above).
+- **An epic's first task makes its branch:** an epic's branch not on
+  the remote is made there from `main`, then the task merged. A branch
+  of that name here alone is set aside where `main` holds it all, and
+  refused, its commits named, where it holds some `main` lacks.
+- **The verdicts come from the run Mac's checkout** (`ci/lib.sh`'s
+  `ci_run_mac` and `ci_run_repo`): its `refs/notes/ci` fetched, from the
+  folder there or over ssh, since that Mac has no GitHub login to push
+  them.
+- **An epic's tip carries its task's verdict** where its merge changed
+  nothing: its tree the task's (its second parent), as a task merged
+  into an epic that is behind it.
+- **Merged in a temporary worktree,** `--no-ff --no-edit`, the target
+  pushed and read back holding the hash; exit 0 only then.
+- **Then the task's branch goes,** or the instruction files': on the
+  remote, here, and in the run Mac's checkout; the worktree removed. A
+  step that fails is said and the rest goes on. A branch checked out
+  here stays, said.
+- **An epic's branch stays** after its merge into `main`, for its next
+  task.
+- **The values,** in `ci/lib.sh`'s block: the remote (`ci_remote`), the
+  main branch (`ci_main`), the run Mac's checkout (`ci_run_repo`).
 
 ### Advisories
 
@@ -440,8 +487,11 @@ view whose Alpine no page there renders fails it too. It needs `npm ci`.
 `tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
 doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
-`ci/run.sh`'s runs at a hash, green and red, its failed starts, its
-lock, its flags and a carried line, with cargo and npm stand-ins; each script's own lines run in bash on copies; no site,
+`ci/run.sh`'s runs at a hash, green and red, their marks, its failed
+starts, its lock, its flags and a carried line, with cargo and npm
+stand-ins, `ci/merge.sh`'s refusals and merges in scratch repos (an
+epic's branch made by its first task's), `ci/check.sh`'s checks as far
+as a change reaches; each script's own lines run in bash on copies; no site,
 browser or device.
 
 ### Format

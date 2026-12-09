@@ -134,6 +134,9 @@ if ((BASH_VERSINFO[0] < 4)); then
   exit 2
 fi
 set -euo pipefail
+# The lanes' builds in the checkout's own target/, never a folder the
+# caller's settings name.
+unset CARGO_TARGET_DIR
 
 # The open files every process the lane starts may hold, raised from the
 # 256 a macOS shell starts with: chromedriver keeps a connection to the
