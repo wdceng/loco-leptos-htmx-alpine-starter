@@ -14,7 +14,9 @@ export LOCO_ENV=e2e
 
 # The lanes of this repo running now beside this run, a name a line: each a
 # bash whose script is run.sh, its folder this repo's, this run and its own
-# parents left out. Never a shell whose words name run.sh: a waiter's
+# parents left out; and the scan (`security/scan.sh`), as `scan`, which
+# serves the same site, as an islands app on this stack sees it
+# (2026-12-04). Never a shell whose words name either: a waiter's
 # `bash -c '…; e2e/run.sh beta'` is no lane (an islands app on this stack,
 # 2026-12-01).
 lanes_running() {
@@ -25,7 +27,7 @@ lanes_running() {
     pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
     ancestors+="$pid "
   done
-  for other in $(pgrep -f '^([^ ]*/)?bash ([^ ]*/)?e2e/run\.sh ' || true); do
+  for other in $(pgrep -f '^([^ ]*/)?bash ([^ ]*/)?(e2e/run\.sh |security/scan\.sh( |$))' || true); do
     [[ $ancestors == *" $other "* ]] && continue
     # A subshell of this run's own parent (a family's boot watcher) has
     # its parent's words and is no lane beside it.
@@ -39,7 +41,7 @@ lanes_running() {
     # stopped without a word when one did).
     folder=$(lsof -a -p "$other" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p') || continue
     [[ $folder == "$here" ]] || continue
-    ps -o command= -p "$other" 2>/dev/null | sed -nE 's/.*e2e\/run\.sh ([a-z0-9-]+).*/\1/p' || true
+    ps -o command= -p "$other" 2>/dev/null | sed -nE 's/.*e2e\/run\.sh ([a-z0-9-]+).*/\1/p; s/.*security\/scan\.sh.*/scan/p' || true
   done
 }
 
@@ -51,7 +53,7 @@ build() {
   local others
   others=$(lanes_running)
   if [[ -n $others ]]; then
-    echo "a lane is running in this repo ($(echo "$others" | sort -u | tr '\n' ' ')): start this one with E2E_BUILT=1 on the same build, or after it" >&2
+    echo "a lane or the scan is running in this repo ($(echo "$others" | sort -u | tr '\n' ' ')): start this one with E2E_BUILT=1 on the same build, or after it" >&2
     exit 1
   fi
   cargo leptos build --split
