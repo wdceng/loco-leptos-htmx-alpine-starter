@@ -783,6 +783,23 @@ mod tests {
         for line in targets {
             assert!(line.ends_with(&format!("= {ios};")), "{line}");
         }
+        // The Podfile's iOS target and the app mark's package, 15.0 and
+        // unread until 2026-12-09.
+        let podfile = include_str!("../gen/apple/Podfile");
+        assert_eq!(
+            podfile.matches("platform :ios, '").count(),
+            1,
+            "the Podfile's iOS platforms"
+        );
+        assert!(
+            podfile.contains(&format!("platform :ios, '{ios}'")),
+            "the Podfile's iOS platform"
+        );
+        let package = include_str!("../app-mark/ios/Package.swift");
+        assert!(
+            package.contains(&format!(".iOS(\"{ios}\")")),
+            "app-mark/ios/Package.swift's platform"
+        );
         let gradle = include_str!("../gen/android/app/build.gradle.kts");
         assert!(gradle.contains(&format!("minSdk = {android}\n")), "minSdk");
     }
