@@ -1696,6 +1696,7 @@ fn ci_checkout_with(scratch: &Scratch, lib: &str) -> String {
     let upstream = scratch.path().join("upstream");
     scratch.write("upstream/ci/run.sh", &read("ci/run.sh"));
     scratch.write("upstream/ci/merge.sh", &read("ci/merge.sh"));
+    scratch.write("upstream/ci/watch.sh", &read("ci/watch.sh"));
     scratch.write("upstream/ci/lib.sh", lib);
     scratch.executable("upstream/e2e/run.sh", "#!/bin/sh\nexec e2e-run \"$@\"\n");
     scratch.write(
@@ -2209,7 +2210,7 @@ const CALLERS_TARGET: &str = "/a/target/the/caller/set";
 /// target/ (`ci/run.sh` and `e2e/full.sh` run with one in their tests too).
 #[test]
 fn the_runs_and_lanes_drop_a_callers_target_folder() {
-    for script in ["ci/run.sh", "e2e/run.sh", "e2e/full.sh"] {
+    for script in ["ci/run.sh", "ci/watch.sh", "e2e/run.sh", "e2e/full.sh"] {
         let text = read(script);
         let unset = text.find("\nunset CARGO_TARGET_DIR\n");
         let first_source = text.find("\nsource ");
@@ -2492,6 +2493,202 @@ fn the_instruction_files_branch_merges_into_main_alone() {
             repo.display()
         );
     }
+}
+
+/// ci/watch.sh as launchd runs it: main's copy, from the run Mac's
+/// checkout, `power` the first line `pmset -g batt` prints: what it did.
+fn watch_sh(scratch: &Scratch, path: &str, power: &str) -> Output {
+    stand_ins(scratch, &[("pmset", &format!("echo \"{power}\""))]);
+    let checkout = scratch.path().join("checkout");
+    git(&checkout, &["fetch", "-q", "origin"]);
+    let copy = scratch.write(
+        "watch-copy.sh",
+        &git(&checkout, &["show", "origin/main:ci/watch.sh"]),
+    );
+    Command::new("/bin/bash")
+        .arg(copy)
+        .arg("origin/main")
+        .current_dir(checkout)
+        .env("PATH", path)
+        .env("HOME", scratch.path())
+        .env("E2E_RESULTS_LOG", "results.log")
+        .env("CI_LOCK_POLL", "1")
+        .env("CARGO_TARGET_DIR", CALLERS_TARGET)
+        .env_remove("CI_BRANCH")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of ci/watch.sh runs")
+}
+
+/// `upstream`'s branch `branch` one commit on, `file` written: its hash.
+fn one_more_commit(scratch: &Scratch, branch: &str, file: &str) -> String {
+    let upstream = scratch.path().join("upstream");
+    git(&upstream, &["switch", "-q", branch]);
+    scratch.write(&format!("upstream/{file}"), &format!("{branch} {file}\n"));
+    git(&upstream, &["add", "."]);
+    git(&upstream, &["commit", "-q", "-m", "one more"]);
+    short(&upstream, "HEAD")
+}
+
+/// A push starts its run: each pass of ci/watch.sh runs the oldest task's
+/// tip with no verdict, from its own copy of ci/run.sh, once. Nothing on
+/// battery, nothing while a run holds the lock, nothing on another Mac;
+/// never main's tip nor a branch of no task's shape (an old epic's); a
+/// start that fails is not tried again.
+#[test]
+fn a_push_starts_its_run_once() {
+    let scratch = Scratch::new("ci-watch");
+    let hash = ci_checkout(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    git(&upstream, &["switch", "-q", "-c", "e9-words", "main"]);
+    one_more_commit(&scratch, "e9-words", "epic.txt");
+    git(&upstream, &["switch", "-q", "e9t1-words"]);
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let ac = "Now drawing from 'AC Power'";
+    let said = |ran: &Output| {
+        assert!(ran.status.success(), "{}", stderr(ran));
+        assert!(!stdout(ran).contains("e9-words:"), "{}", stdout(ran));
+        stdout(ran)
+    };
+
+    let ran = watch_sh(&scratch, &path, "Now drawing from 'Battery Power'");
+    assert!(said(&ran).contains("on battery: nothing started"));
+    assert!(!scratch.path().join("results.log").exists());
+
+    let ran = said(&watch_sh(&scratch, &path, ac));
+    assert!(
+        ran.contains(&format!("{hash} e9t1-words: run started"))
+            && ran.contains(&format!("{hash} e9t1-words: run ended, exit 0")),
+        "{ran}"
+    );
+    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
+    assert!(verdict(&checkout, &hash).starts_with("green: "));
+    assert_eq!(
+        said(&watch_sh(&scratch, &path, ac)),
+        "",
+        "a marked tip run again"
+    );
+
+    let next = one_more_commit(&scratch, "e9t1-words", "next.txt");
+    scratch.write("checkout/src-tauri/.keep", "a change not committed\n");
+    let ran = said(&watch_sh(&scratch, &path, ac));
+    assert!(
+        ran.contains(&format!("{next} e9t1-words: run ended, exit 1")),
+        "{ran}"
+    );
+    assert_eq!(
+        logged(&scratch).last().map(String::as_str),
+        Some(
+            format!("{next} e9t1-words run M5 red: did not run: the checkout has changes; run in a checkout of its own")
+                .as_str()
+        )
+    );
+    assert_eq!(
+        said(&watch_sh(&scratch, &path, ac)),
+        "",
+        "a failed start tried again"
+    );
+    git(&checkout, &["checkout", "-q", "--", "."]);
+
+    let third = one_more_commit(&scratch, "e9t1-words", "third.txt");
+    let holder = Command::new("/bin/sh")
+        .args(["-c", "sleep 5 >/dev/null 2>&1 & echo $!"])
+        .output()
+        .expect("a run that holds the lock");
+    scratch.write("checkout/target/ci/run.pid", &stdout(&holder));
+    assert_eq!(
+        said(&watch_sh(&scratch, &path, ac)),
+        "",
+        "started beside a run"
+    );
+    fs::remove_file(checkout.join("target/ci/run.pid")).expect("the lock");
+
+    let on_m1 = stand_ins(&scratch, &[("sysctl", "echo 'Apple M1 Max'")]);
+    let ran = said(&watch_sh(&scratch, &on_m1, ac));
+    assert!(ran.contains("the runs are on M5: nothing started"), "{ran}");
+    assert!(!ran.contains(&third), "{ran}");
+}
+
+/// A browser change (a path in ci/lib.sh's ci_browser_paths) is green only
+/// with its own lane run: without the hash's ci-lane note a red line that
+/// says how to name its tests; with one, the lane runs on that filter.
+#[test]
+fn a_browser_change_is_green_only_with_its_lane() {
+    let scratch = Scratch::new("ci-browser");
+    ci_checkout(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let hash = one_more_commit(&scratch, "e9t1-words", "style/site.css");
+    git(&checkout, &["fetch", "-q", "origin"]);
+    let asked = scratch.path().join("e2e-asked");
+    stand_ins(
+        &scratch,
+        &[(
+            "e2e-run",
+            &format!(
+                "echo \"$@\" > '{}'\nmkdir -p target/e2e/chrome\necho 'booted chrome in 3 s' > target/e2e/chrome/boot.txt\necho '== chrome: 2 passed, 0 flaky, 0 failed, 0 skipped'",
+                asked.display()
+            ),
+        )],
+    );
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert_eq!(
+        logged(&scratch).last().map(String::as_str),
+        Some(
+            format!("{hash} e9t1-words chrome M5 red: a browser change, its lane not run: name its tests, git notes --ref=ci-lane add -m '<part of a test's name>' {hash}")
+                .as_str()
+        )
+    );
+    assert!(verdict(&checkout, &hash).starts_with("red: "));
+    assert!(!asked.exists(), "a lane ran with no tests named");
+
+    git(
+        &upstream,
+        &["notes", "--ref=ci-lane", "add", "-m", "swaps::", &hash],
+    );
+    fs::remove_file(scratch.path().join("results.log")).expect("the first run's log");
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        logged(&scratch).last().map(String::as_str),
+        Some(
+            format!("{hash} e9t1-words chrome M5 green: 2 passed, 0 flaky, 0 failed, 0 skipped; filter swaps::")
+                .as_str()
+        )
+    );
+    assert_eq!(
+        read(asked.to_str().expect("UTF-8")).trim(),
+        "chrome swaps::"
+    );
+    assert!(verdict(&checkout, &hash).starts_with("green: "));
+}
+
+/// The watcher's launchd job runs main's copy, in the checkout ci/lib.sh
+/// names (`ci_run_repo`, the one value its path copies), every 2 minutes;
+/// plutil reads it.
+#[test]
+fn the_watchers_job_runs_mains_copy_in_the_run_checkout() {
+    let plist = read("ci/watch.plist");
+    let lib = read("ci/lib.sh");
+    let repo = lib
+        .lines()
+        .find_map(|line| line.strip_prefix("ci_run_repo="))
+        .expect("ci/lib.sh names ci_run_repo");
+    assert!(
+        plist.contains(&format!("cd \"$HOME/{repo}\" &amp;&amp;")),
+        "ci/watch.plist runs elsewhere than ci_run_repo"
+    );
+    assert!(plist.contains("git show origin/main:ci/watch.sh"));
+    assert!(plist.contains("<key>StartInterval</key>\n  <integer>120</integer>"));
+    let lint = Command::new("plutil")
+        .args(["-lint", "ci/watch.plist"])
+        .output()
+        .expect("plutil runs");
+    assert!(lint.status.success(), "{}", stdout(&lint));
 }
 
 /// ci/check.sh's world: `upstream`'s main with ci/check.sh, `lib` as its

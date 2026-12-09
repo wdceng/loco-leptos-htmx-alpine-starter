@@ -41,6 +41,13 @@ ci_wasm_package=''
 ci_e2e=e2e
 # shellcheck disable=SC2034 # read by ci/check.sh
 ci_lint_paths='*.js *.mjs *.cjs jsconfig*.json package.json style/*.css'
+# A browser change's paths, globs: a verdict there is green only with its
+# lane run ('' for none). ci/watch.sh's: a run waits while the run Mac is
+# on battery (wait) or runs anyway (run).
+# shellcheck disable=SC2034 # read by ci/run.sh
+ci_browser_paths='src/islands.rs src/islands/* src/views/* src/render.rs public/* style/* e2e/*'
+# shellcheck disable=SC2034 # read by ci/watch.sh
+ci_battery=wait
 
 # The date and time a line opens with.
 stamp() {
@@ -102,6 +109,20 @@ line() {
   ci_said="$ci_said$text"$'\n'
   echo "$text"
   echo "$text" | to_log
+}
+
+# Whether a path from stdin, one a line, matches one of the globs given.
+any_matches() {
+  local file glob
+  while read -r file; do
+    for glob in "$@"; do
+      # shellcheck disable=SC2254 # a glob of ci/lib.sh's, matched as one
+      case $file in
+        $glob) return 0 ;;
+      esac
+    done
+  done
+  return 1
 }
 
 # A hash's verdict, the first line of its mark (`git notes --ref=ci`, by
