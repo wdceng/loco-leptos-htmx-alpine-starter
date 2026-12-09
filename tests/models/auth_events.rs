@@ -1,11 +1,12 @@
 //! The sign-in's events (src/models/auth_events.rs): the wrong codes'
-//! streak starting again after a complete sign-in or a new password, and
-//! the rows that ran out purged at every start.
+//! streak starting again after a complete sign-in or a new password, a
+//! password asked again counted in it, and the rows that ran out purged at
+//! every start.
 
 use app::{
     app::App,
     models::{
-        auth_events::{self, Event, FREE_TRIES, KEEP_DAYS},
+        auth_events::{self, Event, FREE_TRIES, KEEP_DAYS, PasswordTry},
         users::{self, RegisterParams},
     },
     sql,
@@ -46,12 +47,12 @@ async fn the_streak_starts_again_after_a_sign_in_or_a_new_password() {
                 .expect("recorded");
         }
         assert_eq!(
-            auth_events::code_failures(pool, id).await.expect("counted"),
+            auth_events::failures(pool, id).await.expect("counted"),
             FREE_TRIES,
             "before {ends:?}"
         );
         assert!(
-            auth_events::code_waiting(pool, id, Utc::now())
+            auth_events::waiting(pool, id, Utc::now())
                 .await
                 .expect("read")
                 .is_some(),
@@ -59,18 +60,68 @@ async fn the_streak_starts_again_after_a_sign_in_or_a_new_password() {
         );
         auth_events::record(pool, id, ends).await.expect("recorded");
         assert_eq!(
-            auth_events::code_failures(pool, id).await.expect("counted"),
+            auth_events::failures(pool, id).await.expect("counted"),
             0,
             "after {ends:?}"
         );
         assert_eq!(
-            auth_events::code_waiting(pool, id, Utc::now())
+            auth_events::waiting(pool, id, Utc::now())
                 .await
                 .expect("read"),
             None,
             "no wait after {ends:?}"
         );
     }
+}
+
+/// A password asked again counts in the codes' streak before it is
+/// checked; a right one is taken back and ends nothing; at the free tries
+/// the next waits, nothing counted.
+#[tokio::test]
+#[serial]
+async fn a_password_asked_again_counts_with_the_codes() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let id = user(ctx, "again@example.com").await;
+    auth_events::record(pool, id, Event::CodeWrong)
+        .await
+        .expect("recorded");
+    let PasswordTry::Counted { id: row, failures } =
+        auth_events::password_try(pool, id).await.expect("counted")
+    else {
+        panic!("no wait yet");
+    };
+    assert_eq!(failures, 2, "the code's and the password's");
+    auth_events::password_right(pool, row)
+        .await
+        .expect("taken back");
+    assert_eq!(
+        auth_events::failures(pool, id).await.expect("counted"),
+        1,
+        "a right one is out of the streak and ends nothing"
+    );
+    for want in 2..=FREE_TRIES {
+        assert!(
+            matches!(
+                auth_events::password_try(pool, id).await.expect("counted"),
+                PasswordTry::Counted { failures, .. } if failures == want
+            ),
+            "the {want}th"
+        );
+    }
+    assert!(
+        matches!(
+            auth_events::password_try(pool, id).await.expect("read"),
+            PasswordTry::Waiting(_)
+        ),
+        "the wait after the free tries"
+    );
+    assert_eq!(
+        auth_events::failures(pool, id).await.expect("counted"),
+        FREE_TRIES,
+        "a try within the wait is not counted"
+    );
 }
 
 /// The purge at every start takes the rows older than `KEEP_DAYS` and

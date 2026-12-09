@@ -245,6 +245,128 @@ async fn a_new_password_needs_the_current_one_and_signs_out_the_rest() {
     .await;
 }
 
+/// A password asked again is counted per account: the fifth wrong one
+/// mails the person, naming the browser; the sixth waits, unchecked, and
+/// mails no one; the deletion's meets the same wait.
+#[tokio::test]
+#[serial]
+async fn a_password_asked_again_waits_after_five_and_tells_the_owner() {
+    request::<App, _, _>(|request, ctx| async move {
+        let user = user(&ctx, EMAIL, true).await;
+        let here = session_cookie(&request, EMAIL, MAC).await;
+        let mailer = ctx.mailer.as_ref().expect("stub mailer");
+        let before = mailer.deliveries().count;
+        let wrong = || {
+            request
+                .post("/account/password")
+                .add_header("cookie", here.clone())
+                .add_header("user-agent", MAC)
+                .form(&serde_json::json!({ "current": "not-it", "password": "a-new-password" }))
+                .into_future()
+        };
+        for _ in 1..auth_events::FREE_TRIES {
+            assert!(
+                wrong()
+                    .await
+                    .text()
+                    .contains("That isn't your current password.")
+            );
+        }
+        assert_eq!(mailer.deliveries().count, before, "nothing told yet");
+        assert!(
+            wrong()
+                .await
+                .text()
+                .contains("That isn't your current password.")
+        );
+        let deliveries = mailer.deliveries();
+        assert_eq!(deliveries.count, before + 1, "the fifth told");
+        let mail = unfolded(&deliveries.messages[before]);
+        assert!(subject(&mail).contains("Wrong passwords"), "{mail}");
+        assert!(mail.contains("Firefox on a Mac"), "{mail}");
+
+        // Within the wait, even the right one is not checked.
+        let waits = request
+            .post("/account/password")
+            .add_header("cookie", here.clone())
+            .form(&serde_json::json!({ "current": PASSWORD, "password": "a-new-password" }))
+            .await;
+        assert_eq!(waits.status_code(), 400);
+        let body = waits.text();
+        assert!(
+            body.contains("Too many wrong tries. Try again in"),
+            "{body}"
+        );
+        assert_field_refused(&body, "current", "password-problem");
+
+        let past = Utc::now() - Duration::hours(1);
+        sqlx::query!(
+            "UPDATE sessions SET proven_at = ? WHERE user_id = ?",
+            past,
+            user.id
+        )
+        .execute(sql::pool(&ctx))
+        .await
+        .expect("proved an hour ago");
+        let delete = request
+            .post("/account/delete")
+            .add_header("cookie", here.clone())
+            .form(&serde_json::json!({ "password": PASSWORD }))
+            .await;
+        assert_eq!(delete.status_code(), 400);
+        assert!(delete.text().contains("Too many wrong tries. Try again in"));
+        assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_ok());
+        assert_eq!(
+            mailer.deliveries().count,
+            before + 1,
+            "the fifth alone told"
+        );
+        // Last: a complete sign-in ends the streak.
+        assert!(signs_in(&request, EMAIL, PASSWORD).await, "unchanged");
+    })
+    .await;
+}
+
+/// A right password asked again proves the session: the deletion that
+/// follows asks for none.
+#[tokio::test]
+#[serial]
+async fn a_right_password_asked_again_proves_the_session() {
+    request::<App, _, _>(|request, ctx| async move {
+        let user = user(&ctx, EMAIL, true).await;
+        let here = session_cookie(&request, EMAIL, MAC).await;
+        let pool = sql::pool(&ctx);
+        let past = Utc::now() - Duration::hours(1);
+        sqlx::query!(
+            "UPDATE sessions SET proven_at = ? WHERE user_id = ?",
+            past,
+            user.id
+        )
+        .execute(pool)
+        .await
+        .expect("proved an hour ago");
+        // Right, then the new password's rule refuses it: the proof stays.
+        let short = request
+            .post("/account/password")
+            .add_header("cookie", here.clone())
+            .form(&serde_json::json!({ "current": PASSWORD, "password": "short" }))
+            .await;
+        assert_eq!(short.status_code(), 400);
+        assert_eq!(
+            auth_events::failures(pool, user.id).await.expect("counted"),
+            0,
+            "a right one is no failure"
+        );
+        let deleted = request
+            .post("/account/delete")
+            .add_header("cookie", here)
+            .form(&serde_json::json!({}))
+            .await;
+        assert_eq!(deleted.status_code(), 303, "{}", deleted.text());
+    })
+    .await;
+}
+
 /// Deleting asks for the password once the sign-in is older than fifteen
 /// minutes, and not before; the account and its sessions go, the cookie
 /// with them.
@@ -340,11 +462,10 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
         auth_events::record(pool, user.id, Event::CodeWrong)
             .await
             .expect("recorded");
+        // The wrong password above counted too; the empty post not.
         assert_eq!(
-            auth_events::code_failures(pool, user.id)
-                .await
-                .expect("counted"),
-            1
+            auth_events::failures(pool, user.id).await.expect("counted"),
+            2
         );
 
         let deleted = request
@@ -375,9 +496,7 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
         assert_eq!(Session::count(pool, user.id).await.expect("counted"), 0);
         assert!(SignIn::find(pool, &waiting).await.expect("read").is_none());
         assert_eq!(
-            auth_events::code_failures(pool, user.id)
-                .await
-                .expect("counted"),
+            auth_events::failures(pool, user.id).await.expect("counted"),
             0
         );
 

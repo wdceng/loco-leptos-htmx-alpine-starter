@@ -794,6 +794,15 @@ change of mind gets a new line, and the old one moves to
   stranger could hold up the person's own sign-in. The table keeps the
   trail (sign-ins, new passwords) for half a year; a later per-account
   password wait reads it.
+- 2026-12-09: **A password asked again counts in the wrong codes'
+  streak,** as an islands app on this stack counts it
+  (`Signed::confirm_password`): only someone signed in reaches it, so a
+  session taken from an unlocked computer guessed on with no count. Each
+  try is a row written as wrong before the slow hash, a right one turned
+  into `password_right` after, out of the streak and ending nothing; the
+  same wait, the person mailed at the fifth. One wait line for both,
+  "Too many wrong tries". Wrong passwords at the sign-in stay uncounted
+  per account, for the reason above.
 - 2026-11-04: **Uploads as an islands app on this stack makes its photos:**
   the browser shrinks a photo before it goes (its shrink island, ported
   without its crop), and the server decodes it as its check, makes it with

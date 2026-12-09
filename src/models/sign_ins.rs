@@ -166,7 +166,7 @@ impl SignIn {
     ) -> sqlx::Result<Checked> {
         let now = Utc::now();
         let mut tx = sql::write(pool).await?;
-        if let Some(seconds) = auth_events::code_waiting(&mut *tx, self.user_id, now).await? {
+        if let Some(seconds) = auth_events::waiting(&mut *tx, self.user_id, now).await? {
             return Ok(Checked::Waiting(seconds));
         }
         let counted = sqlx::query!(
@@ -199,7 +199,7 @@ impl SignIn {
             Event::CodeSpent
         };
         auth_events::record(&mut *tx, self.user_id, event).await?;
-        let tell = auth_events::code_failures(&mut *tx, self.user_id).await? == FREE_TRIES;
+        let tell = auth_events::failures(&mut *tx, self.user_id).await? == FREE_TRIES;
         tx.commit().await?;
         Ok(if left > 0 {
             Checked::Wrong { left, tell }

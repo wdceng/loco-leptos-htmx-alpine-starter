@@ -20,7 +20,7 @@ use crate::{
         layout::{APP_NAME, absolute},
         mail::{
             self, CodeFailuresMail, ForgotPasswordMail, MagicLinkMail, PasswordChangedMail,
-            SignInCodeMail, WelcomeMail,
+            PasswordFailuresMail, SignInCodeMail, WelcomeMail,
         },
     },
 };
@@ -204,6 +204,33 @@ impl AuthMailer {
                 "{tries} wrong sign-in codes in a row were typed for your account, in {browser}. The password was right each time.\n\nIf that wasn't you, someone has your password: change it on your account page.\n"
             ),
             view! { <CodeFailuresMail tries=tries browser=browser.to_string() /> },
+        )
+        .await
+    }
+
+    /// The person told that `tries` wrong passwords and codes in a row were
+    /// typed for their account, the last a password asked again in a
+    /// browser signed in to it, `browser` (`label_of`): someone may have a
+    /// session of theirs (controllers/signed.rs, at
+    /// `auth_events::FREE_TRIES`).
+    ///
+    /// # Errors
+    ///
+    /// When email sending is failed
+    pub async fn password_failures(
+        ctx: &AppContext,
+        user: &users::Model,
+        tries: i64,
+        browser: &str,
+    ) -> Result<()> {
+        Self::send(
+            ctx,
+            user,
+            format!("Wrong passwords on your {APP_NAME} account"),
+            format!(
+                "{tries} wrong tries in a row were typed for your account, the last a password asked again in {browser}, which is signed in to it.\n\nIf that wasn't you, sign out every other browser and change your password on your account page.\n"
+            ),
+            view! { <PasswordFailuresMail tries=tries browser=browser.to_string() /> },
         )
         .await
     }

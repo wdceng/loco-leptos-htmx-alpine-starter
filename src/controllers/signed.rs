@@ -16,12 +16,20 @@ use axum::{
     http::{HeaderMap, Method, StatusCode, header::LOCATION, request::Parts},
     response::{IntoResponse, Response},
 };
+use chrono::Utc;
 use loco_rs::prelude::*;
 
 use crate::{
     controllers::{account, login},
     cookies,
-    models::{_entities::users, roles::Role, sessions::Session},
+    hashing::Password,
+    mailers::auth::AuthMailer,
+    models::{
+        _entities::users,
+        auth_events::{self, PasswordTry},
+        roles::Role,
+        sessions::{Session, label_of},
+    },
     render::accepts_html,
     return_to, sql,
 };
@@ -42,6 +50,66 @@ impl std::fmt::Debug for Signed {
             .field("user", &self.user.id)
             .field("session", &self.session.id)
             .finish_non_exhaustive()
+    }
+}
+
+/// A password asked again in a session, as [`Signed::confirm_password`]
+/// found it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confirmed {
+    /// Right: the session is proven from now.
+    Right,
+    Wrong,
+    /// The account waits after wrong tries, these whole seconds: nothing
+    /// checked.
+    Waiting(i64),
+}
+
+impl Signed {
+    /// Whether `typed` is the user's password, for a form that asks it
+    /// again (a new password, the account's deletion): every such form's
+    /// one way. Counted per account as the sign-in's code is
+    /// (`auth_events::password_try`): a session taken from an unlocked
+    /// computer guesses no faster, and at the
+    /// [`auth_events::FREE_TRIES`]th wrong try in a row the person is
+    /// mailed, the browser named. Right, the session is proven from now
+    /// (`Session::prove`).
+    ///
+    /// # Errors
+    /// The database refused the write, or the mail could not be sent.
+    pub async fn confirm_password(
+        &mut self,
+        ctx: &AppContext,
+        headers: &HeaderMap,
+        typed: &Password,
+    ) -> Result<Confirmed> {
+        let pool = sql::pool(ctx);
+        let (id, failures) = match auth_events::password_try(pool, self.user.id)
+            .await
+            .map_err(Error::wrap)?
+        {
+            PasswordTry::Waiting(seconds) => return Ok(Confirmed::Waiting(seconds)),
+            PasswordTry::Counted { id, failures } => (id, failures),
+        };
+        if self.user.verify_password(typed).await {
+            auth_events::password_right(pool, id)
+                .await
+                .map_err(Error::wrap)?;
+            Session::prove(pool, self.session.id)
+                .await
+                .map_err(Error::wrap)?;
+            self.session.proven_at = Utc::now();
+            return Ok(Confirmed::Right);
+        }
+        if failures == auth_events::FREE_TRIES {
+            tracing::info!(
+                pid = self.user.pid.to_string(),
+                failures,
+                "wrong passwords asked again, the person told"
+            );
+            AuthMailer::password_failures(ctx, &self.user, failures, &label_of(headers)).await?;
+        }
+        Ok(Confirmed::Wrong)
     }
 }
 

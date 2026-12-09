@@ -122,7 +122,7 @@ async fn submit(
     // right (src/models/sign_ins.rs). Within the wait after wrong codes no
     // code goes: the code's page says how long (src/models/auth_events.rs).
     if Role::of(pool, user.id).await.map_err(Error::wrap)? == Role::Admin {
-        let mailed = auth_events::code_waiting(pool, user.id, Utc::now())
+        let mailed = auth_events::waiting(pool, user.id, Utc::now())
             .await
             .map_err(Error::wrap)?
             .is_none();
@@ -237,12 +237,16 @@ async fn show_code(
     .await
 }
 
-/// What the code's page says while the account waits after wrong codes.
+/// What the code's page says while the account waits after wrong tries.
 fn wait_line(left: i64) -> CodeProblem {
-    CodeProblem::NotNow(format!(
-        "Too many wrong codes. Try again in {}.",
-        in_words(left)
-    ))
+    CodeProblem::NotNow(too_many_tries(left))
+}
+
+/// The one line of the account's wait after wrong codes and passwords
+/// asked again (src/models/auth_events.rs), `left` its whole seconds: the
+/// code's page's and the account page's.
+pub(crate) fn too_many_tries(left: i64) -> String {
+    format!("Too many wrong tries. Try again in {}.", in_words(left))
 }
 
 /// A wait's whole seconds in words ([`seconds`]), at least one.
@@ -253,7 +257,7 @@ fn in_words(left: i64) -> String {
 /// The seconds the account of `sign_in` waits before a code is checked or
 /// mailed (src/models/auth_events.rs); none where it doesn't.
 async fn code_wait(ctx: &AppContext, sign_in: &SignIn) -> Result<Option<i64>> {
-    auth_events::code_waiting(sql::pool(ctx), sign_in.user_id, Utc::now())
+    auth_events::waiting(sql::pool(ctx), sign_in.user_id, Utc::now())
         .await
         .map_err(Error::wrap)
 }
