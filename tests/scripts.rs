@@ -3,7 +3,8 @@
 //! port or a running scan, a full run's two halves, every bar's lanes once,
 //! an app lane's lock, a lane's summary, an emulator's crash, and
 //! `e2e/full.sh`'s lines to the
-//! results log, read by running the scripts' own lines in bash. Nothing
+//! results log, and `security/scan.sh`'s refusals, ports, buckets and
+//! verdicts, read by running the scripts' own lines in bash. Nothing
 //! here starts a site, a browser or a device: a script that is run is a
 //! copy in a folder of its own, its lanes stand-ins. As an islands app on
 //! this stack tests its own.
@@ -1463,4 +1464,460 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} full dev done"),
         ]
     );
+}
+
+/// A `bin` folder in the scratch with each `(name, body)` a shell program,
+/// and the PATH that finds them before the Mac's own.
+fn stand_ins(scratch: &Scratch, programs: &[(&str, &str)]) -> String {
+    for (name, body) in programs {
+        scratch.executable(&format!("bin/{name}"), &format!("#!/bin/sh\n{body}\n"));
+    }
+    format!(
+        "{}/bin:{}",
+        scratch.str(),
+        std::env::var("PATH").unwrap_or_default()
+    )
+}
+
+/// scan.sh copied in as `security/scan.sh`, with the site's file it
+/// sources, so its root is this folder.
+fn with_scan_sh(name: &str) -> Scratch {
+    let scratch = Scratch::new(name);
+    scratch.write("security/scan.sh", &read("security/scan.sh"));
+    scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch
+}
+
+/// The copy's scan.sh run by `shell`, `docker` a stand-in of its body,
+/// `cargo` one that notes it was asked, `env` added.
+fn scan_sh(scratch: &Scratch, shell: &str, docker: &str, env: &[(&str, &str)]) -> Output {
+    let asked = scratch.path().join("cargo-asked");
+    let path = stand_ins(
+        scratch,
+        &[
+            ("docker", docker),
+            ("cargo", &format!("touch '{}'", asked.display())),
+        ],
+    );
+    let mut command = Command::new(shell);
+    command
+        .arg(scratch.path().join("security/scan.sh"))
+        .env("PATH", path)
+        .env_remove("E2E_BUILT")
+        .stdin(Stdio::null());
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    command.output().expect("the copy of scan.sh runs")
+}
+
+/// Whether the copy's scan asked for a build, or started its site.
+fn scan_started(scratch: &Scratch) -> bool {
+    scratch.path().join("cargo-asked").exists()
+        || scratch.path().join("target/security/server.log").exists()
+}
+
+/// The Mac's own bash 3.2 is refused by the scan with its reason, exit 2,
+/// before anything. Shown where `/bin/bash` is older than 4, as on every
+/// Mac.
+#[test]
+fn an_old_bash_is_refused_by_the_scan_before_anything_starts() {
+    let Ok(version) = Command::new("/bin/bash")
+        .args(["-c", "echo ${BASH_VERSINFO[0]}"])
+        .output()
+    else {
+        return;
+    };
+    if stdout(&version).trim().parse::<u32>().unwrap_or(0) >= 4 {
+        return;
+    }
+    let scratch = with_scan_sh("scan-old-bash");
+    let refused = scan_sh(&scratch, "/bin/bash", "exit 0", &[]);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("needs bash 4 or newer"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(
+        !scratch.path().join("target").exists() && !scan_started(&scratch),
+        "something started before the refusal"
+    );
+}
+
+/// A scanner's image missing from Docker, or the Nuclei templates missing,
+/// stops the scan with what is missing and exit 1, before its folder, its
+/// build or its site. Docker a stand-in: the Mac's own is never asked.
+#[test]
+fn the_scan_refuses_without_its_images_or_templates() {
+    for (docker, said) in [
+        (
+            "exit 1",
+            "in Docker (docs/prerequisites.md, The security scan)",
+        ),
+        ("exit 0", "no Nuclei templates at"),
+    ] {
+        let scratch = with_scan_sh("scan-missing");
+        let missing = scratch.path().join("no-templates");
+        let refused = scan_sh(
+            &scratch,
+            bash(),
+            docker,
+            &[(
+                "E2E_NUCLEI_TEMPLATES",
+                missing.to_str().expect("a temporary folder in UTF-8"),
+            )],
+        );
+        assert_eq!(
+            refused.status.code(),
+            Some(1),
+            "{said}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            stderr(&refused).contains(said),
+            "{said}: {}",
+            stderr(&refused)
+        );
+        assert!(
+            !scratch.path().join("target").exists() && !scan_started(&scratch),
+            "{said}: something started before the refusal"
+        );
+    }
+}
+
+/// A scan whose site's port something else holds stops with the port and
+/// exit 1, before its build and its site; held here, unless a scan of the
+/// Mac's holds it already.
+#[test]
+fn the_scan_refuses_a_taken_port_before_its_build() {
+    let scratch = with_scan_sh("scan-port");
+    let held = std::net::TcpListener::bind(("127.0.0.1", 5181)).ok();
+    let refused = scan_sh(
+        &scratch,
+        bash(),
+        "exit 0",
+        &[("E2E_NUCLEI_TEMPLATES", scratch.str())],
+    );
+    drop(held);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("port 5181 is taken"),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(
+        !scan_started(&scratch),
+        "the scan built or started its site over a taken port"
+    );
+}
+
+/// Every lane's ports, its site's, Mailpit's two, its driver's and an iOS
+/// app's WebDriverAgent's, and the scan's three none of them: the scan
+/// beside a lane must not stop at its ports, nor answer its tests.
+#[test]
+fn the_scans_ports_are_none_of_the_lanes() {
+    let run_sh = read("e2e/run.sh");
+    let numbers: Vec<u16> = run_sh
+        .lines()
+        .filter_map(|line| {
+            let (_, rest) = line.trim().split_once(") n=")?;
+            rest.strip_suffix(" ;;")?.parse().ok()
+        })
+        .collect();
+    assert_eq!(
+        numbers.len(),
+        run_sh_lanes().len(),
+        "a lane without its number"
+    );
+    let base = |name: &str| -> u16 {
+        let opening = format!("{name}=$((");
+        run_sh
+            .lines()
+            .filter(|line| !line.trim_start().starts_with('#'))
+            .find_map(|line| line.split_once(opening.as_str())?.1.split_once(" + n))"))
+            .and_then(|(first, _)| first.parse().ok())
+            .unwrap_or_else(|| panic!("run.sh: no `{opening}… + n))` line"))
+    };
+    let lanes: Vec<u16> = ["site", "smtp", "web", "driver_port", "wda_port"]
+        .into_iter()
+        .flat_map(|name| {
+            let first = base(name);
+            numbers.iter().map(move |n| first + n)
+        })
+        .collect();
+    let scan: Vec<u16> = read("security/scan.sh")
+        .lines()
+        .find(|line| line.starts_with("site=") && line.contains(" smtp="))
+        .expect("scan.sh: its ports' line")
+        .split_whitespace()
+        .map(|pair| {
+            pair.split_once('=')
+                .and_then(|(_, port)| port.parse().ok())
+                .unwrap_or_else(|| panic!("scan.sh: {pair} is no port"))
+        })
+        .collect();
+    assert_eq!(scan.len(), 3, "scan.sh: {scan:?}");
+    for port in scan {
+        assert!(!lanes.contains(&port), "the scan's port {port} is a lane's");
+    }
+}
+
+/// Each bucket the scan raises is one config/e2e.yaml reads, so a renamed
+/// one cannot leave the attacks refused without a word.
+#[test]
+fn the_buckets_the_scan_raises_are_the_ones_the_site_reads() {
+    let scan = read("security/scan.sh");
+    let config = read("config/e2e.yaml");
+    let raised: Vec<&str> = scan
+        .lines()
+        .filter_map(|line| line.strip_prefix("export E2E_")?.split_once("_BURST="))
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(raised, ["RATE", "AUTH"], "scan.sh's raised buckets");
+    for name in raised {
+        assert!(
+            config.contains(&format!("get_env(name=\"E2E_{name}_BURST\"")),
+            "config/e2e.yaml reads no E2E_{name}_BURST"
+        );
+    }
+}
+
+/// The Python program scan.sh runs at the first `-c '` line at or after
+/// the one holding `marker`: the lines after it up to the one that starts
+/// with its closing quote, bash's `'\''` read back as a quote.
+fn scan_python(marker: &str) -> String {
+    let text = read("security/scan.sh");
+    let mut lines = text
+        .lines()
+        .skip_while(|line| !line.contains(marker))
+        .skip_while(|line| !line.ends_with("-c '"));
+    assert!(lines.next().is_some(), "scan.sh: no Python at `{marker}`");
+    let body: Vec<&str> = lines.take_while(|line| !line.starts_with('\'')).collect();
+    assert!(!body.is_empty(), "scan.sh: an empty Python at `{marker}`");
+    body.join("\n").replace("'\\''", "'") + "\n"
+}
+
+/// `program` run by Python with `args`, which must succeed.
+fn python(program: &str, args: &[&str]) -> Output {
+    let said = Command::new("python3")
+        .arg("-I")
+        .arg("-c")
+        .arg(program)
+        .args(args)
+        .output()
+        .expect("python3 (Xcode's command line tools)");
+    assert!(said.status.success(), "{}", stderr(&said));
+    said
+}
+
+/// A request's line in the site's log, as tower-http writes it at debug
+/// in the request's span (src/middleware/request_log.rs), colours and all.
+fn request_line(status: u16, method: &str, path: &str) -> String {
+    format!(
+        "\x1b[2m2026-12-09T08:42:56.514962Z\x1b[0m \x1b[34mDEBUG\x1b[0m \x1b[1mhttp-request\x1b[0m: \x1b[2mtower_http::trace::on_response\x1b[0m\x1b[2m:\x1b[0m finished processing request \x1b[3mlatency\x1b[0m\x1b[2m=\x1b[0m0 ms \x1b[3mstatus\x1b[0m\x1b[2m=\x1b[0m{status} \x1b[2m\x1b[3mhttp.method\x1b[0m\x1b[2m=\x1b[0m{method} \x1b[3mhttp.path\x1b[0m\x1b[2m=\x1b[0m{path} \x1b[3mhttp.version\x1b[0m\x1b[2m=\x1b[0mHTTP/1.1\n"
+    )
+}
+
+/// The scan reads the site's own log: the routes that answered, once
+/// each, without a miss's 404, a 405 or a file; the 429s; every 5xx; and
+/// the signed-out forms no post of the scan reached, a post before the
+/// scan (the admin's own sign-up) not counted. The two last fail the run.
+#[test]
+fn the_scan_reads_the_routes_a_5xx_and_the_unposted_forms_from_the_sites_log() {
+    let scratch = Scratch::new("scan-log");
+    let log: String = [
+        "the server started\n".to_string(),
+        request_line(303, "POST", "/register"),
+        request_line(200, "GET", "/"),
+        request_line(200, "GET", "/?q=scan"),
+        request_line(200, "GET", "/pkg/oxisle.js"),
+        request_line(404, "GET", "/wp-login.php"),
+        request_line(405, "PUT", "/login"),
+        request_line(422, "POST", "/login"),
+        request_line(429, "POST", "/forgot"),
+        request_line(303, "POST", "/reset"),
+        request_line(200, "POST", "/verify"),
+        request_line(500, "GET", "/search?q=%27"),
+    ]
+    .concat();
+    let path = scratch.write("server.log", &log);
+    let program = scan_python("if ! broke=$(python3 -I -c '");
+    let said = python(&program, &[path.to_str().expect("UTF-8"), "2"]);
+    assert_eq!(stdout(&said).trim(), "3", "{}", stderr(&said));
+    assert_eq!(
+        stderr(&said).lines().collect::<Vec<_>>(),
+        [
+            "The routes that answered the scan: 6 (target/security/server.log); 1 requests refused by a bucket (429)",
+            "   GET /",
+            "   POST /forgot",
+            "   POST /login",
+            "   POST /register",
+            "   POST /reset",
+            "   POST /verify",
+            "   broke: 500 GET /search?q=%27",
+            "   no post from the scan: POST /register",
+            "   no post from the scan: POST /verify/resend",
+        ]
+    );
+}
+
+/// Nuclei's findings kept to the site's own port, another port's counted
+/// apart: its templates probe the Mac's other ports, where another
+/// project's site may answer.
+#[test]
+fn the_scans_nuclei_findings_are_its_sites_alone() {
+    let scratch = Scratch::new("nuclei-findings");
+    let found = [
+        r#"{"template-id":"ours-by-address","info":{"severity":"low"},"matched-at":"http://host.docker.internal:5181/x"}"#,
+        r#"{"template-id":"ours-by-port","info":{"severity":"info"},"matched-at":"host.docker.internal","port":"5181"}"#,
+        r#"{"template-id":"elsewhere","info":{"severity":"high"},"matched-at":"http://host.docker.internal:5160/"}"#,
+    ]
+    .join("\n");
+    let path = scratch.write("nuclei.jsonl", &format!("{found}\n"));
+    let program = scan_python("# Our site's findings alone");
+    let said = python(&program, &[path.to_str().expect("UTF-8"), "5181"]);
+    assert_eq!(
+        stdout(&said).lines().collect::<Vec<_>>(),
+        [
+            "Nuclei's findings on the site (target/security/nuclei.jsonl): 2 (1 on other ports, not ours)",
+            "   low: ours-by-address http://host.docker.internal:5181/x",
+            "   info: ours-by-port host.docker.internal",
+        ]
+    );
+}
+
+/// The scan counts the requests Nuclei lost on the site, from its error
+/// log: network errors on the site's own port, never another port's, a
+/// template's own complaint, nor the templates whose requests never end
+/// their headers; a blank line skipped, no log at all none lost.
+#[test]
+fn the_scan_counts_the_requests_nuclei_lost_on_the_site() {
+    let scratch = Scratch::new("nuclei-lost");
+    let errors = [
+        r#"{"template":"/templates/http/cves/2023/CVE-2023-34362.yaml","address":"host.docker.internal:5181","error":"cause=\"context deadline exceeded (Client.Timeout exceeded while awaiting headers)\""}"#,
+        r#"{"template":"/templates/http/a/b.yaml","input":"http://host.docker.internal:5181","error":"cause=\"i/o timeout\""}"#,
+        "",
+        r#"{"template":"/templates/http/cves/2019/CVE-2019-12988.yaml","address":"host.docker.internal:5181","error":"cause=\"i/o timeout\""}"#,
+        r#"{"template":"/templates/http/c.yaml","address":"host.docker.internal:5160","error":"cause=\"connection refused\""}"#,
+        r#"{"template":"CVE-2022-24637","address":"host.docker.internal:5181","error":"cause=\"No parameter 'serializedobj' found.\""}"#,
+    ]
+    .join("\n");
+    let path = scratch.write("nuclei-errors.jsonl", &format!("{errors}\n"));
+    let program = scan_python("if ! lost=$(python3 -I -c '");
+    let said = python(&program, &[path.to_str().expect("UTF-8"), "5181"]);
+    assert_eq!(stdout(&said).trim(), "2", "{}", stderr(&said));
+    assert_eq!(
+        stderr(&said).lines().collect::<Vec<_>>(),
+        [
+            "Nuclei lost the site on 2 requests (target/security/nuclei-errors.jsonl)",
+            "   CVE-2023-34362.yaml",
+            "   b.yaml",
+        ]
+    );
+    let none = scratch.path().join("no-errors.jsonl");
+    let said = python(&program, &[none.to_str().expect("UTF-8"), "5181"]);
+    assert_eq!(stdout(&said).trim(), "0");
+}
+
+/// A forged post judged by what it wants: a refusal a 403 alone, one let
+/// through any answer of the form's own, never a 403 or a 5xx; no answer
+/// at all fails the run, said so, and is no refusal to find in the log.
+/// `curl` a stand-in printing `answer`, failing as curl does where it is
+/// `000`.
+#[test]
+fn a_forged_posts_answer_is_judged_by_what_it_wants() {
+    let post = function("security/scan.sh", "post");
+    for (want, answer, passes) in [
+        ("refused", "403", true),
+        ("refused", "200", false),
+        ("passed", "200", true),
+        ("passed", "403", false),
+        ("passed", "500", false),
+        ("passed", "000", false),
+        ("refused", "000", false),
+    ] {
+        let scratch = Scratch::new("forged-post");
+        let curl = if answer == "000" {
+            "printf 000; exit 28".to_string()
+        } else {
+            format!("printf {answer}")
+        };
+        let path = stand_ins(&scratch, &[("curl", &curl)]);
+        let said = run(
+            &format!(
+                "own=http://127.0.0.1:5181 refusals=0 failed=0\n{post}\npost \"$1\" \"a forged post\"\necho \"$failed $refusals\""
+            ),
+            &[want],
+            &[("PATH", &path)],
+        );
+        let case = format!("{want} answered {answer}");
+        assert!(said.status.success(), "{case}: {}", stderr(&said));
+        let refusals = u8::from(want == "refused" && answer != "000");
+        assert_eq!(
+            stdout(&said).lines().last(),
+            Some(format!("{} {refusals}", u8::from(!passes)).as_str()),
+            "{case}: {}",
+            stderr(&said)
+        );
+        if answer == "000" {
+            assert!(
+                stderr(&said).contains("no answer within 10 s"),
+                "{case}: {}",
+                stderr(&said)
+            );
+        }
+    }
+}
+
+/// ZAP's verdict from its report: a High or a rule the plan FAILs counted,
+/// each said so; a rule the plan IGNOREs and a false positive (confidence
+/// 0) left out; any other alert shown, failing nothing.
+#[test]
+fn zaps_alerts_fail_the_run_on_a_high_or_a_failed_rule_alone() {
+    let scratch = Scratch::new("zap-verdict");
+    let plan = scratch.write(
+        "zap.yaml",
+        "rules:\n  - {id: 10020, action: FAIL}\n  - {id: 10096, action: IGNORE}\n",
+    );
+    let alert = |rule: &str, risk: &str, confidence: &str, name: &str| {
+        format!(
+            r#"{{"pluginid":"{rule}","riskcode":"{risk}","confidence":"{confidence}","name":"{name}","count":"1"}}"#
+        )
+    };
+    let report = format!(
+        r#"{{"site":[{{"alerts":[{},{},{},{},{}]}}]}}"#,
+        alert("10020", "1", "2", "a failed rule"),
+        alert("40012", "3", "2", "a high"),
+        alert("10096", "3", "2", "an ignored rule"),
+        alert("40014", "3", "0", "a false positive"),
+        alert("10021", "1", "2", "a low"),
+    );
+    let report = scratch.write("zap.json", &report);
+    let program = scan_python("alarms=$(python3 -I -c '");
+    let said = python(
+        &program,
+        &[
+            report.to_str().expect("UTF-8"),
+            plan.to_str().expect("UTF-8"),
+        ],
+    );
+    assert_eq!(stdout(&said).trim(), "2", "{}", stderr(&said));
+    let said = stderr(&said);
+    let line = |name: &str| {
+        said.lines()
+            .find(|line| line.contains(name))
+            .map(str::trim_end)
+    };
+    assert_eq!(
+        line("a failed rule"),
+        Some("   Low: a failed rule [10020] (1) FAILS THE RUN")
+    );
+    assert_eq!(
+        line("a high"),
+        Some("   High: a high [40012] (1) FAILS THE RUN")
+    );
+    assert_eq!(line("a low"), Some("   Low: a low [10021] (1)"));
+    assert_eq!(line("an ignored rule"), None);
+    assert_eq!(line("a false positive"), None);
 }
