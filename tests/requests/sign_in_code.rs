@@ -369,11 +369,11 @@ async fn wrong_codes_posted_at_once_meet_the_wait_and_the_fifth_is_told_once() {
         let (a, b, c) = tokio::join!(post(), post(), post());
         let waited = [&a, &b, &c]
             .iter()
-            .filter(|res| res.text().contains("Too many wrong codes. Try again in"))
+            .filter(|res| res.text().contains("Too many wrong tries. Try again in"))
             .count();
         assert_eq!(waited, 2, "all but the first meet the wait");
         assert_eq!(
-            auth_events::code_failures(sql::pool(&ctx), id)
+            auth_events::failures(sql::pool(&ctx), id)
                 .await
                 .expect("counted"),
             auth_events::FREE_TRIES,
@@ -421,7 +421,7 @@ async fn wrong_codes_count_across_sign_ins_and_the_fifth_is_mailed() {
             .await;
         assert_eq!(page.status_code(), 200);
         assert!(
-            page.text().contains("Too many wrong codes. Try again in"),
+            page.text().contains("Too many wrong tries. Try again in"),
             "{}",
             page.text()
         );
@@ -435,12 +435,12 @@ async fn wrong_codes_count_across_sign_ins_and_the_fifth_is_mailed() {
             .form(&serde_json::json!({ "code": "000000" }))
             .await;
         assert_eq!(posted.status_code(), 400);
-        assert!(posted.text().contains("Too many wrong codes"));
+        assert!(posted.text().contains("Too many wrong tries"));
         let again = request
             .post("/login/code/again")
             .add_header("cookie", waiting)
             .await;
-        assert!(again.text().contains("Too many wrong codes"));
+        assert!(again.text().contains("Too many wrong tries"));
         assert_eq!(mails(&ctx).0, sent, "no code asked again within the wait");
     })
     .await;

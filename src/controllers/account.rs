@@ -8,9 +8,12 @@
 //! who they are in this session within the last fifteen minutes
 //! (`Session::proven`): a session taken from an unlocked computer later
 //! deletes nothing. A new password needs the current one, and signs out
-//! every other browser. The posts that take a password are on the auth
-//! bucket (`settings.rate_limit.auth`). As an islands app on this stack has
-//! its account page.
+//! every other browser. A password asked again goes through
+//! `Signed::confirm_password` alone (controllers/signed.rs), counted per
+//! account with a wait after five wrong tries and the person mailed. The
+//! posts that take a password are on the auth bucket
+//! (`settings.rate_limit.auth`). As an islands app on this stack has its
+//! account page.
 
 use axum::{
     Form,
@@ -27,7 +30,10 @@ use sqlx::SqlitePool;
 
 use crate::{
     app::stored,
-    controllers::{login, signed::Signed},
+    controllers::{
+        login,
+        signed::{Confirmed, Signed},
+    },
     cookies,
     hashing::Password,
     mailers::auth::AuthMailer,
@@ -300,11 +306,14 @@ async fn password(
     Form(form): Form<NewPassword>,
 ) -> Result<Response> {
     let browser = label_of(&parts.headers);
+    let confirmed = signed
+        .confirm_password(&ctx, &parts.headers, &form.current)
+        .await?;
     let req = Request::from_parts(parts, Body::empty());
-    let refused = if signed.user.verify_password(&form.current).await {
-        password_problem(&form.password).map(Problem::New)
-    } else {
-        Some(Problem::Current(WRONG_PASSWORD.to_string()))
+    let refused = match confirmed {
+        Confirmed::Right => password_problem(&form.password).map(Problem::New),
+        Confirmed::Wrong => Some(Problem::Current(WRONG_PASSWORD.to_string())),
+        Confirmed::Waiting(left) => Some(Problem::Current(login::too_many_tries(left))),
     };
     if let Some(problem) = refused {
         return answer(
@@ -339,19 +348,29 @@ async fn password(
 /// for every connection of the pool).
 async fn delete(
     State(ctx): State<AppContext>,
-    signed: Signed,
+    mut signed: Signed,
     parts: Parts,
     Form(form): Form<Deletion>,
 ) -> Result<Response> {
-    if !signed.session.proven() && !signed.user.verify_password(&form.password).await {
+    // None typed: the dialog was drawn while the session was proven, and
+    // its minutes ran out before the post; asked for, never counted.
+    let refused = if signed.session.proven() {
+        None
+    } else if form.password.is_empty() {
+        Some(TYPE_PASSWORD.to_string())
+    } else {
+        match signed
+            .confirm_password(&ctx, &parts.headers, &form.password)
+            .await?
+        {
+            Confirmed::Right => None,
+            Confirmed::Wrong => Some(WRONG_PASSWORD.to_string()),
+            Confirmed::Waiting(left) => Some(login::too_many_tries(left)),
+        }
+    };
+    if let Some(refused) = refused {
         let req = Request::from_parts(parts, Body::empty());
-        // None typed: the dialog was drawn while the session was proven,
-        // and its minutes ran out before the post.
-        let problem = Problem::Delete(if form.password.is_empty() {
-            TYPE_PASSWORD.to_string()
-        } else {
-            WRONG_PASSWORD.to_string()
-        });
+        let problem = Problem::Delete(refused);
         return answer(
             &ctx,
             req,

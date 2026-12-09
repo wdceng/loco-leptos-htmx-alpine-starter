@@ -1569,6 +1569,21 @@ fn every_way_in_is_closed_in_one_place() {
     }
 }
 
+/// A password asked again is checked through `Signed::confirm_password`
+/// alone (controllers/signed.rs), which counts it per account and tells
+/// the owner at the fifth wrong one: the account page checked the hash
+/// itself until 2026-12-09, so a session taken from an unlocked computer
+/// guessed on with no count (as an islands app on this stack guards it).
+/// The sign-in's own check stays `Model::find_by_password`'s.
+#[test]
+fn every_password_asked_again_tells_of_the_guesses() {
+    assert_one_home(
+        ".verify_password(",
+        &["models/users.rs", "controllers/signed.rs"],
+        "`Signed::confirm_password` (controllers/signed.rs)",
+    );
+}
+
 /// The browser's own timers are called in the `Job`'s home alone
 /// (src/islands.rs): a wait written again beside it drifted from it in an
 /// islands app on this stack (three copies, one clamping its delay; guarded
