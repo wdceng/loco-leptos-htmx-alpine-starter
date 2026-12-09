@@ -1535,7 +1535,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; echo '== chrome-low: 9 passed, 0 flaky, 0 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  high:test) booted chrome 'booted chrome in 3 s'; echo '== chrome: 9 passed, 0 flaky, 0 failed, 0 skipped' ;;\n  low:test) booted chrome-low 'booted chrome-low in 3 s'; printf '%s\\n' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' '     Summary [   9.000s] 9 tests run: 8 passed, 1 failed, 0 skipped' '        FAIL [   1.000s] (4/9) e2e::moves a_swap_keeps_the_focus' > target/e2e/chrome-low/nextest.txt; echo '== chrome-low: 8 passed, 0 flaky, 1 failed, 0 skipped'; exit 1 ;;\n  beta:) booted chrome-beta 'booted chrome-beta in 3 s'; echo '== chrome-beta: 9 passed, 1 flaky, 0 failed, 0 skipped' ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     let hash = committed(&checkout);
     // Safari is never asked to quit from a test.
@@ -1565,7 +1565,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
             format!("{hash} e9t1-words chrome M1 green: 9 passed, 0 flaky, 0 failed, 0 skipped"),
             format!("{hash} e9t1-words round M1 green: 1 high, exit 0"),
             format!(
-                "{hash} e9t1-words chrome-low M1 green: 9 passed, 0 flaky, 0 failed, 0 skipped"
+                "{hash} e9t1-words chrome-low M1 red: 8 passed, 0 flaky, 1 failed, 0 skipped; e2e::moves a_swap_keeps_the_focus"
             ),
             format!("{hash} e9t1-words round M1 red: 2 low, exit 1"),
             format!(
@@ -1955,7 +1955,7 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
         &format!(
             "case \"$1:$4\" in\n  nextest:*) echo '{failing}'; echo '     Summary [   2.000s] 10 tests run: 9 passed, 1 failed, 0 skipped'; echo '{failing}'; exit 100 ;;\n  audit:src-tauri/Cargo.lock) echo 'error: the database could not be fetched' >&2; exit 1 ;;\n  audit:e2e/Cargo.lock) echo '{{\"vulnerabilities\":{{\"list\":[{{\"advisory\":{{\"id\":\"RUSTSEC-2026-0001\"}},\"package\":{{\"name\":\"a-crate\"}}}}]}},\"warnings\":{{}}}}'; exit 1 ;;\n  audit:*) echo '{{\"vulnerabilities\":{{\"list\":[]}},\"warnings\":{{}}}}' ;;\nesac"
         ),
-        "case \"$1\" in\n  run) echo 'ℹ pass 3'; echo 'ℹ fail 1'; exit 1 ;;\n  audit) echo '{\"vulnerabilities\":{\"b-package\":{\"via\":[{\"source\":2,\"name\":\"b-package\",\"url\":\"https://github.com/advisories/GHSA-aaaa-bbbb-cccc\"}]}}}'; exit 1 ;;\nesac",
+        "case \"$1\" in\n  run) echo '✖ the links are read (1.2ms)'; echo 'ℹ pass 3'; echo 'ℹ fail 1'; echo '✖ failing tests:'; echo '✖ the links are read (1.2ms)'; exit 1 ;;\n  audit) echo '{\"vulnerabilities\":{\"b-package\":{\"via\":[{\"source\":2,\"name\":\"b-package\",\"url\":\"https://github.com/advisories/GHSA-aaaa-bbbb-cccc\"}]}}}'; exit 1 ;;\nesac",
         &["--no-app"],
     );
     assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
@@ -1967,7 +1967,7 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
                 "{hash} e9t1-words suite M5 red: 9 passed, 0 flaky, 1 failed; app::mod requests::home::a_page ({out}/suite.txt)"
             ),
             format!(
-                "{hash} e9t1-words lint M5 red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/lint.txt)"
+                "{hash} e9t1-words lint M5 red: 3 passed, 0 flaky, 1 failed, exit 1; the links are read ({out}/lint.txt)"
             ),
             format!(
                 "{hash} e9t1-words advisories M5 red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate) in e2e/Cargo.lock, GHSA-aaaa-bbbb-cccc (b-package); no longer reported, out of .claude/deps.md: GHSA-gggg-hhhh-iiii ({out}/advisories.txt)"

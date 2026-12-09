@@ -149,7 +149,7 @@ tested() {
   if ((status == 0 && failed == 0 && passed + flaky > 0)); then
     line "$run" green "$counts"
   else
-    names=$(sed -n '/^ *Summary \[/,$p' "$out" | sed -nE 's/^ *(FAIL|TIMEOUT|SIG[A-Z]+) \[[^]]*\] (\([^)]*\) )?//p' | sort -u | paste -sd, - || true)
+    names=$(failed_names "$out")
     line "$run" red "$counts${names:+; $names} ($out)"
   fi
 }
@@ -186,7 +186,10 @@ failed=$(sed -nE 's/^ℹ fail ([0-9]+)$/\1/p' "$out" | tail -1)
 if ((status == 0)) && [[ -n $passed ]]; then
   line lint green "$passed passed, 0 flaky, ${failed:-0} failed"
 else
-  line lint red "${passed:-0} passed, 0 flaky, ${failed:-0} failed, exit $status ($out)"
+  # The failing JS tests by name, as node's runner marks them ("✖ <name>
+  # (1.2ms)"), each once.
+  names=$(sed -nE 's/^ *✖ (.+) \([0-9.]+m?s\)$/\1/p' "$out" | sort -u | paste -sd, - || true)
+  line lint red "${passed:-0} passed, 0 flaky, ${failed:-0} failed, exit $status${names:+; $names} ($out)"
 fi
 
 if app_changed; then
