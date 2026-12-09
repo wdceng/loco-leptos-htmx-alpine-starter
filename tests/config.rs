@@ -1393,3 +1393,57 @@ fn every_lane_raises_its_open_files_and_adb_starts_under_them() {
         "devices.sh starts an adb server at the shell's 256 files"
     );
 }
+
+/// Every value `key` holds in `file` (the repo's), within `[section]`, or
+/// before any section where `section` is `None`: `key = value` or
+/// `key=value`, comments (`#`, `;`) and other sections skipped.
+fn settings_in(file: &str, section: Option<&str>, key: &str) -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
+    let mut current = None;
+    let mut found = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        if let Some(name) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
+            current = Some(name.trim().to_string());
+            continue;
+        }
+        if current.as_deref() != section {
+            continue;
+        }
+        if let Some((name, value)) = line.split_once('=')
+            && name.trim() == key
+        {
+            found.push(value.trim().to_string());
+        }
+    }
+    found
+}
+
+/// A release is taken only once it is two weeks old, held by the tools
+/// themselves (docs/prerequisites.md, Updates): cargo's resolver by
+/// `.cargo/config.toml`, npm's by `.npmrc`. Each read by its value, once,
+/// in its place: a line commented out, moved to another section, set
+/// twice or to another age fails (the maintainer's call, 2026-12-09).
+#[test]
+fn both_two_week_rules_hold() {
+    assert_eq!(
+        settings_in(
+            ".cargo/config.toml",
+            Some("registry"),
+            "global-min-publish-age"
+        ),
+        ["\"14 days\""],
+        "cargo's two weeks, [registry] in .cargo/config.toml"
+    );
+    assert_eq!(
+        settings_in(".npmrc", None, "min-release-age"),
+        ["14"],
+        "npm's two weeks, .npmrc"
+    );
+}
