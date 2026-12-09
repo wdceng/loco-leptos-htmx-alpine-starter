@@ -26,12 +26,12 @@ In `.cargo/audit.toml`, each with its reason:
 
 - RUSTSEC-2024-0436, `paste` (via Leptos): unmaintained, compile-time only. Ends with a Leptos release that drops it.
 
-In npm, which has no ignore file: `ci/advisories.mjs` reads the ids below, green while only these remain:
+In npm, which has no ignore file: `security/advisories.mjs` reads the ids below, green while only these remain:
 
 - GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, `cross-spawn` 7.0.6 (via ESLint, a lint tool alone): command and argument injection on Windows. Our lint runs on Macs and spawns no batch file. Ends with 7.1.2 (released 2026-11-29, qualifies 2026-12-13; 7.1.1 already fixes all three, one end kept with the sister projects, the maintainer's call 2026-12-09).
 - GHSA-3924-r96c-gp9w, `minimatch` 11.0.8 (via ESLint), low: a proto key bypasses its shared cache's weighting. The lint matches our own file patterns alone. Ends with 11.0.10 (released 2026-11-30, qualifies 2026-12-14).
 
-Allowed warnings, which `cargo audit` prints and passes (`ci/advisories.mjs` keeps them in its output):
+Allowed warnings, which `cargo audit` prints and passes (`security/advisories.mjs` keeps them in its output):
 
 - Unmaintained, the root lock: `chrono` (RUSTSEC-2026-0543) and `chrono-tz` (RUSTSEC-2026-0555), ours, the nightly restart's; `unsafe-libyaml` (RUSTSEC-2024-0449), through Loco's `serde_yaml_ng` and the config tests' `serde_yaml`. No fix; each ends when its user leaves it.
 - Unmaintained or unsound, the app's lock, its Linux build alone: `proc-macro-error` (RUSTSEC-2024-0370) and `glib` 0.18.5 unsound (RUSTSEC-2024-0429), through Tauri's gtk-rs 0.18; `zbus_names`, `zvariant`, `zvariant_derive` (RUSTSEC-2026-0371, -0370, -0372), through `tauri-plugin-opener`'s zbus. End with Tauri and the plugin on newer gtk-rs and zbus.

@@ -1613,14 +1613,17 @@ fn logged(scratch: &Scratch) -> Vec<String> {
 }
 
 /// ci/run.sh copied into a checkout of its own beside ci/lib.sh,
-/// ci/advisories.mjs and an accepted list, committed; cargo and npm
+/// security/advisories.mjs and an accepted list, committed; cargo and npm
 /// stand-ins whose bodies are `cargo` and `npm`, the real node. Run at the
 /// checkout's hash for the branch `e9t1-words`, its outputs to `out/`.
 fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, env: &[(&str, &str)]) -> (String, Output) {
     let checkout = scratch.path().join("checkout");
     scratch.write("checkout/ci/run.sh", &read("ci/run.sh"));
     scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
-    scratch.write("checkout/ci/advisories.mjs", &read("ci/advisories.mjs"));
+    scratch.write(
+        "checkout/security/advisories.mjs",
+        &read("security/advisories.mjs"),
+    );
     scratch.write(
         "checkout/.claude/deps.md",
         "# Dependency check\n\n## Accepted advisories\n\n- GHSA-gggg-hhhh-iiii, `old-package`.\n",

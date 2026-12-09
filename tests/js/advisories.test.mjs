@@ -1,9 +1,14 @@
-// ci/advisories.mjs's reading of cargo audit's and npm's answers and of
+// security/advisories.mjs's reading of cargo audit's and npm's answers and of
 // .claude/deps.md's accepted list, and its verdict. `npm test` runs it;
 // the whole script at a hash is tests/scripts.rs's.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accepted, crates, reported, verdict } from "../../ci/advisories.mjs";
+import {
+  accepted,
+  crates,
+  reported,
+  verdict,
+} from "../../security/advisories.mjs";
 
 test("cargo audit's vulnerabilities are read by id, its warnings as words", () => {
   const { found, warned } = crates(
