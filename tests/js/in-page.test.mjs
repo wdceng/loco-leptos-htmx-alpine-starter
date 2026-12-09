@@ -92,3 +92,11 @@ test("Bold text marks the open page and takes the mark off", () => {
   page.boldText(false);
   assert.deepEqual(said, ["data-bold-text true", "data-bold-text false"]);
 });
+
+test("The agent is WebKit's own, as the iOS app mark reads it", () => {
+  const own = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15";
+  const page = run("src-tauri/in-page/agent.js", {
+    navigator: { userAgent: own },
+  });
+  assert.equal(page.agent(), own);
+});

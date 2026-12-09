@@ -3,11 +3,15 @@
 //! unit-tested as the site's hand-written JS is (`npm run lint`), read in
 //! here alone and handed to Android's activity at every page load, never a
 //! string in the Kotlin. As an islands app on this stack runs its own. The
-//! iPhone runs none.
+//! iPhone runs one, `agent`, handed to its app mark at the start
+//! (`app-mark/`), never a string in the Swift.
 
+#[cfg(any(target_os = "android", test))]
 use std::sync::LazyLock;
 
-/// A script the app runs in the page, by the function its file declares.
+/// A script Android's activity runs in the page, by the function its file
+/// declares.
+#[cfg(any(target_os = "android", test))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Script {
     ThemeColor,
@@ -15,11 +19,12 @@ pub(crate) enum Script {
     BoldText,
 }
 
+#[cfg(any(target_os = "android", test))]
 impl Script {
-    /// Every script, as handed to the phones.
+    /// Every script, as handed to the activity.
     pub(crate) const ALL: [Self; 3] = [Self::ThemeColor, Self::Bars, Self::BoldText];
 
-    /// The function its file declares, the name the phones call it by.
+    /// The function its file declares, the name the activity calls it by.
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::ThemeColor => "themeColor",
@@ -37,16 +42,29 @@ impl Script {
         }
     }
 
-    /// The script as an expression whose value is its function, the file's
-    /// function kept out of the page's globals: a phone appends its
-    /// arguments in parentheses, JSON's.
+    /// The script as [`callable`] makes it.
     pub(crate) fn callable(self) -> String {
-        format!("(() => {{\n{}\nreturn {};\n}})()", self.file(), self.name())
+        callable(self.file(), self.name())
     }
+}
+
+/// A script as an expression whose value is its function `name`, the
+/// file's function kept out of the page's globals: a phone appends its
+/// arguments in parentheses, JSON's.
+fn callable(file: &str, name: &str) -> String {
+    format!("(() => {{\n{file}\nreturn {name};\n}})()")
+}
+
+/// The iPhone's one script, `agent`, WebKit's own user agent, handed to the
+/// app mark at the start (`app-mark/`); the plugin drops it on every other
+/// platform.
+pub(crate) fn agent() -> String {
+    callable(include_str!("../in-page/agent.js"), "agent")
 }
 
 /// Every script, `{ name: callable }`, as JSON's text: Android's activity
 /// handed it at every page load, built once.
+#[cfg(any(target_os = "android", test))]
 pub(crate) static EVERY: LazyLock<String> = LazyLock::new(|| {
     serde_json::Value::Object(
         Script::ALL
@@ -59,14 +77,17 @@ pub(crate) static EVERY: LazyLock<String> = LazyLock::new(|| {
 
 #[cfg(test)]
 mod tests {
-    use super::{EVERY, Script};
+    use super::{EVERY, Script, agent};
 
     /// Each file declares the function it is named for here, once, and says
     /// it is called from outside.
     #[test]
     fn each_file_declares_its_function() {
-        for script in Script::ALL {
-            let (name, file) = (script.name(), script.file());
+        let files = Script::ALL
+            .iter()
+            .map(|script| (script.name(), script.file()))
+            .chain([("agent", include_str!("../in-page/agent.js"))]);
+        for (name, file) in files {
             assert_eq!(
                 file.matches(&format!("function {name}(")).count(),
                 1,
@@ -95,6 +116,7 @@ mod tests {
             every.get("themeColor").and_then(serde_json::Value::as_str),
             Some(color.as_str())
         );
+        assert!(agent().ends_with("\nreturn agent;\n})()"), "{}", agent());
     }
 
     /// Every `.js` file in the folder is read in here, none left aside.
@@ -113,7 +135,11 @@ mod tests {
                 "{file} is not read in"
             );
         }
-        assert_eq!(files.len(), Script::ALL.len(), "{files:?}");
+        assert_eq!(
+            files.len(),
+            Script::ALL.len() + 1,
+            "{files:?} (and `agent`)"
+        );
     }
 
     /// Every name the activity calls a script by is a script's, and every
@@ -137,5 +163,13 @@ mod tests {
                 "{name} is called by no phone"
             );
         }
+        // The iPhone's one, handed to its app mark at the start.
+        assert_eq!(
+            include_str!("lib.rs")
+                .matches("tauri_plugin_app_mark::init(in_page::agent())")
+                .count(),
+            1,
+            "the iPhone's app mark is not handed `agent`"
+        );
     }
 }
