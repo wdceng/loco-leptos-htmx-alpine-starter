@@ -1516,8 +1516,10 @@ fn the_lanes_emulators_crash_is_said_with_its_top_frame() {
 }
 
 /// A full run's half writes a line a lane to the results log, here the
-/// scratch folder's home: green where it ran tests and none failed, red
-/// where one failed or none ran; then a line a round with run.sh's exit,
+/// scratch folder's home: green where it booted (its boot.txt says so),
+/// ran tests and none failed; red where it did not boot (its summary may
+/// be the last run's), passed fewer than none, or ran none; then a line a
+/// round with run.sh's exit,
 /// red where no lane said a word (a build that failed), and its last
 /// line; the rounds go on past a red one; each line in the results log's
 /// one shape, the branch `CI_BRANCH`'s, the Mac its chip's (a `sysctl`
@@ -1532,7 +1534,7 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
-        "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
+        "#!/bin/sh\nbooted() { mkdir -p \"target/e2e/$1\"; echo \"$2\" > \"target/e2e/$1/boot.txt\"; }\ncase \"$1:$E2E_HALF\" in\n  high:dev) booted android 'booted android in 9 s'; booted android-tablet 'booted android-tablet in 9 s'; echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: -1 passed, 2 flaky, 0 failed, 3 skipped'; exit 1 ;;\n  low:dev) booted android-low 'did not boot android-low: no session'; booted android-tablet-low 'booted android-tablet-low in 9 s'; echo '== android-low: 4 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
     let hash = committed(&checkout);
     let path = stand_ins(&scratch, &[("sysctl", "echo 'Apple M1 Max'")]);
@@ -1553,10 +1555,12 @@ fn a_full_runs_half_logs_each_lane_and_round() {
         [
             format!("{hash} e9t1-words android M1 green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
             format!(
-                "{hash} e9t1-words android-tablet M1 red: 49 passed, 1 flaky, 2 failed, 3 skipped"
+                "{hash} e9t1-words android-tablet M1 red: -1 passed, 2 flaky, 0 failed, 3 skipped"
             ),
             format!("{hash} e9t1-words round M1 done: 1 high, exit 1"),
-            format!("{hash} e9t1-words android-low M1 red: 0 passed, 0 flaky, 0 failed, 0 skipped"),
+            format!(
+                "{hash} e9t1-words android-low M1 red: did not boot (target/e2e/android-low/boot.txt)"
+            ),
             format!(
                 "{hash} e9t1-words android-tablet-low M1 red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
             ),
@@ -2006,7 +2010,7 @@ fn the_flags_choose_the_app_and_the_lane() {
         &[(
             "e2e-run",
             &format!(
-                "echo \"$@\" > '{}'\ncase \"$2\" in\n  home) echo '== chrome: 3 passed, 0 flaky, 0 failed, 1 skipped' ;;\n  *) exit 1 ;;\nesac",
+                "echo \"$@\" > '{}'\ncase \"$2\" in\n  home) mkdir -p target/e2e/chrome; echo 'booted chrome in 3 s' > target/e2e/chrome/boot.txt; echo '== chrome: 3 passed, 0 flaky, 0 failed, 1 skipped' ;;\n  *) exit 1 ;;\nesac",
                 asked.display()
             ),
         )],
@@ -2087,7 +2091,7 @@ fn the_lane_and_the_app_are_the_blocks_values() {
         &[(
             "e2e-run",
             &format!(
-                "echo \"$@\" > '{}'\necho '== firefox: 2 passed, 0 flaky, 0 failed, 0 skipped'",
+                "echo \"$@\" > '{}'\nmkdir -p target/e2e/firefox\necho 'booted firefox in 3 s' > target/e2e/firefox/boot.txt\necho '== firefox: 2 passed, 0 flaky, 0 failed, 0 skipped'",
                 asked.display()
             ),
         )],

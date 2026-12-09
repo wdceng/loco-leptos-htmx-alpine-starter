@@ -84,13 +84,18 @@ from_log() {
 }
 
 # A browser run's `== <lane>: …` lines in its output as "lane verdict
-# counts": green where the lane ran tests and none failed, red otherwise,
-# a lane that did not run (no summary) among them.
+# counts", read from the checkout's root: green where the lane booted (its
+# target/e2e/<lane>/boot.txt says so), ran tests and none failed; red
+# where it did not boot (its summary may be the last run's), passed fewer
+# than none, or did not run (no summary).
 lane_lines() {
-  local lane passed flaky failed counts
+  local lane passed flaky failed counts boot_file
   sed -nE 's/^== ([a-z0-9-]+): ((-?[0-9]+) passed, ([0-9]+) flaky, ([0-9]+) failed.*)$/\1 \3 \4 \5 \2/p; s/^== ([a-z0-9-]+): (did not run.*)$/\1 0 0 0 \2/p' "$1" |
     while read -r lane passed flaky failed counts; do
-      if ((failed == 0 && passed + flaky > 0)); then
+      boot_file=target/e2e/$lane/boot.txt
+      if ! grep -qs '^booted' "$boot_file"; then
+        echo "$lane red did not boot ($boot_file)"
+      elif ((failed == 0 && passed >= 0 && passed + flaky > 0)); then
         echo "$lane green $counts"
       else
         echo "$lane red $counts"
