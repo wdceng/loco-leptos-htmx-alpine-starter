@@ -28,7 +28,8 @@ use crate::{
 /// How long one mail may take to send: SMTP's own limit is a minute
 /// (lettre's), the request's 15 s (`timeout_request`), and a stop waits
 /// 15 s (`after::WITHIN`). As an islands app on this stack limits it.
-const SEND_LIMIT: Duration = Duration::from_secs(5);
+/// Public for the order of the timeouts (tests/config.rs).
+pub const SEND_LIMIT: Duration = Duration::from_secs(5);
 
 /// `send` within [`SEND_LIMIT`], a mail that takes longer counted as not
 /// sent, its sending dropped.
