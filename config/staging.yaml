@@ -1,23 +1,23 @@
 # Staging: the online test copy of the app, on its own subdomain.
 #
-# Same deploy layout as production (binary, config/, site/), selected with
-# LOCO_ENV=staging. It differs from production only where testing benefits:
-# readable debug logs, a short asset cache so testers always see the latest
-# build, and its own host. Unlike production, every value has a default, so
-# the unit boots with LOCO_ENV alone; the unit
-# sets PORT, and BINDING to loopback as the default does, so the app listens
-# only behind Caddy, and MAILER_* replace the placeholder defaults below
-# once they exist.
+# Production's shape (the maintainer's call, 2026-12-09: three servers,
+# three jobs): the last look before production, so it boots only as
+# production would. The same deploy layout (binary, config/, site/),
+# selected with LOCO_ENV=staging; the mail secrets required with no
+# default (secrets.env, docs/staging.md), production's logs. It differs
+# from production only in its host, a short asset cache so testers see the
+# latest build, and staying out of search results. The unit sets PORT, and
+# BINDING to loopback as the default does, so the app listens only behind
+# Caddy. The dev server is the one with placeholders and debug logs.
 
-# Application logging configuration
+# Application logging configuration: production's.
 logger:
   enable: true
-  # Backtraces on: a crash on staging should be as loud as possible.
-  pretty_backtrace: true
-  # Debug by default; testers read these logs directly.
-  level: <%= get_env(name="LOG_LEVEL", default="debug") %>
-  # Human-readable, not json: nobody aggregates staging logs.
-  format: compact
+  # Off, as production: it costs performance and puts source paths into
+  # the logs.
+  pretty_backtrace: false
+  level: <%= get_env(name="LOG_LEVEL", default="info") %>
+  format: json
 
 # Web server configuration
 server:
@@ -158,10 +158,11 @@ settings:
       frame-ancestors 'none'
   # Outgoing mail (src/mailers/): the sender on every message, as SMTP sees
   # it. Gmail replaces any sender with the account's own address; a
-  # transactional service wants one it has verified. The default lets
-  # staging boot; MAILER_FROM replaces it together with the other MAILER_*.
+  # transactional service wants one it has verified. No default, as
+  # production: MAILER_FROM comes from secrets.env with the other MAILER_*
+  # variables, and the boot refuses without it.
   mail:
-    from: '<%= get_env(name="MAILER_FROM", default="TODO App <noreply@stg.example.com>") %>'
+    from: '<%= get_env(name="MAILER_FROM") %>'
   # Nightly restart (src/maintenance.rs): once a day at `hour` o'clock in
   # `zone` (an IANA name; UTC as shipped, set your own) the server stops
   # itself and the service manager starts it again. `Restart=always` in the
@@ -190,18 +191,17 @@ mailer:
   smtp:
     # Enable/Disable smtp mailer.
     enable: true
-    # SMTP server. Defaults let staging boot without an SMTP account; a
-    # mail send then fails with a connection error until MAILER_* are set.
-    host: <%= get_env(name="MAILER_HOST", default="localhost") %>
+    # SMTP server, from secrets.env with no default, as production.
+    host: <%= get_env(name="MAILER_HOST") %>
     # SMTP server port
     port: <%= get_env(name="MAILER_PORT", default="587") %>
     # `true` is STARTTLS, the submission port's (587) way. A provider that
     # only speaks implicit TLS on 465 needs `port: 465` and `tls: implicit`.
     secure: true
-    # Quoted: an empty default must render as "" (a string), not as YAML null.
+    # Quoted: a value with `#` or `: ` in it must stay a string.
     auth:
-      user: '<%= get_env(name="MAILER_USER", default="") %>'
-      password: '<%= get_env(name="MAILER_PASSWORD", default="") %>'
+      user: '<%= get_env(name="MAILER_USER") %>'
+      password: '<%= get_env(name="MAILER_PASSWORD") %>'
     # Override the SMTP hello name (default is the machine's hostname)
     # hello_name:
 

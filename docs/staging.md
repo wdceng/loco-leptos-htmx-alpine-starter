@@ -20,15 +20,16 @@ of its own.
 Deployed: the `app` binary, `hash.txt` next to it, `config/staging.yaml`,
 `site/`, `secrets.env`.
 
-Staging is production's twin. The differences:
+Staging takes production's shape: the mail secrets required with no
+default, a missing one stops the boot, and production's logs (JSON, info,
+no backtraces). The work in progress goes to the dev server. The
+differences:
 
 | | staging | production |
 |---|---|---|
 | Binary profile | `release`: production's exact binary | `release` |
-| Secrets | mail placeholders, so a file without mail boots | no defaults, a missing one stops the boot |
 | Static cache | 60 s | one year |
 | Search engines | `Disallow: /` and `X-Robots-Tag: noindex, nofollow` | `Allow: /` |
-| Logs | compact, debug, backtraces on | JSON, info |
 | Before a deploy | checks | checks, `cargo audit`, no placeholders |
 
 The firewall, the log retention, the backups, the box's hardening, disk
@@ -45,6 +46,8 @@ cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --featu
 ```
 
 The template's placeholders are fine on staging, not on production.
+`secrets.staging.env` must exist and name the mail account: staging
+requires it, as production does.
 
 Try the release build locally first (http://localhost:5153). It builds into
 `target/site-release`, so the watch loop on 5150 keeps running untouched:
@@ -130,8 +133,8 @@ ssh <server> 'cd /srv/app/stg && for p in / /robots.txt $(ls site/pkg | grep -v 
 All 200, the linked `href` values among the listed files, `Disallow: /` and
 `X-Robots-Tag: noindex, nofollow`. The app also logs in to SMTP once at
 every start: `ssh <server> "journalctl -u app-stg -b | grep 'smtp login check'"`.
-On placeholder mail settings that's a warning, which is expected until
-staging should send real mail. Then open `https://<domain>` with the
+With `replace_me` still in its secrets that's a warning, which is
+expected until staging should send real mail. Then open `https://<domain>` with the
 browser console open: no errors.
 
 ### Config-only change

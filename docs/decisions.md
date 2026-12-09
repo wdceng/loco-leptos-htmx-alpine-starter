@@ -211,8 +211,12 @@ change of mind gets a new line, and the old one moves to
 
 - 2026-10-06: **Five environments**: development, test, dev-server,
   staging, production. The dev-server is work in progress on a server,
-  staging the last look before production. `config/dev-server.yaml` stays
-  staging's copy, pinned by `tests/config.rs`.
+  staging the last look before production. Since 2026-12-09 (the
+  maintainer's call, three servers, three jobs) staging takes
+  production's shape, the mail secrets required and production's logs
+  (`staging_is_shaped_like_production`), and the dev server keeps its
+  debug logs and mail placeholders (a test of its own); until then the
+  dev server was staging's copy.
 - 2026-10-07: **The local environment is Loco's `development`**, its
   default when `LOCO_ENV` is unset. A rename to `dev-local` needed an
   export in every shell for a name alone.

@@ -1,12 +1,12 @@
 # Dev-server: an online development copy of the app, on its own subdomain.
 #
-# Staging's twin: the same settings, the same deploy layout (binary,
-# config/, site/), selected with LOCO_ENV=dev-server. It differs from staging
-# only in its host and its port (the unit's PORT, docs/dev-server.md). Every
-# value has a default, so the unit boots with LOCO_ENV alone; the unit sets
-# PORT, and BINDING to loopback as the default
-# does, so the app listens only behind Caddy, and MAILER_* replace the
-# placeholder defaults below once they exist.
+# Work in progress on a server (the maintainer's call, 2026-12-09: three
+# servers, three jobs): the deploy layout of staging and production
+# (binary, config/, site/), selected with LOCO_ENV=dev-server, with debug
+# logs and placeholders for the mail. Every value has a default, so the
+# unit boots with LOCO_ENV alone; the unit sets PORT, and BINDING to
+# loopback as the default does, so the app listens only behind Caddy, and
+# MAILER_* replace the placeholder defaults below once they exist.
 
 # Application logging configuration
 logger:
