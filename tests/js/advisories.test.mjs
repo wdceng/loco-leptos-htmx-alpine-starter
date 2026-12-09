@@ -1,8 +1,43 @@
-// tools/npm-audit.mjs's reading of npm's answer and of .claude/deps.md's
-// accepted list, and its verdict. `npm test` runs it.
+// ci/advisories.mjs's reading of cargo audit's and npm's answers and of
+// .claude/deps.md's accepted list, and its verdict. `npm test` runs it;
+// the whole script at a hash is tests/scripts.rs's.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accepted, reported, verdict } from "../../tools/npm-audit.mjs";
+import { accepted, crates, reported, verdict } from "../../ci/advisories.mjs";
+
+test("cargo audit's vulnerabilities are read by id, its warnings as words", () => {
+  const { found, warned } = crates(
+    JSON.stringify({
+      vulnerabilities: {
+        found: true,
+        count: 1,
+        list: [
+          {
+            advisory: { id: "RUSTSEC-2026-0001" },
+            package: { name: "a-crate", version: "1.0.0" },
+          },
+        ],
+      },
+      warnings: {
+        unmaintained: [
+          {
+            advisory: { id: "RUSTSEC-2026-0002" },
+            package: { name: "old", version: "0.4.0" },
+          },
+        ],
+        yanked: [
+          { advisory: null, package: { name: "gone", version: "0.2.17" } },
+        ],
+      },
+    })
+  );
+  assert.deepEqual([...found], [["RUSTSEC-2026-0001", "a-crate"]]);
+  assert.deepEqual(warned, [
+    "unmaintained old 0.4.0 (RUSTSEC-2026-0002)",
+    "yanked gone 0.2.17",
+  ]);
+  assert.throws(() => crates("{}"), /no vulnerabilities/);
+});
 
 /** @param {Record<string, unknown>} vulnerabilities */
 const answer = (vulnerabilities) =>

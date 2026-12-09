@@ -199,6 +199,9 @@ self="$root/e2e/run.sh"
 # The site's build, start and stop, shared with the scan (security/).
 # shellcheck source=e2e/lib/site.sh
 source "$root/e2e/lib/site.sh"
+# nextest's summary read, shared with the suite's runner (ci/).
+# shellcheck source=ci/lib.sh
+source "$root/ci/lib.sh"
 
 # The families' lanes, the devices first, each family longest first: a
 # device boots slower beside lanes already running, and the short lanes
@@ -280,27 +283,20 @@ fresh_lane() {
 # are kept.
 summary() {
   local lane=$1 out=$2
-  local line passed flaky failed skipped=0
-  line=$(grep -sE '^ *Summary \[' "$out" | tail -1 || true)
+  local counts passed flaky failed skipped=0
+  counts=$(nextest_counts "$out")
   # No summary: the lane stopped before its tests (no boot, a port taken),
   # said so, never counts that read as nothing failed, as an islands app
   # on this stack says it (2026-12-03).
-  if [[ -z $line ]]; then
+  if [[ -z $counts ]]; then
     echo "== $lane: did not run, nextest left no summary (target/e2e/$lane/run.txt)"
     return 0
   fi
-  passed=$(grep -oE '[0-9]+ passed' <<<"$line" | grep -oE '[0-9]+' || echo 0)
-  flaky=$(grep -oE '[0-9]+ flaky' <<<"$line" | grep -oE '[0-9]+' || echo 0)
-  failed=$(grep -oE '[0-9]+ (exec failed|failed|timed out)' <<<"$line" | grep -oE '^[0-9]+' | paste -sd+ - | bc || echo 0)
-  # A run cut short ("12/40 tests run"): the tests it never ran count as
-  # failed, so the lane is never logged green.
-  if [[ $line =~ ([0-9]+)/([0-9]+)\ tests?\ run ]]; then
-    failed=$((${failed:-0} + BASH_REMATCH[2] - BASH_REMATCH[1]))
-  fi
+  read -r passed flaky failed <<<"$counts"
   if [[ -f $e2e/$lane/skipped.txt ]]; then
     skipped=$(sort -u "$e2e/$lane/skipped.txt" | wc -l | tr -d ' ')
   fi
-  echo "== $lane: $((passed - flaky - skipped)) passed, $((flaky)) flaky, $((${failed:-0})) failed, $skipped skipped"
+  echo "== $lane: $((passed - skipped)) passed, $flaky flaky, $failed failed, $skipped skipped"
   # The engine the tests really talked to, as its first session's driver
   # said it (e2e/src/session.rs).
   if [[ -s $e2e/$lane/engine.txt ]]; then

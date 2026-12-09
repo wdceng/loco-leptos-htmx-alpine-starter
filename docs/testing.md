@@ -278,21 +278,44 @@ so the suite runs in about a second.
 `tests/config.rs` and the auth tests use `rstest`: one body, many `#[case]`
 inputs.
 
+### The runs at a hash
+
+Every commit handed over, in a checkout of its own (named in
+`CLAUDE.local.md`), never the working folder. The hash checked out, then
+`ci/run.sh`: the suite, the lint, the app's Rust tests after a change in
+`src-tauri/`, and the advisories, each run whatever the one before found,
+its output kept as `/tmp/<folder>-<run>-<hash>.log`, its line in the
+results log (below). Exits 1 when a line is red:
+
+```bash
+git -C ~/Developer/<project>-ci fetch -q origin <branch> && git -C ~/Developer/<project>-ci checkout -q --force --detach <hash> && ~/Developer/<project>-ci/ci/run.sh <branch>
+```
+
+- **The log on another machine:** `E2E_RESULTS_HOST` its ssh alias and
+  `E2E_RESULTS_LOG` its path there, on the command (`ci/lib.sh`).
+- **The app's tests:** run where `src-tauri/` differs from `origin/main`
+  (or there is none to compare with); `CI_APP=1` or `0` on the command
+  says so instead.
+- **A refused start:** a checkout with changes, or a tool not on the
+  PATH (over ssh, `zsh -lc` gives the login PATH).
+
 ### Advisories
 
 Run with the suite at every hash, its result a line of its own in the
-results log (`advisories`, green or red). Green while only accepted
-advisories remain, the allowed warnings printed; exits 1 on any other:
+results log (`advisories`, green or red; `ci/run.sh` writes it). Each
+lock and npm audited whatever the one before found, the allowed
+warnings printed; the last line green while only accepted advisories
+remain, else red with every id no one accepted, exit 1:
 
 ```bash
-cargo audit -q && cargo audit -q --file src-tauri/Cargo.lock && cargo audit -q --file e2e/Cargo.lock && node tools/npm-audit.mjs
+node ci/advisories.mjs
 ```
 
 - **It blocks no merge:** a red line is read, not waited on (below).
 - **Audited afresh at every hash,** never carried over from another
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.
-- **npm has no ignore file:** `tools/npm-audit.mjs` holds `npm audit`'s
+- **npm has no ignore file:** `ci/advisories.mjs` holds `npm audit`'s
   ids against `.claude/deps.md`'s accepted list, names a new one, and
   names an accepted one npm no longer reports.
 - **A red line is read the same day:** the advisory checked against the
@@ -379,8 +402,10 @@ view whose Alpine no page there renders fails it too. It needs `npm ci`.
 
 `tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
 doesn't know, a full run's two halves each bar whole, a lane's summary,
-an emulator's crash, and `e2e/full.sh`'s lines to the results log, each
-script's own lines run in bash on copies; no site, browser or device.
+an emulator's crash, `e2e/full.sh`'s lines to the results log, and
+`ci/run.sh`'s runs at a hash, green and red, with cargo and npm
+stand-ins; each script's own lines run in bash on copies; no site,
+browser or device.
 
 ### Format
 
@@ -401,8 +426,8 @@ npm run format
 ### The results log
 
 Each run's verdict, a line on the test machine (named in
-`CLAUDE.local.md`), one shape for every line; a full run's lines written
-by `e2e/full.sh`:
+`CLAUDE.local.md`), one shape for every line, written by `ci/run.sh` and
+`e2e/full.sh` through `ci/lib.sh`, a hand check's by hand:
 
 ```text
 2026-12-09 21:40 cd0e13a e1t2-words suite dev green: 504 passed, 0 flaky, 0 failed

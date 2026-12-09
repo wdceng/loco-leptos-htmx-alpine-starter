@@ -204,6 +204,7 @@ fn an_unknown_lane_is_refused_before_the_build() {
     let scratch = Scratch::new("unknown-lane");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     for lane in [
         "nosuch",
         "ipad",
@@ -252,6 +253,7 @@ fn an_app_lane_on_another_system_is_refused_with_the_apps_lanes() {
     let scratch = Scratch::new("app-system");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     for lane in ["app-android-16", "app-ios-26", "app-ipad-28"] {
         let refused = Command::new(bash())
             .arg(scratch.path().join("e2e/run.sh"))
@@ -321,6 +323,7 @@ fn an_unknown_half_or_one_with_a_bar_it_does_not_split_is_refused() {
     let scratch = Scratch::new("half");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     for (half, bar, said) in [
         ("m1", "high", "E2E_HALF is test or dev, not m1"),
         (
@@ -388,6 +391,7 @@ fn an_old_bash_is_refused_with_its_reason_before_anything_starts() {
     let scratch = Scratch::new("old-bash");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     let refused = Command::new("/bin/bash")
         .arg(scratch.path().join("e2e/run.sh"))
         .arg("chrome")
@@ -417,6 +421,7 @@ fn a_lane_a_halfs_bar_starts_is_not_refused_for_the_half() {
     let scratch = Scratch::new("half-lane");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     let lane = Command::new(bash())
         .arg(scratch.path().join("e2e/run.sh"))
         .arg("nosuch")
@@ -456,6 +461,7 @@ fn a_second_app_lane_of_a_platform_is_refused_at_its_lock() {
     let scratch = Scratch::new("app-lock");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
         "src-tauri/tauri.conf.json",
         &read("src-tauri/tauri.conf.json"),
@@ -512,6 +518,7 @@ fn the_ipads_app_lane_is_refused_while_the_iphones_holds_the_lock() {
     let scratch = Scratch::new("ios-lock");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
         "src-tauri/tauri.conf.json",
         &read("src-tauri/tauri.conf.json"),
@@ -652,6 +659,7 @@ fn an_app_lane_runs_alone() {
         let scratch = Scratch::new(&format!("alone-{started}"));
         scratch.write("e2e/run.sh", &read("e2e/run.sh"));
         scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+        scratch.write("ci/lib.sh", &read("ci/lib.sh"));
         scratch.write(
             "src-tauri/tauri.conf.json",
             &read("src-tauri/tauri.conf.json"),
@@ -744,6 +752,7 @@ fn with_run_sh(name: &str) -> Scratch {
     let scratch = Scratch::new(name);
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
+    scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
         "src-tauri/tauri.conf.json",
         &read("src-tauri/tauri.conf.json"),
@@ -1293,7 +1302,8 @@ fn summary(scratch: &Scratch, lane: &str, output: &str) -> String {
     let out = scratch.write(&format!("{lane}/nextest.txt"), output);
     let said = run(
         &format!(
-            "e2e=$3\n{}\nsummary \"$1\" \"$2\"",
+            "e2e=$3\n{}\n{}\nsummary \"$1\" \"$2\"",
+            function("ci/lib.sh", "nextest_counts"),
             function("e2e/run.sh", "summary")
         ),
         &[lane, out.to_str().expect("UTF-8"), scratch.str()],
@@ -1397,8 +1407,9 @@ fn a_refused_lane_shows_none_of_the_last_runs_tests() {
     scratch.write("app-android-17/skipped.txt", "moves::a: no hover\n");
     let said = run(
         &format!(
-            "e2e=$3\n{}\n{}\nfresh_lane \"$1\"\nsummary \"$1\" \"$2\"",
+            "e2e=$3\n{}\n{}\n{}\nfresh_lane \"$1\"\nsummary \"$1\" \"$2\"",
             function("e2e/run.sh", "fresh_lane"),
+            function("ci/lib.sh", "nextest_counts"),
             function("e2e/run.sh", "summary")
         ),
         &[
@@ -1517,10 +1528,48 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     let scratch = Scratch::new("full");
     let checkout = scratch.path().join("checkout");
     scratch.write("checkout/e2e/full.sh", &read("e2e/full.sh"));
+    scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
     scratch.executable(
         "checkout/e2e/run.sh",
         "#!/bin/sh\ncase \"$1:$E2E_HALF\" in\n  high:dev) echo '== android: 50 passed, 0 flaky, 0 failed, 3 skipped'; echo '== android-tablet: 49 passed, 1 flaky, 2 failed, 3 skipped'; exit 1 ;;\n  low:dev) echo '== android-low: 0 passed, 0 flaky, 0 failed, 0 skipped'; echo '== android-tablet-low: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)' ;;\n  apps:) echo 'error: could not compile' ; exit 101 ;;\n  *) echo \"unexpected $1:$E2E_HALF\" >&2; exit 2 ;;\nesac\n",
     );
+    let hash = committed(&checkout);
+    let ran = Command::new(bash())
+        .arg(checkout.join("e2e/full.sh"))
+        .arg("dev")
+        .env("HOME", scratch.path())
+        .env("E2E_RESULTS_LOG", "results.log")
+        .env("CI_BRANCH", "e9t1-words")
+        .env_remove("E2E_RESULTS_HOST")
+        .env_remove("E2E_HALF")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the copy of full.sh runs");
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        logged(&scratch),
+        [
+            format!("{hash} e9t1-words android dev green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
+            format!(
+                "{hash} e9t1-words android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"
+            ),
+            format!("{hash} e9t1-words round dev done: 1 high, exit 1"),
+            format!(
+                "{hash} e9t1-words android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"
+            ),
+            format!(
+                "{hash} e9t1-words android-tablet-low dev red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
+            ),
+            format!("{hash} e9t1-words round dev done: 2 low, exit 0"),
+            format!("{hash} e9t1-words round dev red: 3 apps, no lane ran, exit 101"),
+            format!("{hash} e9t1-words full dev done"),
+        ]
+    );
+}
+
+/// `folder` made a git repo of its own, everything in it committed: its
+/// short hash, as the scripts read it.
+fn committed(folder: &Path) -> String {
     for args in [
         &["init", "-q"][..],
         &["add", "."],
@@ -1537,55 +1586,149 @@ fn a_full_runs_half_logs_each_lane_and_round() {
     ] {
         let done = Command::new("git")
             .args(args)
-            .current_dir(&checkout)
+            .current_dir(folder)
             .output()
             .expect("git runs");
         assert!(done.status.success(), "git {args:?}: {}", stderr(&done));
     }
-    let hash = String::from_utf8_lossy(
+    String::from_utf8_lossy(
         &Command::new("git")
             .args(["rev-parse", "--short=8", "HEAD"])
-            .current_dir(&checkout)
+            .current_dir(folder)
             .output()
             .expect("git runs")
             .stdout,
     )
     .trim()
-    .to_string();
-    let ran = Command::new(bash())
-        .arg(checkout.join("e2e/full.sh"))
-        .arg("dev")
+    .to_string()
+}
+
+/// The results log's lines in the scratch folder's home, the date and the
+/// time, their first two words, left out.
+fn logged(scratch: &Scratch) -> Vec<String> {
+    read(scratch.path().join("results.log").to_str().expect("UTF-8"))
+        .lines()
+        .map(|line| line.splitn(3, ' ').nth(2).unwrap_or_default().to_string())
+        .collect()
+}
+
+/// ci/run.sh copied into a checkout of its own beside ci/lib.sh,
+/// ci/advisories.mjs and an accepted list, committed; cargo and npm
+/// stand-ins whose bodies are `cargo` and `npm`, the real node. Run at the
+/// checkout's hash for the branch `e9t1-words`, its outputs to `out/`.
+fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, env: &[(&str, &str)]) -> (String, Output) {
+    let checkout = scratch.path().join("checkout");
+    scratch.write("checkout/ci/run.sh", &read("ci/run.sh"));
+    scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
+    scratch.write("checkout/ci/advisories.mjs", &read("ci/advisories.mjs"));
+    scratch.write(
+        "checkout/.claude/deps.md",
+        "# Dependency check\n\n## Accepted advisories\n\n- GHSA-gggg-hhhh-iiii, `old-package`.\n",
+    );
+    scratch.write("checkout/src-tauri/.keep", "");
+    let hash = committed(&checkout);
+    let path = stand_ins(
+        scratch,
+        &[
+            ("cargo", cargo),
+            ("npm", npm),
+            ("cargo-nextest", "exit 0"),
+            ("cargo-audit", "exit 0"),
+        ],
+    );
+    let mut command = Command::new(bash());
+    command
+        .arg(checkout.join("ci/run.sh"))
+        .arg("e9t1-words")
+        .env("PATH", path)
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
-        .env("CI_BRANCH", "e9t1-words")
+        .env("CI_OUT", scratch.path().join("out"))
         .env_remove("E2E_RESULTS_HOST")
-        .env_remove("E2E_HALF")
+        .env_remove("CI_BRANCH")
+        .env_remove("CI_APP")
+        .stdin(Stdio::null());
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    (hash, command.output().expect("the copy of ci/run.sh runs"))
+}
+
+/// The runs at a hash, green: the suite, the lint, the app's tests (no
+/// origin/main to compare with, so they run) and the advisories, a line
+/// each in the results log's shape, only accepted advisories left. A
+/// checkout with a change is refused before any run.
+#[test]
+fn the_runs_at_a_hash_log_a_line_each() {
+    let scratch = Scratch::new("ci-green");
+    let (hash, ran) = ci_run(
+        &scratch,
+        "case \"$1:$PWD\" in\n  nextest:*/src-tauri) echo '     Summary [   1.000s] 3 tests run: 3 passed, 0 skipped' ;;\n  nextest:*) echo '     Summary [   2.000s] 10 tests run: 10 passed (1 flaky), 0 skipped' ;;\n  audit:*) echo '{\"vulnerabilities\":{\"list\":[]},\"warnings\":{}}' ;;\nesac",
+        "case \"$1\" in\n  run) echo 'ℹ pass 4'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{\"old-package\":{\"via\":[{\"source\":1,\"name\":\"old-package\",\"url\":\"https://github.com/advisories/GHSA-gggg-hhhh-iiii\"}]}}}' ;;\nesac",
+        &[],
+    );
+    assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    assert_eq!(
+        logged(&scratch),
+        [
+            format!("{hash} e9t1-words suite test green: 9 passed, 1 flaky, 0 failed"),
+            format!("{hash} e9t1-words lint test green: 4 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words app test green: 3 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words advisories test green: accepted alone"),
+        ]
+    );
+    let kept = scratch
+        .path()
+        .join(format!("out/checkout-advisories-{hash}.log"));
+    assert!(
+        read(kept.to_str().expect("UTF-8")).contains("npm: accepted GHSA-gggg-hhhh-iiii"),
+        "the advisories' output kept by hash"
+    );
+
+    scratch.write("checkout/src-tauri/.keep", "changed\n");
+    let refused = Command::new(bash())
+        .arg(scratch.path().join("checkout/ci/run.sh"))
+        .env("HOME", scratch.path())
+        .env_remove("E2E_RESULTS_HOST")
         .stdin(Stdio::null())
         .output()
-        .expect("the copy of full.sh runs");
-    assert!(ran.status.success(), "{}", stderr(&ran));
-    let logged: Vec<String> = read(scratch.path().join("results.log").to_str().expect("UTF-8"))
-        .lines()
-        // The date and the time, its first two words, left out.
-        .map(|line| line.splitn(3, ' ').nth(2).unwrap_or_default().to_string())
-        .collect();
+        .expect("the copy of ci/run.sh runs");
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("the checkout has changes"));
+}
+
+/// The runs at a hash, red: each runs whatever the one before found; the
+/// suite's line names the test that failed, the lint's its exit, the
+/// advisories' every id no one accepted and a lock that gave no answer,
+/// each with its output's file; the app's tests left out on CI_APP=0;
+/// the run exits 1.
+#[test]
+fn a_red_run_names_what_failed_and_the_rest_still_run() {
+    let scratch = Scratch::new("ci-red");
+    let failing = "        FAIL [   0.010s] (3/10) app::mod requests::home::a_page";
+    let (hash, ran) = ci_run(
+        &scratch,
+        &format!(
+            "case \"$1:$4\" in\n  nextest:*) echo '{failing}'; echo '     Summary [   2.000s] 10 tests run: 9 passed, 1 failed, 0 skipped'; echo '{failing}'; exit 100 ;;\n  audit:src-tauri/Cargo.lock) echo 'error: the database could not be fetched' >&2; exit 1 ;;\n  audit:e2e/Cargo.lock) echo '{{\"vulnerabilities\":{{\"list\":[{{\"advisory\":{{\"id\":\"RUSTSEC-2026-0001\"}},\"package\":{{\"name\":\"a-crate\"}}}}]}},\"warnings\":{{}}}}'; exit 1 ;;\n  audit:*) echo '{{\"vulnerabilities\":{{\"list\":[]}},\"warnings\":{{}}}}' ;;\nesac"
+        ),
+        "case \"$1\" in\n  run) echo 'ℹ pass 3'; echo 'ℹ fail 1'; exit 1 ;;\n  audit) echo '{\"vulnerabilities\":{\"b-package\":{\"via\":[{\"source\":2,\"name\":\"b-package\",\"url\":\"https://github.com/advisories/GHSA-aaaa-bbbb-cccc\"}]}}}'; exit 1 ;;\nesac",
+        &[("CI_APP", "0")],
+    );
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    let out = scratch.path().join("out");
+    let out = out.to_str().expect("UTF-8");
     assert_eq!(
-        logged,
+        logged(&scratch),
         [
-            format!("{hash} e9t1-words android dev green: 50 passed, 0 flaky, 0 failed, 3 skipped"),
             format!(
-                "{hash} e9t1-words android-tablet dev red: 49 passed, 1 flaky, 2 failed, 3 skipped"
-            ),
-            format!("{hash} e9t1-words round dev done: 1 high, exit 1"),
-            format!(
-                "{hash} e9t1-words android-low dev red: 0 passed, 0 flaky, 0 failed, 0 skipped"
+                "{hash} e9t1-words suite test red: 9 passed, 0 flaky, 1 failed; app::mod requests::home::a_page ({out}/checkout-suite-{hash}.log)"
             ),
             format!(
-                "{hash} e9t1-words android-tablet-low dev red: did not run, nextest left no summary (target/e2e/android-tablet-low/run.txt)"
+                "{hash} e9t1-words lint test red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/checkout-lint-{hash}.log)"
             ),
-            format!("{hash} e9t1-words round dev done: 2 low, exit 0"),
-            format!("{hash} e9t1-words round dev red: 3 apps, no lane ran, exit 101"),
-            format!("{hash} e9t1-words full dev done"),
+            format!(
+                "{hash} e9t1-words advisories test red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate), GHSA-aaaa-bbbb-cccc (b-package) ({out}/checkout-advisories-{hash}.log)"
+            ),
         ]
     );
 }
