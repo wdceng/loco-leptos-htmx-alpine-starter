@@ -298,7 +298,7 @@ impl Session {
     pub async fn set_password(
         pool: &SqlitePool,
         user_id: i64,
-        password: &str,
+        password: &hashing::Password,
         how: NewPassword<'_>,
     ) -> loco_rs::Result<bool> {
         // Hashed before the write lock: it takes a while.

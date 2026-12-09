@@ -29,6 +29,7 @@ use crate::{
     app::stored,
     controllers::{login, signed::Signed},
     cookies,
+    hashing::Password,
     mailers::auth::AuthMailer,
     middleware::rate_limit::auth_limited,
     models::{
@@ -83,16 +84,16 @@ pub fn close_one(id: i64) -> String {
 #[derive(Debug, Deserialize)]
 pub struct NewPassword {
     #[serde(default)]
-    pub current: String,
+    pub current: Password,
     #[serde(default)]
-    pub password: String,
+    pub password: Password,
 }
 
 /// The deletion's form: the password, unless the session is proven.
 #[derive(Debug, Deserialize)]
 pub struct Deletion {
     #[serde(default)]
-    pub password: String,
+    pub password: Password,
 }
 
 fn meta() -> PageMeta {

@@ -2,13 +2,16 @@ use async_trait::async_trait;
 use chrono::{Duration, offset::Local};
 use loco_rs::{auth::jwt, hash, prelude::*};
 use sea_orm::SqlErr;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Map;
 use uuid::Uuid;
 use validator::ValidationError;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
-use crate::{hashing, secret};
+use crate::{
+    hashing::{self, Password},
+    secret,
+};
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
@@ -110,8 +113,8 @@ pub const PASSWORD_MAX: usize = 128;
 /// long. Checked before anything else, so the answer says nothing about
 /// whether an account exists.
 #[must_use]
-pub fn password_problem(password: &str) -> Option<String> {
-    let length = password.chars().count();
+pub fn password_problem(password: &Password) -> Option<String> {
+    let length = password.expose_secret().chars().count();
     (!(PASSWORD_MIN..=PASSWORD_MAX).contains(&length))
         .then(|| format!("The password must be {PASSWORD_MIN} to {PASSWORD_MAX} characters long."))
 }
@@ -136,7 +139,11 @@ pub enum SignUpField {
 /// The first rule a sign-up breaks, its field and why: the password's,
 /// then the name's, then the email's; `None` when it keeps them all.
 #[must_use]
-pub fn sign_up_problem(name: &str, email: &str, password: &str) -> Option<(SignUpField, String)> {
+pub fn sign_up_problem(
+    name: &str,
+    email: &str,
+    password: &Password,
+) -> Option<(SignUpField, String)> {
     password_problem(password)
         .map(|line| (SignUpField::Password, line))
         .or_else(|| name_or_email_refusal(name, email))
@@ -160,16 +167,20 @@ fn name_or_email_refusal(name: &str, email: &str) -> Option<(SignUpField, String
     Some((field, line))
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+/// The API's sign-in. Never serialised, the password never printed
+/// ([`Password`]).
+#[derive(Debug, Deserialize)]
 pub struct LoginParams {
     pub email: String,
-    pub password: String,
+    pub password: Password,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+/// A new account's details. Never serialised, the password never printed
+/// ([`Password`]).
+#[derive(Debug, Deserialize)]
 pub struct RegisterParams {
     pub email: String,
-    pub password: String,
+    pub password: Password,
     pub name: String,
 }
 
@@ -423,7 +434,7 @@ impl Model {
     /// Verifies whether the provided plain password matches the hashed
     /// password, on a blocking thread (`src/hashing.rs`).
     #[must_use]
-    pub async fn verify_password(&self, password: &str) -> bool {
+    pub async fn verify_password(&self, password: &Password) -> bool {
         hashing::verify(password, &self.password).await
     }
 
@@ -438,7 +449,7 @@ impl Model {
     pub async fn find_by_password(
         db: &DatabaseConnection,
         email: &str,
-        password: &str,
+        password: &Password,
     ) -> ModelResult<Option<Self>> {
         let Some(user) = Self::find_by_email_if_any(db, email).await? else {
             hashing::verify_dummy(password).await;
@@ -584,7 +595,7 @@ impl ActiveModel {
     pub async fn reset_password(
         mut self,
         db: &DatabaseConnection,
-        password: &str,
+        password: &Password,
     ) -> ModelResult<Model> {
         self.password = ActiveValue::set(
             hashing::hash(password)

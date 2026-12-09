@@ -1351,3 +1351,87 @@ fn data_answers_stay_in_their_homes() {
         found.join("\n")
     );
 }
+
+/// Where a `password` is text that is no typed password: the row's hash
+/// (the generated entity) and the mail account's, in the boot checks'
+/// tests.
+const PASSWORDS_AS_TEXT: [&str; 2] = ["models/_entities/users.rs", "deploy_checks.rs"];
+
+/// A typed password is a `hashing::Password` from the form on, never text
+/// a log or a `Debug` would print; as an islands app on this stack types
+/// it (2026-12-08).
+#[test]
+fn a_password_is_never_plain_text() {
+    let as_text = [
+        "password: String",
+        "password: &str",
+        "current: String",
+        "current: &str",
+    ];
+    let found = outside_home_by(&PASSWORDS_AS_TEXT, |line| {
+        as_text.iter().any(|text| {
+            line.match_indices(text).any(|(at, _)| {
+                !line[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_')
+            })
+        })
+    });
+    assert!(
+        found.is_empty(),
+        "a password as text; type it `hashing::Password` (docs/one-job.md, Hash or check a password), or add the file to `PASSWORDS_AS_TEXT` with its reason:\n{}",
+        found.join("\n")
+    );
+}
+
+/// A typed password is read as text by its hash and check and by its
+/// rules alone.
+#[test]
+fn a_password_is_read_as_text_in_its_homes_alone() {
+    assert_one_home(
+        ".expose_secret()",
+        &["hashing.rs", "models/users.rs"],
+        "`hashing::hash`, `verify` and `password_problem`",
+    );
+}
+
+/// What a derived `Debug` would print in the clear: a link's or a form's
+/// token, a mailed code, a key, a user's whole row (its password's hash
+/// and its links' tokens).
+const SECRET_FIELDS: [&str; 5] = ["token:", "code:", "secret:", "key:", "users::Model"];
+
+/// A struct holding a secret writes its own `Debug`, which leaves the
+/// secret out (`tests/printed.rs`, a test each); as an islands app on this
+/// stack keeps them (2026-12-08). The generated entities aside.
+#[test]
+fn no_derived_debug_prints_a_secret() {
+    let mut found = Vec::new();
+    for (relative, text) in files() {
+        if relative.starts_with("models/_entities/") {
+            continue;
+        }
+        let mut derived = false;
+        let mut inside = false;
+        for (number, line) in code_lines(&text) {
+            let line = line.trim();
+            if inside {
+                if line == "}" {
+                    inside = false;
+                } else if SECRET_FIELDS.iter().any(|field| line.contains(field)) {
+                    found.push(format!("src/{relative}:{number}: {line}"));
+                }
+            } else if line.starts_with("#[derive(") {
+                derived = line.contains("Debug");
+            } else if !line.starts_with("#[") {
+                inside = derived && line.contains("struct ") && line.ends_with('{');
+                derived = false;
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a secret in a struct that derives `Debug`; write its `Debug` without it, with a test in tests/printed.rs:\n{}",
+        found.join("\n")
+    );
+}

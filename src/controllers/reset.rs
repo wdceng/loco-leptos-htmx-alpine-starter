@@ -20,6 +20,7 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
+    hashing::Password,
     mailers::auth::AuthMailer,
     models::{
         sessions::{NewPassword, Session, label_of},
@@ -38,19 +39,33 @@ use crate::{
 pub const PATH: &str = "/reset";
 
 /// The mail link's query.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct Link {
     #[serde(default)]
     pub token: String,
 }
 
+/// The token never prints.
+impl std::fmt::Debug for Link {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Link").finish_non_exhaustive()
+    }
+}
+
 /// What the form posts; empty when a field is missing.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct Submitted {
     #[serde(default)]
     pub token: String,
     #[serde(default)]
-    pub password: String,
+    pub password: Password,
+}
+
+/// Neither the token nor the password prints.
+impl std::fmt::Debug for Submitted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Submitted").finish_non_exhaustive()
+    }
 }
 
 fn meta() -> PageMeta {
