@@ -13,6 +13,25 @@ const UP = SITE + "/up";
 // How long one check may take, and the wait before the next one.
 const TIMEOUT_MS = 5000;
 const RETRY_MS = 5000;
+// The phone apps' word in the user agent, the site's `APP_AGENT`
+// (src/views/layout.rs; tests/one_job.rs holds the copies the same), and
+// how long the hand-over waits for it, a look at a time.
+const APP_AGENT = " oxisle-app";
+const NAMED_WITHIN_MS = 1000;
+const NAMED_LOOK_MS = 50;
+
+// The word in the user agent before the site is opened: the iOS app's
+// comes a moment after this page starts (AppMarkPlugin.swift reads the
+// webview's own and adds it), Android's is there at once. On a touch
+// screen alone, a second at most: a desktop app has none, and a phone
+// whose word never comes still opens the site.
+async function named() {
+  if (!navigator.maxTouchPoints) return;
+  for (let waited = 0; waited < NAMED_WITHIN_MS; waited += NAMED_LOOK_MS) {
+    if (navigator.userAgent.includes(APP_AGENT)) return;
+    await new Promise((done) => setTimeout(done, NAMED_LOOK_MS));
+  }
+}
 
 // Why the site does not open: no network at all, or a network but no site
 // (the server down, or an error page from what stands in front of it,
@@ -71,6 +90,7 @@ async function check(quiet) {
     });
     if (!res.ok || (await res.text()).trim() !== "ok")
       throw new Error("not the site");
+    await named();
     // Replaced, not followed: the start page leaves no step to go back to.
     location.replace(SITE);
   } catch {

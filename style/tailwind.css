@@ -228,6 +228,19 @@
     --font-weight-semibold: 700;
     font-weight: var(--font-weight-normal);
   }
+  /* The iOS app's text follows the phone's text size (Dynamic Type; the
+     maintainer's call, 2026-12-09, the text alone, as native; the app's
+     word, `data-app`, src/views/layout.rs): the root takes the body
+     style's size, every rem with it, the font and line height set again
+     after the shorthand, the spacing kept in pixels so the layout stays.
+     Android's webview scales the text itself (MainActivity.kt). */
+  :root[data-app]:not([data-app="android"]) {
+    font: -apple-system-body;
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+    --spacing: 4px;
+  }
 
   /* Leptos wraps an island in <leptos-island> and its server-rendered
      children in <leptos-children>. Browsers lay unknown elements out as
