@@ -46,7 +46,7 @@ updates it in the same commit.
 | The app's page handed to a browser by a cache, or back | Every page says it differs by the user agent (`Vary: User-Agent`): the apps' word draws `data-app` and a viewport with no pinch; no browser's request carries it | `src/render.rs` | `tests/requests/home.rs` |
 | A link in the app opening a file or another app | The app hands the system only the schemes it names; any other goes nowhere | `src-tauri/src/lib.rs` | `src-tauri/src/lib.rs` |
 | The app's session on another phone | Android's backup and its transfer to a new phone are off (`allowBackup`, `res/xml/data_extraction_rules.xml`): the webview keeps the session's cookie | `src-tauri/gen/android/app/src/main/` | `src-tauri/src/lib.rs` |
-| Known-vulnerable crates and npm packages | `cargo audit` over the three locks and `npm audit` (`tools/npm-audit.mjs`, against the accepted list) with every suite run (`testing.md`, Advisories); `cargo audit` as the production deploy's first gate (`production.md`), and in CI when Actions is on | `.cargo/audit.toml`, `.claude/deps.md` | the suite's `advisories` line, the deploy chain |
+| Known-vulnerable crates and npm packages | `cargo audit` over the three locks and `npm audit`, against the accepted list (`ci/advisories.mjs`), with every suite run (`testing.md`, Advisories); `cargo audit` as the production deploy's first gate (`production.md`), and in CI when Actions is on | `.cargo/audit.toml`, `.claude/deps.md` | the suite's `advisories` line, the deploy chain |
 
 ## The review of 2026-10-18
 
