@@ -41,6 +41,14 @@ Yanked, in all three locks:
 - `pin-project-lite` 0.2.17: ends with 0.2.19 (released 2026-12-02, qualifies 2026-12-16).
 - `serde`, `serde_core`, `serde_derive` 1.0.229: end with 1.0.230 (released 2026-12-08, qualifies 2026-12-22).
 
+## Ignores gone
+
+Each out of `.cargo/audit.toml`, the day and why, so a returning id is known:
+
+- RUSTSEC-2026-0173, `proc-macro-error2` (via `leptos_macro`), unmaintained: gone 2026-11-06, Leptos no longer pulled it in.
+- RUSTSEC-2023-0071, `rsa`, timing side-channel, and RUSTSEC-2026-0387, `crypto-bigint` 0.5, timing variability, both through jsonwebtoken in Loco's `auth`: gone 2026-11-09, the crates left with jsonwebtoken on Loco 1.3.1.
+- RUSTSEC-2026-0459, `libsqlite3-sys` 0.37.0 (via sqlx-sqlite 0.9.0), stale memory beside a crafted `-wal`: accepted 2026-11-11, gone 2026-12-02 with `libsqlite3-sys` 0.40.0.
+
 ## Workarounds
 
 - **sqlx #4434** (a connection a full disk left inside a transaction): fixed in sqlx 0.9.1 (#4473), taken 2026-12-01, `close_stuck` gone. Its test stays: `a_transaction_sqlite_ended_leaves_the_connection_writing` (`tests/models/sql_pool.rs`).

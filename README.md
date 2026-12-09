@@ -3,7 +3,7 @@
 **Rust, with a few islands.** A full-stack starter made for coding agents.
 
 [![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue)](#license)
-[![Rust 1.94+](https://img.shields.io/badge/rust-1.94%2B-orange)](docs/prerequisites.md)
+[![Rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange)](docs/prerequisites.md)
 [![Platforms: web, iOS, Android, Windows, macOS, Linux](https://img.shields.io/badge/platforms-web%20%7C%20iOS%20%7C%20Android%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](docs/development.md#the-app)
 
 ## About OxIsle
