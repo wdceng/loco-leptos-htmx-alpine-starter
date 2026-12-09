@@ -1120,6 +1120,20 @@ fn the_apps_start_page_may_ask_its_site() {
         [site],
         "`connect-src` in tauri.conf.json must be the start page's `SITE`, alone"
     );
+    // The rest whole: its own script and style alone, nothing else. The
+    // lanes swap only the site, so an `'unsafe-inline'` added here, or
+    // `default-src 'none'` dropped, would pass every one of them.
+    let directives: Vec<&str> = csp.split(';').map(str::trim).collect();
+    assert_eq!(
+        directives,
+        [
+            "default-src 'none'",
+            format!("connect-src {site}").as_str(),
+            "script-src 'self'",
+            "style-src 'self'",
+        ],
+        "the app's CSP, directive by directive"
+    );
 }
 
 /// The browser tests' open files raised before a lane starts a process, and
