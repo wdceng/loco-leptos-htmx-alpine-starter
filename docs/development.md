@@ -137,8 +137,9 @@ ci/check.sh
 ```
 
 - **What it runs:** fmt's check and both halves' clippy always; the
-  browser tests' crate's fmt and clippy where `e2e/` changed; `npm run
-  lint` where JS, a `jsconfig`, `package.json` or a stylesheet changed.
+  browser tests' crate's fmt and clippy where `e2e/` changed; the app's
+  (`src-tauri/`, its whole workspace) where it changed; `npm run lint`
+  where JS, a `jsconfig`, `package.json` or a stylesheet changed.
   Changed since the branch left main, committed or not.
 - **Its builds go to `target/claude`,** whatever `CARGO_TARGET_DIR`
   says, apart from the watch loop's `target/`. The runs and the lanes
