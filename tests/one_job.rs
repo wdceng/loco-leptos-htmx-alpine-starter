@@ -487,7 +487,9 @@ fn every_structured_data_block_is_the_shells() {
 /// writer, `page_address`, which a move carries too (`moved_head`): an
 /// islands app on this stack wrote them a second time in a script for its
 /// moves before htmx's partials (2026-11-30). Nor does a script of ours
-/// touch them, a comment aside.
+/// touch them, a comment aside: the site's, the app's in-page scripts and
+/// its start page's, every folder of hand-written JS (as a sister project
+/// reads them, 2026-12-09).
 #[test]
 fn every_page_address_in_the_head_is_the_page_address() {
     for pattern in [r#""og:url""#, r#""canonical""#] {
@@ -497,13 +499,17 @@ fn every_page_address_in_the_head_is_the_page_address() {
             "`page_address` (views/layout.rs)",
         );
     }
-    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("public/js");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut scripts = Vec::new();
+    for dir in ["public/js", "src-tauri/in-page", "src-tauri/offline"] {
+        let mut read = Vec::new();
+        texts(&root.join(dir), &mut read);
+        read.retain(|(path, _)| path.extension().is_some_and(|ext| ext == "js"));
+        assert!(!read.is_empty(), "{dir}: no script read");
+        scripts.extend(read);
+    }
     let mut found = Vec::new();
-    for entry in fs::read_dir(&scripts).expect("public/js") {
-        let path = entry.expect("an entry").path();
-        let Ok(text) = fs::read_to_string(&path) else {
-            continue;
-        };
+    for (path, text) in &scripts {
         for (at, line) in text.lines().enumerate() {
             let code = line.trim_start();
             let comment = code.starts_with("//") || code.starts_with('*') || code.starts_with("/*");
