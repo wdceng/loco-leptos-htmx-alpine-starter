@@ -60,7 +60,16 @@ android {
             }
         }
         getByName("release") {
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // The app lanes' release (src-tauri/app-for.sh,
+            // E2E_APP_RELEASE=1): signed with the Mac's debug key, so the
+            // emulator installs it, and the lane's site on plain http.
+            val forTests = providers.environmentVariable("E2E_APP_RELEASE").orNull == "1"
+            if (forTests) {
+                signingConfig = signingConfigs.getByName("debug")
+                manifestPlaceholders["usesCleartextTraffic"] = "true"
+            } else {
+                signingConfigs.findByName("release")?.let { signingConfig = it }
+            }
             optimization {
                enable = true
             }

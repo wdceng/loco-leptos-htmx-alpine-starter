@@ -445,6 +445,11 @@ change of mind gets a new line, and the old one moves to
   place of Android's `; wv)`. `apps` runs the three app lanes one after
   another, the development Mac's third round. As an islands app on this
   stack tests its own.
+- 2026-12-09: **The app lanes on a release build, opt-in**
+  (`E2E_APP_RELEASE=1`; the maintainer's call): only a release shows what
+  R8 strips, so a few tests run on one, signed with the Mac's debug key,
+  the webview's inspector on (`devtools`). Run only when the maintainer
+  calls the app lanes, no release build otherwise.
 - 2026-10-19: **A low-bar lane in Chrome 114** (`e2e/run.sh low`), the
   oldest Chrome the template supports, about 30 months back: the same
   tests, local only. Firefox 128, iOS 17.5 and Android 15 are left to the
