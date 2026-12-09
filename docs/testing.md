@@ -315,6 +315,9 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 - **A lane's line is green only where it booted** (its
   `target/e2e/<lane>/boot.txt` says `booted`), passed none below zero,
   ran tests and none failed; the runner's and a full run's alike.
+- **A lane is judged on the Mac it ran on,** in its checkout: its
+  `boot.txt` is read from there, so judged anywhere else every lane
+  reads "did not boot".
 - **A commit that needs no run** (docs or the test scripts alone):
   `--carried-from <hash> <why>` writes its `suite … carried:` line from
   the earlier hash, refused unless the log has that hash's suite green.
@@ -344,7 +347,8 @@ node security/advisories.mjs
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.
 - **npm has no ignore file:** `security/advisories.mjs` holds `npm audit`'s
-  ids against `.claude/deps.md`'s accepted list, names a new one, and
+  ids against `.claude/deps.md`'s accepted list (its `### npm` part
+  alone, another kind's GHSA ids never npm's), names a new one, and
   names in the last line an accepted one npm no longer reports, only
   where npm answered.
 - **A red line is read the same day:** the advisory checked against the
@@ -472,8 +476,9 @@ Mac's own. A hand check's by hand:
   counted.
 - **The run, one of:** `run` (a start that failed), `suite` (`carried`
   from a green hash, its reason after it), `lint`, `app` (the app's Rust
-  tests), `advisories`, a lane's name, `round` and `full`
-  (a full run's, `done` in place of green), `scan`, `hand <check>` (two
+  tests), `advisories`, a lane's name, `round` (a full run's round, green
+  only where every lane was green and `run.sh` exited 0), `full` (a full
+  run's end, `done` in place of green), `scan`, `hand <check>` (two
   fields, the check's name one word).
 - **Where:** the Mac, `M1` or `M5`, read from its chip; a hand check's
   device.

@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 // This project's own values, the one block another project changes: its
 // Cargo.lock files, and the list whose "Accepted advisories" section holds
-// the npm ids it accepts, each from the project's root.
+// the npm ids it accepts under `### npm`, each from the project's root.
 export const LOCKS = ["Cargo.lock", "src-tauri/Cargo.lock", "e2e/Cargo.lock"];
 export const DEPS = ".claude/deps.md";
 
@@ -73,7 +73,8 @@ export const reported = (json) => {
 };
 
 /**
- * The GHSA ids in the list's "Accepted advisories" section.
+ * The GHSA ids under the list's "Accepted advisories", in its `### npm`
+ * part alone: another kind's (Cargo, Gradle) are never npm's to report.
  * @param {string} markdown
  * @returns {Set<string>}
  */
@@ -84,7 +85,11 @@ export const accepted = (markdown) => {
   if (section === undefined) {
     throw new Error(`no Accepted advisories section in ${DEPS}`);
   }
-  return new Set(section.match(GHSA) ?? []);
+  const npm = section.split(/^### /m).find((part) => /^npm\b/.test(part));
+  if (npm === undefined) {
+    throw new Error(`no ### npm under Accepted advisories in ${DEPS}`);
+  }
+  return new Set(npm.match(GHSA) ?? []);
 };
 
 /**
