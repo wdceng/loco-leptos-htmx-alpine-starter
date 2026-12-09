@@ -383,10 +383,11 @@ impl Page {
 
     /// A DevTools command on the driver's own session rather than the
     /// page's socket: what the driver itself keeps (its browser log).
-    /// Edge's goes to msedgedriver's own address ([`EdgeDevTools`]).
+    /// Edge's goes to msedgedriver's own address ([`EdgeDevTools`]); the
+    /// Android app's to the chromedriver attached to its webview.
     pub async fn driver_devtools(&self, method: &str, params: Value) -> WebDriverResult<Value> {
         match self.browser {
-            Browser::Chrome => self.driver.cdp().send_raw(method, params).await,
+            Browser::Chrome | Browser::App => self.driver.cdp().send_raw(method, params).await,
             Browser::Edge => self
                 .driver
                 .handle()

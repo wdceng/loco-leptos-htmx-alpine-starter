@@ -186,6 +186,48 @@ impl Drop for Offline {
     }
 }
 
+/// Addresses the app hands to nobody, a page's move to each staying in
+/// place: another app's intent, a file, a share (as an islands app on this
+/// stack tries them).
+const NOWHERE: [&str; 3] = [
+    "intent://example.com/#Intent;scheme=https;package=com.android.chrome;end",
+    "file:///etc/hosts",
+    "smb://example.com/share",
+];
+
+/// The pages' addresses in a debugging socket's `/json` list, one space
+/// between; empty where the list is no list.
+fn listed_addresses(listed: &serde_json::Value) -> String {
+    listed
+        .as_array()
+        .map(|pages| {
+            pages
+                .iter()
+                .filter_map(|page| page["url"].as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default()
+}
+
+/// Whether one of the addresses `shown` is `page`, whatever its query.
+fn shows(shown: &str, page: &str) -> bool {
+    shown.split(' ').any(|address| {
+        address
+            .strip_prefix(page)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('?'))
+    })
+}
+
+/// Android's crash buffer's lines of the app's own process ending: a
+/// `FATAL EXCEPTION` or a native crash naming its package.
+fn crashes_of(log: &str, app: &str) -> Vec<String> {
+    log.lines()
+        .filter(|line| line.contains(app))
+        .map(str::to_owned)
+        .collect()
+}
+
 impl Page {
     /// `args` to adb on the lane's device, off the async threads.
     async fn on_device(&self, args: &[&str]) -> WebDriverResult<String> {
@@ -259,6 +301,300 @@ impl Page {
         ])
         .await
         .map(drop)
+    }
+
+    /// Android's auto-rotation as found, "0", "1" or "null" where never
+    /// set, for [`Page::turned`] to put back.
+    pub async fn auto_rotation(&self) -> WebDriverResult<String> {
+        let said = self
+            .on_device(&[
+                "shell",
+                "settings",
+                "get",
+                "system",
+                "accelerometer_rotation",
+            ])
+            .await?;
+        Ok(said.trim().to_owned())
+    }
+
+    /// The screen turned a quarter (`sideways`), auto-rotation off, as a
+    /// person holds the phone with the rotation locked; or upright again,
+    /// auto-rotation back as it was found (`auto`, [`Page::auto_rotation`]).
+    pub async fn turned(&self, sideways: bool, auto: &str) -> WebDriverResult<()> {
+        let rotation = if sideways { "1" } else { "0" };
+        let put = |name: &'static str, value: String| async move {
+            self.on_device(&["shell", "settings", "put", "system", name, &value])
+                .await
+                .map(drop)
+        };
+        put("accelerometer_rotation", "0".to_owned()).await?;
+        put("user_rotation", rotation.to_owned()).await?;
+        match (sideways, auto) {
+            (true, _) => Ok(()),
+            (false, "null") => self
+                .on_device(&[
+                    "shell",
+                    "settings",
+                    "delete",
+                    "system",
+                    "accelerometer_rotation",
+                ])
+                .await
+                .map(drop),
+            (false, auto) => put("accelerometer_rotation", auto.to_owned()).await,
+        }
+    }
+
+    /// Android's crash buffer emptied, so [`Page::app_crashes`] reads the
+    /// test's own.
+    pub async fn clear_crashes(&self) -> WebDriverResult<()> {
+        self.on_device(&["logcat", "-b", "crash", "-c"])
+            .await
+            .map(drop)
+    }
+
+    /// The app's crashes in Android's crash buffer since it was emptied.
+    pub async fn app_crashes(&self) -> WebDriverResult<Vec<String>> {
+        let log = self.on_device(&["logcat", "-b", "crash", "-d"]).await?;
+        Ok(crashes_of(&log, &app_package()))
+    }
+
+    /// The page's renderer crashed (DevTools' `Page.crash`) leaves the app
+    /// on its page, started again (src-tauri's `RenderGuard`, MainActivity's
+    /// `survived`): its process gone within 20 s, the home page in the app
+    /// within a minute, and no crash of the app's own in Android's buffer.
+    pub async fn app_survives_its_renderers_crash(&self) -> WebDriverResult<()> {
+        self.app_arrives("/").await?;
+        let pid = self
+            .app_pid()
+            .await?
+            .ok_or_else(|| WebDriverError::FatalError("the app runs no process".to_owned()))?;
+        self.clear_crashes().await?;
+        // The renderer ends under the command, which gets no answer.
+        let _ = self
+            .driver_devtools("Page.crash", serde_json::json!({}))
+            .await;
+        let started = Instant::now();
+        while self.app_pid().await?.as_deref() == Some(pid.as_str()) {
+            if started.elapsed() > Duration::from_secs(20) {
+                return Err(WebDriverError::FatalError(format!(
+                    "the app's process {pid} still there 20 s after its renderer's crash"
+                )));
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        let back = self.app_started_again().await;
+        let crashed = self.app_crashes().await?;
+        match (back, crashed.is_empty()) {
+            (Ok(()), true) => Ok(()),
+            (Err(e), true) => Err(e),
+            (_, false) => Err(WebDriverError::FatalError(format!(
+                "the app's process {pid} crashed with its renderer:\n{}",
+                crashed.join("\n")
+            ))),
+        }
+    }
+
+    /// The app started again by itself, its home page shown within a
+    /// minute, read from its new webview's debugging socket: the driver's
+    /// page went with the old process.
+    async fn app_started_again(&self) -> WebDriverResult<()> {
+        let home = self.url("/");
+        let started = Instant::now();
+        loop {
+            let shown = self.webview_addresses().await?;
+            if shows(&shown, &home) {
+                return Ok(());
+            }
+            if started.elapsed() > Duration::from_secs(60) {
+                return Err(WebDriverError::FatalError(format!(
+                    "the app not on its home page a minute after its renderer's crash, its webview on {shown:?}"
+                )));
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
+
+    /// The app's webview's pages' addresses, one space between, from its
+    /// process's debugging socket (`webview_devtools_remote_<pid>`, open in
+    /// a debug build) forwarded for one read; empty while it runs none.
+    async fn webview_addresses(&self) -> WebDriverResult<String> {
+        let Some(pid) = self.app_pid().await? else {
+            return Ok(String::new());
+        };
+        let socket = format!("localabstract:webview_devtools_remote_{pid}");
+        let port = self.on_device(&["forward", "tcp:0", &socket]).await?;
+        let port = port.trim();
+        let listed = reqwest::get(format!("http://127.0.0.1:{port}/json")).await;
+        let _ = self
+            .on_device(&["forward", "--remove", &format!("tcp:{port}")])
+            .await;
+        let listed: serde_json::Value = match listed {
+            Ok(answer) => answer.json().await.unwrap_or_default(),
+            Err(_) => return Ok(String::new()),
+        };
+        Ok(listed_addresses(&listed))
+    }
+
+    /// The page sent to a scheme the app hands to nobody stays where it
+    /// was (src-tauri/src/lib.rs, `destination`): each of [`NOWHERE`] by the
+    /// page's own move, the app in front three seconds on, on the home page
+    /// as it was, no other app opened. Both apps' test.
+    pub async fn app_opens_no_other_scheme(&self) -> WebDriverResult<()> {
+        self.app_arrives("/").await?;
+        self.mark().await?;
+        for url in NOWHERE {
+            self.app_follows_out(&format!("location.href = {url:?}"))
+                .await?;
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            self.app_still_home(&format!("the page sent to {url}"))
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// The app in front within 10 s, on the home page marked before
+    /// ([`Page::mark`]), or the error says where it is, after `after`.
+    async fn app_still_home(&self, after: &str) -> WebDriverResult<()> {
+        let app = app_package();
+        self.until_on_top("the app", |top| top == app, Duration::from_secs(10))
+            .await
+            .map_err(|e| WebDriverError::FatalError(format!("{after}: {e}")))?;
+        let at = self
+            .eval("return [location.origin + location.pathname, window.__e2eMark === true]")
+            .await?;
+        if at != serde_json::json!([self.url("/"), true]) {
+            return Err(WebDriverError::FatalError(format!(
+                "{after}: the page at {at}, wanted the home page as it was"
+            )));
+        }
+        Ok(())
+    }
+
+    /// The start page's "Try again" (src-tauri/offline/start.js), the app
+    /// started with no way to the site ([`crate::browse_app_offline`]): its
+    /// message up and kept through the quiet tries for 12 s, never
+    /// "Connecting…" between; on Android the network back with the site
+    /// still cut, the message then "not reachable"; the site put back and
+    /// the button tapped, the site's home page after. A quiet try, every
+    /// 5 s, may open it first, so the tap is proven to break nothing, not to
+    /// open the site alone (as an islands app on this stack, 2026-12-09).
+    pub async fn app_start_page_tries_again_on_its_button(&self) -> WebDriverResult<()> {
+        self.until_within(
+            "the start page's message",
+            "const problem = document.getElementById('problem');
+             return !!problem && !problem.hidden",
+            Duration::from_secs(30),
+        )
+        .await?;
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(12) {
+            let kept = self
+                .eval(
+                    "return !document.getElementById('problem').hidden
+                        && document.getElementById('connecting').hidden",
+                )
+                .await?;
+            if kept != serde_json::Value::Bool(true) {
+                return Err(WebDriverError::FatalError(format!(
+                    "the message not kept through the quiet tries, {:.0?} after it",
+                    started.elapsed()
+                )));
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        if self.browser.is_ios_app() {
+            device_ios::site_resumed(&self.dir).map_err(WebDriverError::FatalError)?;
+        } else {
+            // The network back fires `online`, a check against the cut site.
+            self.airplane(false).await?;
+            self.until_within(
+                "the start page saying the site isn't reachable",
+                "return !document.getElementById('problem').hidden
+                    && document.getElementById('problem-title').textContent
+                        === \"The site isn't reachable right now\"",
+                Duration::from_secs(30),
+            )
+            .await?;
+            self.site_forwarded(true).await?;
+        }
+        let tapped = if self.browser.is_ios_app() {
+            device_ios::tap_button(self, "Try again").await
+        } else {
+            self.press("#retry").await
+        };
+        self.app_arrives("/").await?;
+        // A tap that missed because a quiet try had opened the site already
+        // broke nothing: the site is there. Said, for the run's output.
+        if let Err(why) = tapped {
+            eprintln!("Try again not tapped, a quiet try first: {why}");
+        }
+        Ok(())
+    }
+
+    /// A new tab's link to another site (`target="_blank"`), added to the
+    /// home page, which marks it (the site has none of its own,
+    /// `no_page_opens_a_new_tab`), tapped as a finger does: another app in
+    /// front, then the app woken on the same document. A finger's tap, as a
+    /// person's: a new window asks for one.
+    pub async fn app_hands_a_new_tab_to_the_phone(&self) -> WebDriverResult<()> {
+        const LINK: &str = "#e2e-new-tab";
+        self.app_arrives("/").await?;
+        self.eval(
+            "const a = document.createElement('a');
+             a.href = 'https://example.com/'; a.target = '_blank';
+             a.id = 'e2e-new-tab'; a.textContent = 'e2e new tab';
+             a.style.display = 'block'; a.style.padding = '16px';
+             document.querySelector('main').prepend(a);
+             a.scrollIntoView({ block: 'center', behavior: 'instant' });
+             return true",
+        )
+        .await?;
+        self.mark().await?;
+        if self.browser.is_ios_app() {
+            self.app_finger_on(&format!("document.querySelector({LINK:?})"))
+                .await?;
+        } else {
+            self.press(LINK).await?;
+        }
+        let app = app_package();
+        self.until_on_top(
+            "another app",
+            |top| !top.is_empty() && top != app,
+            Duration::from_secs(15),
+        )
+        .await?;
+        // The other app's own first screens let open before the app is
+        // woken: they came a moment after the hand-over and stood over it.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        self.app_back().await?;
+        self.until_on_top("the app", |top| top == app, Duration::from_secs(10))
+            .await?;
+        self.app_arrives("/").await?;
+        if !self.in_place().await? {
+            return Err(WebDriverError::FatalError(
+                "the home page loaded again after the new tab's link".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// A finger's tap at the centre of `element`, a script's expression, on
+    /// the iOS app's native side, so the webview takes it as a person's (a
+    /// new window asks for one); the session left on the native side.
+    async fn app_finger_on(&self, element: &str) -> WebDriverResult<()> {
+        let centre = self
+            .eval(&format!(
+                "const r = ({element}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"
+            ))
+            .await?;
+        match (centre[0].as_f64(), centre[1].as_f64()) {
+            (Some(x), Some(y)) => device_ios::tap_at(self, x, y).await,
+            _ => Err(WebDriverError::FatalError(format!(
+                "the centre of {element}: {centre}"
+            ))),
+        }
     }
 
     /// Whether the app's window asks for the system's buttons at the foot
@@ -417,7 +753,38 @@ fn lit_buttons(dump: &str, app: &str) -> Option<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::{lit_buttons, top_of};
+    use super::{crashes_of, listed_addresses, lit_buttons, shows, top_of};
+
+    /// The crash buffer's lines naming the app, no other app's.
+    #[test]
+    fn the_apps_crashes_are_its_own() {
+        let log = "--------- beginning of crash\n\
+                   E AndroidRuntime: Process: com.other.app, PID: 7\n\
+                   E AndroidRuntime: Process: com.example.app, PID: 9\n";
+        assert_eq!(
+            crashes_of(log, "com.example.app"),
+            ["E AndroidRuntime: Process: com.example.app, PID: 9"]
+        );
+        assert!(crashes_of("", "com.example.app").is_empty());
+    }
+
+    /// A webview's pages' addresses from its `/json` list, and a page shown
+    /// whatever its query, never a longer path.
+    #[test]
+    fn the_webviews_addresses_show_a_page() {
+        let listed = serde_json::json!([
+            { "url": "http://localhost:5150/?from=app" },
+            { "type": "service_worker" },
+        ]);
+        let shown = listed_addresses(&listed);
+        assert_eq!(shown, "http://localhost:5150/?from=app");
+        assert!(shows(&shown, "http://localhost:5150/"));
+        assert!(!shows(
+            "http://localhost:5150/login",
+            "http://localhost:5150/"
+        ));
+        assert_eq!(listed_addresses(&serde_json::json!({})), "");
+    }
 
     /// The system's buttons' look read from the app's window alone, as a
     /// number or by the flags' names, none for nothing.
