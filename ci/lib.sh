@@ -10,13 +10,14 @@
 # chip's name in lower case), and the log's path under its home folder
 # (E2E_RESULTS_LOG on the command for another). The Mac ci/run.sh runs on,
 # any other refused. The browser lane `--lane` runs (e2e/run.sh's), and
-# the app's folder, its Rust tests run on a change there; '' for none.
+# the app's folder, its Rust tests run and its fmt and clippy checked on
+# a change there; '' for none.
 ci_log_mac=M1
 ci_log=Developer/oxisle-ci-results.log
 ci_run_mac=M5
 # shellcheck disable=SC2034 # read by ci/run.sh
 ci_lane=chrome
-# shellcheck disable=SC2034 # read by ci/run.sh
+# shellcheck disable=SC2034 # read by ci/run.sh and ci/check.sh
 ci_app=src-tauri
 # The run Mac's checkout, under its home folder, where ci/run.sh marks
 # each hash's verdict; the remote ci/merge.sh merges on; the branch every

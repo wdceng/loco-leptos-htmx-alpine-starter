@@ -2502,6 +2502,7 @@ fn check_world(scratch: &Scratch, lib: &str) {
     scratch.write("upstream/ci/lib.sh", lib);
     scratch.write("upstream/src/lib.rs", "");
     scratch.write("upstream/e2e/src/lib.rs", "");
+    scratch.write("upstream/src-tauri/src/lib.rs", "");
     scratch.write("upstream/style/site.css", "");
     let upstream = scratch.path().join("upstream");
     committed(&upstream);
@@ -2541,7 +2542,8 @@ fn check_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
 
 /// ci/check.sh runs fmt's check and both halves' clippy on every change,
 /// the browser tests' crate's fmt and clippy in its folder where it
-/// changed, the lint where a stylesheet (or JS) changed, a file not yet
+/// changed, the app's in its folder where it changed (its whole
+/// workspace), the lint where a stylesheet (or JS) changed, a file not yet
 /// committed or new counted; its builds in ci/lib.sh's folder, never the
 /// caller's. The first check that fails ends it: one line naming it,
 /// exit 1, nothing after. A word after it exits 2.
@@ -2564,17 +2566,18 @@ fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
     assert_eq!(calls, both_halves);
 
     scratch.write("project/e2e/src/lib.rs", "// not committed\n");
+    scratch.write("project/src-tauri/src/lib.rs", "// not committed\n");
     scratch.write("project/style/new.css", "");
     let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
     assert!(ran.status.success(), "{}", stderr(&ran));
     assert_eq!(
         stdout(&ran).trim(),
-        "ci/check.sh: green: fmt clippy clippy-wasm e2e-fmt e2e-clippy lint"
+        "ci/check.sh: green: fmt clippy clippy-wasm e2e-fmt e2e-clippy app-fmt app-clippy lint"
     );
     assert_eq!(
         calls,
         format!(
-            "{both_halves}cargo fmt --all -- --check @e2e {target}\ncargo clippy --all-targets -- -D warnings @e2e {target}\nnpm run lint @project {target}\n"
+            "{both_halves}cargo fmt --all -- --check @e2e {target}\ncargo clippy --all-targets -- -D warnings @e2e {target}\ncargo fmt --all -- --check @src-tauri {target}\ncargo clippy --workspace --all-targets -- -D warnings @src-tauri {target}\nnpm run lint @project {target}\n"
         )
     );
 

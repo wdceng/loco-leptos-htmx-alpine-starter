@@ -6,7 +6,8 @@
 #
 # cargo fmt's check, clippy on the workspace and on the browser half
 # (wasm32, hydrate), the browser tests' crate's fmt and clippy where its
-# folder changed, and the JS and CSS lint where a path ci/lib.sh names
+# folder changed, the app's (ci/lib.sh's ci_app) where its folder
+# changed, and the JS and CSS lint where a path ci/lib.sh names
 # changed: changed since the branch left main, committed or not, new
 # files too (every file where there is no main to compare with). Its
 # builds in ci/lib.sh's ci_check_target, never a CARGO_TARGET_DIR the
@@ -75,6 +76,10 @@ check clippy-wasm cargo clippy ${ci_wasm_package:+-p "$ci_wasm_package"} --lib -
 if [[ -n $ci_e2e ]] && touched "$ci_e2e/*"; then
   check e2e-fmt inside "$ci_e2e" cargo fmt --all -- --check
   check e2e-clippy inside "$ci_e2e" cargo clippy --all-targets -- -D warnings
+fi
+if [[ -n $ci_app ]] && touched "$ci_app/*"; then
+  check app-fmt inside "$ci_app" cargo fmt --all -- --check
+  check app-clippy inside "$ci_app" cargo clippy --workspace --all-targets -- -D warnings
 fi
 # The globs read as words, never matched against this folder's files.
 read -r -a lint_globs <<<"$ci_lint_paths"
