@@ -12,16 +12,19 @@
 # [::1] alone on the Mac, which Docker never reaches). An admin signed up
 # through the form, made an admin in the database, and signed in as a
 # person is, its mails read from the Mailpit; then ZAP's
-# plan, security/zap.yaml, signed in as the admin (its spiders, the passive
-# rules and the active scan's attacks), and Nuclei's templates under
-# security/nuclei.yaml, signed out, one after the other; their reports in
-# target/security/ (zap.html, zap.json, nuclei.jsonl), read by a person.
-# The run fails where a scanner wrote no report, where ZAP failed or met a
-# rule its plan FAILs or a High, where the admin's session did not last the
-# scan, where Nuclei skipped the site, and where the site answered any
-# request with a 5xx (its server.log, a line a request). Then our own
-# forged posts, each with the answer it must get, failing the run on any
-# other. E2E_BUILT=1 skips the build, a lane's way.
+# plan, security/zap.yaml (the signed-out forms by a second name, the
+# admin's cookie kept off it, then the site signed in as the admin: its
+# spiders, the passive rules and the active scan's attacks), and Nuclei's
+# templates under security/nuclei.yaml, signed out, one after the other;
+# their reports in target/security/ (zap.html, zap.json, nuclei.jsonl),
+# read by a person. The run fails where a scanner wrote no report, where
+# ZAP failed or met a rule its plan FAILs or a High, where the admin's
+# session did not last the scan, where Nuclei skipped the site or lost it
+# on more than a few requests, where a signed-out form got no post from
+# the scan, and where the site answered any request with a 5xx (its
+# server.log, a line a request). Then our own forged posts, each with the
+# answer it must get within 10 s, failing the run on any other.
+# E2E_BUILT=1 skips the build, a lane's way.
 
 if ((BASH_VERSINFO[0] < 4)); then
   echo "security/scan.sh needs bash 4 or newer (Homebrew's), not $BASH_VERSION: run it from a login shell (zsh -l)" >&2
@@ -71,9 +74,11 @@ ports_free "$site" "$smtp" "$web"
 if [[ -z ${E2E_BUILT:-} ]]; then
   build
 fi
-# ZAP's container kept after its run for its log, then gone.
+# ZAP's container kept after its run for its log, then gone; Nuclei's
+# named too, so a scan stopped midway ends both.
 zap_box="starter-scan-zap-$$"
-trap 'docker rm -f "$zap_box" >/dev/null 2>&1 || true; stop_site' EXIT
+nuclei_box="starter-scan-nuclei-$$"
+trap 'docker rm -f "$zap_box" "$nuclei_box" >/dev/null 2>&1 || true; stop_site' EXIT
 start_site
 wait_up
 
@@ -140,15 +145,19 @@ echo "the admin signed in"
 
 rm -f "$lane"/zap.html "$lane"/zap.json "$lane"/zap.log "$lane"/zap-summary.json "$lane"/nuclei.jsonl "$lane"/nuclei-errors.jsonl
 # The plan read from the folder ZAP works in, the session's cookie on every
-# request ZAP sends (its ZAP_AUTH_HEADER), no call home (-silent).
+# request ZAP sends to the site's own name (ZAP_AUTH_HEADER, _SITE), none
+# on the visitor's (visitor.internal, the same site), no call home
+# (-silent). The scan's posts counted from here on (`scan_from`).
 cp security/zap.yaml "$lane/zap.yaml"
+scan_from=$(wc -l <"$lane/server.log")
 zap_exit=0
-docker run --name "$zap_box" -v "$lane:/zap/wrk:rw" \
-  -e ZAP_AUTH_HEADER=Cookie -e ZAP_AUTH_HEADER_VALUE="session=$session" "$zap_image" \
+docker run --name "$zap_box" -v "$lane:/zap/wrk:rw" --add-host visitor.internal:host-gateway \
+  -e ZAP_AUTH_HEADER=Cookie -e ZAP_AUTH_HEADER_VALUE="session=$session" \
+  -e ZAP_AUTH_HEADER_SITE=host.docker.internal "$zap_image" \
   zap.sh -cmd -silent -autorun /zap/wrk/zap.yaml >"$lane/zap.txt" 2>&1 || zap_exit=$?
 docker cp "$zap_box:/home/zap/.ZAP/zap.log" "$lane/zap.log" >/dev/null 2>&1 || echo "ZAP's log not kept" >&2
 docker rm -f "$zap_box" >/dev/null 2>&1 || true
-docker run --rm -v "$templates:/templates:ro" -v "$root/security:/security:ro" -v "$lane:/out" "$nuclei_image" \
+docker run --rm --name "$nuclei_box" -v "$templates:/templates:ro" -v "$root/security:/security:ro" -v "$lane:/out" "$nuclei_image" \
   -u "$target" -t /templates -config /security/nuclei.yaml -j -or -o /out/nuclei.jsonl -nc \
   -elog /out/nuclei-errors.jsonl \
   >"$lane/nuclei.txt" 2>&1 || true
@@ -227,22 +236,62 @@ if grep -qF "Skipped host.docker.internal:$site from target list as found unresp
   echo "Nuclei skipped the site as unresponsive, its checks cut short: run it again on a quiet Mac (target/security/nuclei.txt)" >&2
   failed=1
 fi
+# Short of skipping it, a site that stopped answering shows only as
+# network errors in Nuclei's log, and past a few its zero is no verdict
+# (as a sister project counts them, 2026-12-09). Our site's own port
+# alone; the templates whose requests never end their headers time out by
+# design.
+nuclei_lost_limit=10
+if ! lost=$(python3 -I -c '
+import json, sys
+by_design = ("CVE-2019-12987", "CVE-2019-12988")
+network = ("i/o timeout", "deadline exceeded", "could not connect", "connection refused", "connection reset", "context cancel", "EOF")
+lost = []
+try:
+    lines = open(sys.argv[1]).readlines()
+except FileNotFoundError:
+    lines = []
+for line in lines:
+    if not line.strip():
+        continue
+    error = json.loads(line)
+    where = str(error.get("address")) + " " + str(error.get("input"))
+    template = str(error.get("template"))
+    if ":" + sys.argv[2] not in where or any(name in template for name in by_design):
+        continue
+    if any(word in str(error.get("error")) for word in network):
+        lost.append(template.rsplit("/", 1)[-1])
+print("Nuclei lost the site on", len(lost), "requests (target/security/nuclei-errors.jsonl)", file=sys.stderr)
+for template in sorted(set(lost)):
+    print("  ", template, file=sys.stderr)
+print(len(lost))
+' "$lane/nuclei-errors.jsonl" "$site"); then
+  echo "Nuclei's error log could not be read: target/security/nuclei-errors.jsonl" >&2
+  failed=1
+elif ((lost > nuclei_lost_limit)); then
+  echo "Nuclei lost the site on $lost requests, past $nuclei_lost_limit, its checks cut short: run it again on a quiet Mac" >&2
+  failed=1
+fi
 
 # What the scanners reached, from the site's own line a request (its
 # `http.path`, the route's pattern, never the query:
 # src/middleware/request_log.rs): the routes that answered (never a miss's
 # 404 or a 405), and any 5xx, which fails the run: a scanner's probe must
-# never break a page.
+# never break a page. Each signed-out form must have had a post from the
+# scan (from `scan_from` on), or its attacks never reached it.
 broke=0
 if ! broke=$(python3 -I -c '
 import re, sys
 line = re.compile(r"finished processing request .*status=(\d+) http\.method=(\S+) http\.path=(\S+)")
-routes, broke, refused = set(), [], 0
-for raw in open(sys.argv[1], errors="replace"):
+forms = ("/login", "/register", "/forgot", "/reset", "/verify", "/verify/resend")
+routes, broke, refused, posted = set(), [], 0, set()
+for number, raw in enumerate(open(sys.argv[1], errors="replace")):
     found = line.search(re.sub(r"\x1b\[[0-9;]*m", "", raw))
     if not found:
         continue
     status, method, uri = found.groups()
+    if number >= int(sys.argv[2]) and method == "POST":
+        posted.add(uri.split("?")[0])
     refused += status == "429"
     if status.startswith("5"):
         broke.append(status + " " + method + " " + uri[:120])
@@ -253,13 +302,16 @@ for route in sorted(routes):
     print("  ", route, file=sys.stderr)
 for each in broke:
     print("   broke:", each, file=sys.stderr)
-print(len(broke))
-' "$lane/server.log"); then
+unposted = [form for form in forms if form not in posted]
+for form in unposted:
+    print("   no post from the scan: POST", form, file=sys.stderr)
+print(len(broke) + len(unposted))
+' "$lane/server.log" "$scan_from"); then
   echo "the site's log could not be read: target/security/server.log" >&2
   failed=1
 fi
 if ((broke > 0)); then
-  echo "the site answered $broke requests with a 5xx: target/security/server.log" >&2
+  echo "the site answered $broke requests with a 5xx or a signed-out form had no post from the scan, each named above: target/security/server.log" >&2
   failed=1
 fi
 
@@ -273,7 +325,12 @@ logged_before=$(grep -cF "cross-site post refused" "$lane/server.log" || true)
 post() {
   local want=$1 what=$2 got
   shift 2
-  got=$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '' "$@" "$own/forgot")
+  got=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST -d '' "$@" "$own/forgot" || true)
+  if [[ $got == 000 ]]; then
+    echo "   not $want: $what (no answer within 10 s)" >&2
+    failed=1
+    return
+  fi
   if [[ $want == refused ]]; then
     refusals=$((refusals + 1))
   fi

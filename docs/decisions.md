@@ -13,6 +13,12 @@ change of mind gets a new line, and the old one moves to
   how to run it, agentic development, the docs); its tables moved to
   `architecture.md` (Built from, Fixed upstream) and `development.md`
   (Where things are).
+- 2026-12-09: **The scan attacks the signed-out forms signed out:** ZAP
+  posts them by a second name (`visitor.internal`, the same site) that
+  never carries the admin's cookie, since signed in they answer with a
+  redirect and their own code is never reached; a form with no post from
+  the scan fails the run. Nuclei past 10 lost requests on our port fails
+  it too, its zero then no verdict; shellcheck joins the lint.
 - 2026-12-07: **The scan gives a verdict:** its forms' own bucket raised
   for the run (`E2E_AUTH_BURST`), since kept it answered 1,149 of ZAP's
   attacks on the forms with a 429; and Nuclei drops a host after 100
