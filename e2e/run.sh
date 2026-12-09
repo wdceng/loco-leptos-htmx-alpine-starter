@@ -346,7 +346,8 @@ family() {
   trap 'kill -TERM "${lanes[@]}" "$watching" 2>/dev/null; wait; exit 130' INT TERM
   # The gap after each device's lane, one a device in their order, growing
   # as each later device boots beside more already running.
-  local device_gaps=(${E2E_DEVICE_GAPS:-$default_gaps})
+  local device_gaps
+  read -ra device_gaps <<<"${E2E_DEVICE_GAPS:-$default_gaps}"
   local device=0
   for each in "${browsers[@]}"; do
     mkdir -p "$e2e/$each"
@@ -979,7 +980,7 @@ print(found[0] if found else "")' "$runtime" "$device_name")
       device=emulator-$emulator_port
       # The app built for the lane's site first, while nothing waits on it
       # (src-tauri/app-for.sh, 2 to 3 minutes; its log in src-tauri/target).
-      local apk= gpu=${E2E_EMULATOR_GPU:-host}
+      local apk='' gpu=${E2E_EMULATOR_GPU:-host}
       if [[ $kind == app ]]; then
         apk=$(built android) || {
           echo "the app's build failed (src-tauri/target/app-build-android.log)" >&2

@@ -46,6 +46,7 @@ Install commands are each tool's own. Your package manager works too.
 |-----|------|---------|---------|
 | 3.1 | **SMTP catcher** | `config/development.yaml` sends mail to `localhost:1025`. Registration and password reset need something listening. Mailpit, MailHog and maildev all default to 1025, with a web inbox on 8025 | `brew install mailpit && brew services start mailpit` on a Mac. Elsewhere `docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit`, or a native build from https://github.com/axllent/mailpit. Or set `stub: true` under `mailer:` to keep mail in memory. The browser tests need the `mailpit` command on every Mac that runs them: each lane starts its own (`testing.md`) |
 | 3.2 | **sqlite3** | Inspect the database files (`app_<env>.sqlite`). `.backup` makes a consistent copy while the app runs | Package manager, or https://sqlite.org/download.html |
+| 3.3 | **shellcheck** 0.11.0 | Lints the hand-written scripts (`development.md`, "Lint and Format") | `brew install shellcheck` |
 
 ## 4. Downloaded by cargo-leptos
 
