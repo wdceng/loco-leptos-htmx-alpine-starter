@@ -6,7 +6,9 @@ import { test } from "node:test";
 import {
   accepted,
   crates,
+  named,
   reported,
+  unanswered,
   verdict,
 } from "../../security/advisories.mjs";
 
@@ -151,4 +153,34 @@ test("green while only accepted ones remain, red on a new one, an ended one name
   );
   assert.deepEqual(fresh.fresh, [["GHSA-3924-r96c-gp9w", "minimatch"]]);
   assert.deepEqual(fresh.gone, ["GHSA-ghv9-86vm-4v8m", "GHSA-w3gc-668g-rf8f"]);
+});
+
+test("a cargo id is named with its crate and lock, an npm id with its package", () => {
+  assert.deepEqual(
+    named([["RUSTSEC-2026-0001", "a-crate"]], "e2e/Cargo.lock"),
+    ["RUSTSEC-2026-0001 (a-crate) in e2e/Cargo.lock"]
+  );
+  assert.deepEqual(named([["GHSA-3924-r96c-gp9w", "minimatch"]]), [
+    "GHSA-3924-r96c-gp9w (minimatch)",
+  ]);
+});
+
+test("an answer with no report keeps why, its first 300 bytes and its errors", () => {
+  const lines = unanswered("Cargo.lock", new SyntaxError("Unexpected token"), {
+    stdout: `<html>${"x".repeat(400)}`,
+    stderr: "    Fetching advisory database\nerror: couldn't fetch\n",
+  });
+  assert.equal(lines[0], "Cargo.lock: no answer: Unexpected token");
+  assert.equal(
+    lines[1],
+    `  its answer began: ${JSON.stringify(`<html>${"x".repeat(294)}`)}`
+  );
+  assert.deepEqual(lines.slice(2), [
+    "      Fetching advisory database",
+    "  error: couldn't fetch",
+  ]);
+  assert.deepEqual(
+    unanswered("npm", "spawn npm ENOENT", { stdout: "", stderr: "" }),
+    ["npm: no answer: spawn npm ENOENT"]
+  );
 });

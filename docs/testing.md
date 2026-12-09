@@ -321,7 +321,11 @@ Run with the suite at every hash, its result a line of its own in the
 results log (`advisories`, green or red; `ci/run.sh` writes it). Each
 lock and npm audited whatever the one before found, the allowed
 warnings printed; the last line green while only accepted advisories
-remain, else red with every id no one accepted, exit 1:
+remain, else red with every id no one accepted (a crate's
+`<id> (<crate>) in <lock>`, a package's `<id> (<package>)`), exit 1.
+A lock or npm with no report keeps why, the first 300 bytes of its
+answer and its errors in the output. The project's locks and list are
+the values at the script's top:
 
 ```bash
 node security/advisories.mjs
@@ -333,7 +337,8 @@ node security/advisories.mjs
   lock change.
 - **npm has no ignore file:** `security/advisories.mjs` holds `npm audit`'s
   ids against `.claude/deps.md`'s accepted list, names a new one, and
-  names an accepted one npm no longer reports.
+  names in the last line an accepted one npm no longer reports, only
+  where npm answered.
 - **A red line is read the same day:** the advisory checked against the
   code. Where it reaches us, its fix is taken at once, the one release not
   held to the two weeks. Where it does not, it goes into
