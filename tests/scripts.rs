@@ -708,16 +708,27 @@ fn a_lanes_summary_counts_its_tests_and_lists_the_slowest() {
 }
 
 /// A lane whose driver stopped opening sessions is said broken once, with
-/// when and why, its failures left to the list.
+/// when and why, the tests it never ran counted and their file named, and
+/// the engine its first session reported said.
 #[test]
 fn a_broken_lanes_summary_says_so_once() {
     let scratch = Scratch::new("summary-broken");
     scratch.write("iphone/no-session", "14:32:05: no session hosts\n");
+    scratch.write("iphone/not-run.txt", "moves::g\nmoves::h\nmoves::g\n");
+    scratch.write("iphone/engine.txt", "Safari 18.6 on iOS 18.6\n");
     let output = format!("{NEXTEST_OUTPUT}        FAIL [   1.000s] (7/9) app-e2e::e2e moves::g\n");
     let said = summary(&scratch, "iphone", &output);
     assert_eq!(said.matches("BROKEN").count(), 1, "{said}");
     assert!(
         said.contains("   BROKEN: no session on this lane since 14:32:05: no session hosts"),
+        "{said}"
+    );
+    assert!(
+        said.contains("   2 tests not run after it: target/e2e/iphone/not-run.txt"),
+        "{said}"
+    );
+    assert!(
+        said.contains("   engine: Safari 18.6 on iOS 18.6"),
         "{said}"
     );
     assert!(

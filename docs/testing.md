@@ -667,7 +667,13 @@ and an emulator's is the one of its Chrome's version
   Safari's windows; the lane refuses to start beside one, and quits its
   own at the end.
 - **A lane that stops opening sessions is marked broken** after two tests
-  in a row: the rest fail at once, and the summary says since when.
+  in a row, or two whose page stopped answering: the rest fail at once,
+  kept in `not-run.txt`, and the summary says since when and how many.
+- **A session that won't close has its browser ended** after 15 s, by the
+  folder its own process holds (an emulator's Chrome stopped on its
+  device), so the next test opens. Every driver request waits 90 s at most.
+- **The summary names each lane's engine** as its first session's driver
+  reported it (`engine.txt`): what the tests really ran on.
 
 - **Moves** (`e2e/tests/moves.rs`): the lazy island wakes; a link moves in
   place with its title, the focus on `<main>` and the title read out; no

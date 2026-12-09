@@ -245,7 +245,8 @@ is_device() {
 # refused before its tests (an app lane beside another) shows none, never
 # the last run's counts under this run's hash.
 fresh_lane() {
-  rm -f "$e2e/$1/nextest.txt" "$e2e/$1/boot.txt" "$e2e/$1/skipped.txt" "$e2e/$1/no-session"
+  rm -f "$e2e/$1/nextest.txt" "$e2e/$1/boot.txt" "$e2e/$1/skipped.txt" "$e2e/$1/no-session" \
+    "$e2e/$1/not-run.txt" "$e2e/$1/engine.txt"
 }
 
 # A lane's line from nextest's summary in its output: a skipped test is a
@@ -276,11 +277,21 @@ summary() {
     skipped=$(sort -u "$e2e/$lane/skipped.txt" | wc -l | tr -d ' ')
   fi
   echo "== $lane: $((passed - flaky - skipped)) passed, $((flaky)) flaky, $((${failed:-0})) failed, $skipped skipped"
-  # A lane whose driver stopped opening sessions (e2e/src/session.rs): said
-  # once, with why, its failures the list's to read, not a line each.
+  # The engine the tests really talked to, as its first session's driver
+  # said it (e2e/src/session.rs).
+  if [[ -s $e2e/$lane/engine.txt ]]; then
+    echo "   engine: $(head -1 "$e2e/$lane/engine.txt")"
+  fi
+  # A lane whose driver stopped opening sessions, or whose pages stopped
+  # answering (e2e/src/session.rs): said once, with why, the tests it never
+  # ran counted and listed in their file, not a line each.
   if [[ -f $e2e/$lane/no-session ]]; then
+    local not_run=0
+    if [[ -f $e2e/$lane/not-run.txt ]]; then
+      not_run=$(sort -u "$e2e/$lane/not-run.txt" | wc -l | tr -d ' ')
+    fi
     echo "   BROKEN: no session on this lane since $(cat "$e2e/$lane/no-session")"
-    echo "   the tests after it failed at once; the list: target/e2e/$lane/nextest.txt"
+    echo "   $not_run tests not run after it: target/e2e/$lane/not-run.txt"
   else
     sed -n '/^ *Summary \[/,$p' "$out" 2>/dev/null | grep -E '^ *(TRY [0-9]+ )?(FAIL|XFAIL|FLAKY|TIMEOUT|SIG[A-Z]+) ' || true
   fi
@@ -986,11 +997,13 @@ if [[ -z ${E2E_BUILT:-} ]]; then
   booting=$SECONDS
 fi
 
-# A fresh lane: the pages a failed test left, the skipped tests, and the
-# broken lane's mark and its count (e2e/src/session.rs), one run's never
-# stopping the next; its database is `start_site`'s. The start mark: the
-# reports newer than it are this lane's.
-rm -f "$lane/skipped.txt" "$lane/no-session" "$lane/session-failures"
+# A fresh lane: the pages a failed test left, the skipped tests, the
+# broken lane's mark, its counts and the tests it never ran, and the
+# engine (e2e/src/session.rs), one run's never stopping or naming the
+# next's; its database is `start_site`'s. The start mark: the reports newer
+# than it are this lane's.
+rm -f "$lane/skipped.txt" "$lane/no-session" "$lane/session-failures" "$lane/hung-sessions" \
+  "$lane/not-run.txt" "$lane/engine.txt"
 rm -rf "$lane/failures"
 touch "$lane/started"
 

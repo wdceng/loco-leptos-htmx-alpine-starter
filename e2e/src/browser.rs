@@ -86,10 +86,7 @@ impl Browser {
     /// Whether safaridriver drives it, the Mac's Safari or a Simulator's.
     #[must_use]
     pub fn is_safari(self) -> bool {
-        matches!(
-            self,
-            Self::Safari | Self::Iphone | Self::IpadAir
-        )
+        matches!(self, Self::Safari | Self::Iphone | Self::IpadAir)
     }
 
     /// Whether it is on an iOS Simulator, Safari or the iOS app: no key
