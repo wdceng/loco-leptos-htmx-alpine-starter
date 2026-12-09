@@ -17,6 +17,7 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 use super::{
+    html::assert_field_refused,
     mails::{assert_from_the_configured_sender, subject, unfolded},
     prepare_data::{PASSWORD, WantsPage, session_cookie, signs_in, user},
 };
@@ -25,17 +26,6 @@ const EMAIL: &str = "account@example.com";
 const MAC: &str =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0";
 const IPHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
-
-/// Whether the field `id` on `page` is marked refused: `aria-invalid`, and
-/// pointing at the reason.
-fn marked(page: &str, id: &str) -> bool {
-    page.split(&format!(r#"<input id="{id}""#))
-        .nth(1)
-        .and_then(|rest| rest.split('>').next())
-        .is_some_and(|tag| {
-            tag.contains(r#"aria-invalid="true""#) && tag.contains("aria-describedby=")
-        })
-}
 
 /// The session id behind `cookie` (`session=…`).
 async fn session_id(ctx: &loco_rs::app::AppContext, cookie: &str) -> i64 {
@@ -218,8 +208,7 @@ async fn a_new_password_needs_the_current_one_and_signs_out_the_rest() {
         assert!(body.contains("That isn't your current password."), "{body}");
         // The field refused is the one marked, and the one pointing at the
         // reason.
-        assert!(marked(&body, "current"), "{body}");
-        assert!(!marked(&body, "password"), "{body}");
+        assert_field_refused(&body, "current", "password-problem");
 
         let short = request
             .post("/account/password")
@@ -229,8 +218,7 @@ async fn a_new_password_needs_the_current_one_and_signs_out_the_rest() {
         assert_eq!(short.status_code(), 400);
         let body = short.text();
         assert!(body.contains("must be 8 to 128 characters"));
-        assert!(marked(&body, "password"), "{body}");
-        assert!(!marked(&body, "current"), "{body}");
+        assert_field_refused(&body, "password", "password-problem");
 
         let done = request
             .post("/account/password")
@@ -325,17 +313,7 @@ async fn the_account_is_deleted_with_the_password_or_a_fresh_proof() {
             .and_then(|rest| rest.split("</dialog>").next())
             .expect("the dialog again");
         assert!(dialog.contains(r#"data-reopen="""#), "{dialog}");
-        assert!(
-            dialog.contains(r#"id="delete-problem""#),
-            "the line inside it: {dialog}"
-        );
-        let field = dialog
-            .split(r#"id="delete-password""#)
-            .nth(1)
-            .and_then(|rest| rest.split('>').next())
-            .expect("the password field in the dialog");
-        assert!(field.contains("autofocus"), "{field}");
-        assert!(field.contains(r#"aria-invalid="true""#), "{field}");
+        assert_field_refused(dialog, "delete-password", "delete-problem");
         // None typed: the page drawn while the sign-in was fresh, posted
         // after; the answer asks for it rather than calling it wrong.
         let none = request
@@ -619,10 +597,7 @@ async fn a_picture_over_the_limit_is_told_so() {
         assert_eq!(refused.status_code(), 400);
         let page = refused.text();
         assert!(page.contains(uploads::TOO_LARGE), "{page}");
-        assert!(
-            page.contains(r#"aria-invalid="true""#),
-            "the field marked: {page}"
-        );
+        assert_field_refused(&page, "avatar", "avatar-problem");
     })
     .await;
 }

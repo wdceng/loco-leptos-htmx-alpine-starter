@@ -7,6 +7,7 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 use super::{
+    html::assert_field_refused,
     mails::{assert_from_the_configured_sender, html_part, mailed_token, subject},
     prepare_data::{CSP, signs_in, without_nonce},
 };
@@ -130,31 +131,11 @@ async fn a_bad_name_or_email_is_refused_with_its_reason() {
             for wanted in [
                 reason,
                 "<title>Error: Sign up | ",
-                r#"id="sign-up-problem" role="alert""#,
                 &format!(r#"value="{email}""#),
             ] {
                 assert!(body.contains(wanted), "{email}: {wanted}: {body}");
             }
-            // The refused field alone is marked, points at the line and
-            // has the focus.
-            for id in ["name", "email", "password"] {
-                let input = body
-                    .split(&format!(r#"id="{id}""#))
-                    .nth(1)
-                    .and_then(|rest| rest.split('>').next())
-                    .unwrap_or_else(|| panic!("{email}: no {id} field: {body}"));
-                for mark in [
-                    "autofocus",
-                    r#"aria-invalid="true""#,
-                    r#"aria-describedby="sign-up-problem""#,
-                ] {
-                    assert_eq!(
-                        input.contains(mark),
-                        id == field,
-                        "{email}: {id}: {mark}: {input}"
-                    );
-                }
-            }
+            assert_field_refused(&body, field, "sign-up-problem");
             assert!(
                 users::Model::find_by_email(&ctx.db, email).await.is_err(),
                 "{email}: no user was created"

@@ -854,6 +854,12 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-09: **A refused form is tested one way** (`assert_field_refused`,
+  `assert_none_refused`, `tests/requests/html.rs`), as an islands app on
+  this stack tests it: the refused field alone marked, focused and
+  pointing at its shown line, read from the page's tags, not a string
+  search. That app's `assert_refused::<F>` is not taken: it reads a
+  form's fields from a typed form the views here don't have.
 - 2026-12-08: **Every address constant is a mounted route, and every
   redirect goes to one,** as an islands app on this stack checks them:
   `every_address_constant_is_a_mounted_route` (`tests/requests/links.rs`)
