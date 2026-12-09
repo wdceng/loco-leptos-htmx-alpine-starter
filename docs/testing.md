@@ -282,26 +282,32 @@ inputs.
 ### The runs at a hash
 
 Every commit handed over, in a checkout of its own (named in
-`CLAUDE.local.md`), never the working folder. The hash checked out, then
-`ci/run.sh`: the hash's npm packages first (`npm ci`, which the suite's
-Alpine test reads too; a failed install is a red `run` line and the end),
-then the suite, the lint, the app's Rust tests after a change in
-`src-tauri/`, and the advisories, each run whatever the one before found,
-its output kept as `/tmp/<folder>-<run>-<hash>.log`, its line in the
-results log (below). Exits 1 when a line is red:
+`CLAUDE.local.md`), never the working folder. `ci/run.sh`, launched from
+the hash's own copy in that checkout: one run at a time (a lock in
+`target/ci/`, the next run waiting on it), the hash and `main` fetched
+and the hash checked out, its npm packages installed (`npm ci`, which the
+suite's Alpine test reads too), then the suite, the lint, the app's Rust
+tests after a change in `src-tauri/`, and the advisories, each run
+whatever the one before found, its output kept in
+`target/ci/<hash>/<run>.txt`, its line in the results log (below). Exits
+1 when a line is red. The hash fetched, its copy run, from the checkout:
 
 ```bash
-git -C ~/Developer/<project>-ci fetch -q origin <branch> && git -C ~/Developer/<project>-ci checkout -q --force --detach <hash> && ~/Developer/<project>-ci/ci/run.sh <branch>
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run.sh && bash /tmp/<project>-run.sh <hash> <branch>
 ```
 
 - **The log:** the one on the Mac that keeps it, from any Mac
   (`ci/lib.sh`); `E2E_RESULTS_LOG` on the command names another path
   there.
+- **The Mac:** the one `ci_run_mac` names in `ci/lib.sh`; another is
+  refused.
 - **The app's tests:** run where `src-tauri/` differs from `origin/main`
-  (or there is none to compare with); `CI_APP=1` or `0` on the command
-  says so instead.
-- **A refused start:** a checkout with changes, or a tool not on the
-  PATH (over ssh, `zsh -lc` gives the login PATH).
+  since the branch left it (or there is none to compare with); `CI_APP=1`
+  or `0` on the command says so instead.
+- **A failed start is one red `run` line,** `did not run:` and why, and
+  nothing after it: another Mac, a tool not on the PATH (over ssh,
+  `bash -lc` gives the login PATH), the lock that cannot be made, the
+  checkout with changes, the fetch or the checkout, `npm ci`.
 
 ### Advisories
 
@@ -407,8 +413,8 @@ view whose Alpine no page there renders fails it too. It needs `npm ci`.
 `tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
 doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
-`ci/run.sh`'s runs at a hash, green and red, with cargo and npm
-stand-ins; each script's own lines run in bash on copies; no site,
+`ci/run.sh`'s runs at a hash, green and red, its failed starts and its
+lock, with cargo and npm stand-ins; each script's own lines run in bash on copies; no site,
 browser or device.
 
 ### Format

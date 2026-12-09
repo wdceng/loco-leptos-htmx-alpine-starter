@@ -1543,7 +1543,6 @@ fn a_full_runs_half_logs_each_lane_and_round() {
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
         .env("CI_BRANCH", "e9t1-words")
-        .env_remove("E2E_RESULTS_HOST")
         .env_remove("E2E_HALF")
         .stdin(Stdio::null())
         .output()
@@ -1616,40 +1615,27 @@ fn a_line_goes_to_the_one_log_and_names_its_mac() {
     );
 }
 
+/// git run in `folder`, its commits by a test author: what it printed.
+fn git(folder: &Path, args: &[&str]) -> String {
+    let done = Command::new("git")
+        .args(["-c", "user.name=test", "-c", "user.email=test@example.com"])
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .expect("git runs");
+    assert!(done.status.success(), "git {args:?}: {}", stderr(&done));
+    stdout(&done)
+}
+
 /// `folder` made a git repo of its own, everything in it committed: its
 /// short hash, as the scripts read it.
 fn committed(folder: &Path) -> String {
-    for args in [
-        &["init", "-q"][..],
-        &["add", "."],
-        &[
-            "-c",
-            "user.name=test",
-            "-c",
-            "user.email=test@example.com",
-            "commit",
-            "-q",
-            "-m",
-            "a commit",
-        ],
-    ] {
-        let done = Command::new("git")
-            .args(args)
-            .current_dir(folder)
-            .output()
-            .expect("git runs");
-        assert!(done.status.success(), "git {args:?}: {}", stderr(&done));
-    }
-    String::from_utf8_lossy(
-        &Command::new("git")
-            .args(["rev-parse", "--short=8", "HEAD"])
-            .current_dir(folder)
-            .output()
-            .expect("git runs")
-            .stdout,
-    )
-    .trim()
-    .to_string()
+    git(folder, &["init", "-q"]);
+    git(folder, &["add", "."]);
+    git(folder, &["commit", "-q", "-m", "a commit"]);
+    git(folder, &["rev-parse", "--short=8", "HEAD"])
+        .trim()
+        .to_string()
 }
 
 /// The results log's lines in the scratch folder's home, the date and the
@@ -1661,56 +1647,97 @@ fn logged(scratch: &Scratch) -> Vec<String> {
         .collect()
 }
 
-/// ci/run.sh copied into a checkout of its own beside ci/lib.sh,
-/// security/advisories.mjs and an accepted list, committed; cargo and npm
-/// stand-ins whose bodies are `cargo` and `npm`, the real node. Run at the
-/// checkout's hash for the branch `e9t1-words`, its outputs to `out/`.
-fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, env: &[(&str, &str)]) -> (String, Output) {
-    let checkout = scratch.path().join("checkout");
-    scratch.write("checkout/ci/run.sh", &read("ci/run.sh"));
-    scratch.write("checkout/ci/lib.sh", &read("ci/lib.sh"));
+/// ci/run.sh's origin and its checkout: `upstream`, its `main` ci/run.sh
+/// beside ci/lib.sh, security/advisories.mjs and an accepted list, its
+/// branch `e9t1-words` one more commit that changes src-tauri/, cloned as
+/// `checkout`. The branch's hash.
+fn ci_checkout(scratch: &Scratch) -> String {
+    let upstream = scratch.path().join("upstream");
+    scratch.write("upstream/ci/run.sh", &read("ci/run.sh"));
+    scratch.write("upstream/ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
-        "checkout/security/advisories.mjs",
+        "upstream/security/advisories.mjs",
         &read("security/advisories.mjs"),
     );
     scratch.write(
-        "checkout/.claude/deps.md",
+        "upstream/.claude/deps.md",
         "# Dependency check\n\n## Accepted advisories\n\n- GHSA-gggg-hhhh-iiii, `old-package`.\n",
     );
-    scratch.write("checkout/src-tauri/.keep", "");
-    let hash = committed(&checkout);
-    let path = stand_ins(
+    committed(&upstream);
+    git(&upstream, &["branch", "-q", "-M", "main"]);
+    git(&upstream, &["switch", "-q", "-c", "e9t1-words"]);
+    scratch.write("upstream/src-tauri/.keep", "");
+    git(&upstream, &["add", "."]);
+    git(&upstream, &["commit", "-q", "-m", "a change of the app"]);
+    git(scratch.path(), &["clone", "-q", "upstream", "checkout"]);
+    git(&upstream, &["rev-parse", "--short=8", "HEAD"])
+        .trim()
+        .to_string()
+}
+
+/// The PATH of ci/run.sh's stand-ins: cargo and npm whose bodies are
+/// `cargo` and `npm`, the Mac an M5, ssh appending its lines to the
+/// scratch's results log; the real node and git.
+fn ci_path(scratch: &Scratch, cargo: &str, npm: &str) -> String {
+    stand_ins(
         scratch,
         &[
             ("cargo", cargo),
             ("npm", npm),
             ("cargo-nextest", "exit 0"),
             ("cargo-audit", "exit 0"),
-            ("sysctl", "echo 'Apple M1 Max'"),
+            ("sysctl", "echo 'Apple M5 Pro'"),
+            ("ssh", &format!("cat >> '{}/results.log'", scratch.str())),
         ],
+    )
+}
+
+/// ci/run.sh as the docs launch it: the hash's own copy, by the Mac's own
+/// bash, from the checkout, `args` its words (the hash first), `env` added.
+fn ci_launch(scratch: &Scratch, args: &[&str], path: &str, env: &[(&str, &str)]) -> Output {
+    let checkout = scratch.path().join("checkout");
+    let copy = scratch.write(
+        "run-copy.sh",
+        &git(&checkout, &["show", &format!("{}:ci/run.sh", args[0])]),
     );
-    let mut command = Command::new(bash());
+    let mut command = Command::new("/bin/bash");
     command
-        .arg(checkout.join("ci/run.sh"))
-        .arg("e9t1-words")
+        .arg(copy)
+        .args(args)
+        .current_dir(checkout)
         .env("PATH", path)
         .env("HOME", scratch.path())
         .env("E2E_RESULTS_LOG", "results.log")
-        .env("CI_OUT", scratch.path().join("out"))
-        .env_remove("E2E_RESULTS_HOST")
+        .env("CI_LOCK_POLL", "1")
         .env_remove("CI_BRANCH")
         .env_remove("CI_APP")
         .stdin(Stdio::null());
     for (key, value) in env {
         command.env(key, value);
     }
-    (hash, command.output().expect("the copy of ci/run.sh runs"))
+    command.output().expect("the copy of ci/run.sh runs")
 }
 
-/// The runs at a hash, green: the suite, the lint, the app's tests (no
-/// origin/main to compare with, so they run) and the advisories, a line
-/// each in the results log's shape, only accepted advisories left. A
-/// checkout with a change is refused before any run.
+/// ci/run.sh launched at the checkout's branch, `cargo` and `npm` its
+/// stand-ins' bodies: the hash, and what the run did.
+fn ci_run(scratch: &Scratch, cargo: &str, npm: &str, env: &[(&str, &str)]) -> (String, Output) {
+    let hash = ci_checkout(scratch);
+    let path = ci_path(scratch, cargo, npm);
+    let ran = ci_launch(scratch, &[&hash, "e9t1-words"], &path, env);
+    (hash, ran)
+}
+
+/// Where the run at `hash` kept its outputs, as the runner names it.
+fn ci_out(scratch: &Scratch, hash: &str) -> String {
+    let checkout = fs::canonicalize(scratch.path().join("checkout")).expect("the checkout");
+    format!("{}/target/ci/{hash}", checkout.display())
+}
+
+/// The runs at a hash, green, launched from its own copy: the hash
+/// fetched and checked out, the suite, the lint, the app's tests (the
+/// branch changed src-tauri/ since it left main) and the advisories, a
+/// line each in the results log's shape, only accepted advisories left;
+/// each output kept in target/ci/<hash>/, the lock let go.
 #[test]
 fn the_runs_at_a_hash_log_a_line_each() {
     let scratch = Scratch::new("ci-green");
@@ -1724,30 +1751,154 @@ fn the_runs_at_a_hash_log_a_line_each() {
     assert_eq!(
         logged(&scratch),
         [
-            format!("{hash} e9t1-words suite M1 green: 9 passed, 1 flaky, 0 failed"),
-            format!("{hash} e9t1-words lint M1 green: 4 passed, 0 flaky, 0 failed"),
-            format!("{hash} e9t1-words app M1 green: 3 passed, 0 flaky, 0 failed"),
-            format!("{hash} e9t1-words advisories M1 green: accepted alone"),
+            format!("{hash} e9t1-words suite M5 green: 9 passed, 1 flaky, 0 failed"),
+            format!("{hash} e9t1-words lint M5 green: 4 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words app M5 green: 3 passed, 0 flaky, 0 failed"),
+            format!("{hash} e9t1-words advisories M5 green: accepted alone"),
         ]
     );
-    let kept = scratch
-        .path()
-        .join(format!("out/checkout-advisories-{hash}.log"));
+    let out = ci_out(&scratch, &hash);
     assert!(
-        read(kept.to_str().expect("UTF-8")).contains("npm: accepted GHSA-gggg-hhhh-iiii"),
+        read(&format!("{out}/advisories.txt")).contains("npm: accepted GHSA-gggg-hhhh-iiii"),
         "the advisories' output kept by hash"
     );
+    let checkout = scratch.path().join("checkout");
+    assert_eq!(
+        git(&checkout, &["rev-parse", "--short=8", "HEAD"]).trim(),
+        hash
+    );
+    assert!(
+        !checkout.join("target/ci/run.pid").exists(),
+        "the lock let go"
+    );
+}
+
+/// A start that fails is one red `run` line, exit 1, and nothing after it
+/// (no npm, no output folder): on another Mac, with a tool missing, the
+/// checkout with a change, the branch not on origin, the lock that cannot
+/// be made. A wrong call, or a hash not fetched, exits 2 with no line.
+#[test]
+fn a_failed_start_is_one_red_run_line_and_nothing_after_it() {
+    let scratch = Scratch::new("ci-start");
+    let hash = ci_checkout(&scratch);
+    let checkout = scratch.path().join("checkout");
+    let npm_ran = scratch.path().join("npm-ran");
+    let path = ci_path(
+        &scratch,
+        "exit 0",
+        &format!("touch '{}'", npm_ran.display()),
+    );
+    let refused = |args: &[&str], path: &str, mac: &str, why: &str| {
+        let _ = fs::remove_file(scratch.path().join("results.log"));
+        let ran = ci_launch(&scratch, args, path, &[]);
+        assert_eq!(ran.status.code(), Some(1), "{why}: {}", stderr(&ran));
+        assert_eq!(
+            logged(&scratch),
+            [format!(
+                "{hash} {} run {mac} red: did not run: {why}",
+                args[1]
+            )]
+        );
+        assert!(!npm_ran.exists(), "{why}: npm ran");
+        assert!(
+            !checkout.join(format!("target/ci/{hash}")).exists(),
+            "{why}: an output folder"
+        );
+    };
+
+    let on_m1 = stand_ins(&scratch, &[("sysctl", "echo 'Apple M1 Max'")]);
+    refused(
+        &[&hash, "e9t1-words"],
+        &on_m1,
+        "M1",
+        "on M1, the runs are on M5 (ci/lib.sh)",
+    );
+    stand_ins(&scratch, &[("sysctl", "echo 'Apple M5 Pro'")]);
+
+    // The Mac's own folders alone beside the stand-ins, node one of them.
+    fs::remove_file(scratch.path().join("bin/cargo-audit")).expect("the stand-in");
+    stand_ins(&scratch, &[("node", "exit 0")]);
+    refused(
+        &[&hash, "e9t1-words"],
+        &format!("{}/bin:/usr/bin:/bin", scratch.str()),
+        "M5",
+        "not on the PATH: cargo-audit (a login shell has them: bash -lc)",
+    );
+    fs::remove_file(scratch.path().join("bin/node")).expect("the stand-in");
+    stand_ins(&scratch, &[("cargo-audit", "exit 0")]);
 
     scratch.write("checkout/src-tauri/.keep", "changed\n");
-    let refused = Command::new(bash())
-        .arg(scratch.path().join("checkout/ci/run.sh"))
-        .env("HOME", scratch.path())
-        .env_remove("E2E_RESULTS_HOST")
+    refused(
+        &[&hash, "e9t1-words"],
+        &path,
+        "M5",
+        "the checkout has changes; run in a checkout of its own",
+    );
+    git(&checkout, &["checkout", "-q", "--", "."]);
+
+    refused(
+        &[&hash, "e9t9-gone"],
+        &path,
+        "M5",
+        &format!("the fetch or the checkout of {hash} failed"),
+    );
+
+    let lock_folder = checkout.join("target/ci");
+    fs::create_dir_all(&lock_folder).expect("the lock's folder");
+    fs::set_permissions(&lock_folder, fs::Permissions::from_mode(0o555)).expect("read-only");
+    let lock = fs::canonicalize(&lock_folder).expect("the lock's folder");
+    refused(
+        &[&hash, "e9t1-words"],
+        &path,
+        "M5",
+        &format!("the lock {}/run.pid could not be taken", lock.display()),
+    );
+    fs::set_permissions(&lock_folder, fs::Permissions::from_mode(0o755)).expect("writable");
+
+    fs::remove_file(scratch.path().join("results.log")).expect("the last case's log");
+    let wrong = ci_launch(&scratch, &[&hash], &path, &[]);
+    assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+    assert!(stderr(&wrong).contains("usage: ci/run.sh <hash> <branch>"));
+    let not_fetched = Command::new("/bin/bash")
+        .arg(scratch.path().join("run-copy.sh"))
+        .args(["0123abcd", "e9t1-words"])
+        .current_dir(&checkout)
+        .env("PATH", &path)
         .stdin(Stdio::null())
         .output()
         .expect("the copy of ci/run.sh runs");
-    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
-    assert!(stderr(&refused).contains("the checkout has changes"));
+    assert_eq!(not_fetched.status.code(), Some(2));
+    assert!(stderr(&not_fetched).contains("0123abcd is not in"));
+    assert!(!scratch.path().join("results.log").exists());
+}
+
+/// A run waits while another holds the checkout's lock, then runs: one
+/// run a checkout at a time, the next never changing the checkout under
+/// the first.
+#[test]
+fn a_run_waits_on_the_lock_a_live_run_holds() {
+    let scratch = Scratch::new("ci-lock");
+    let hash = ci_checkout(&scratch);
+    let path = ci_path(
+        &scratch,
+        "case \"$1\" in\n  nextest) echo '     Summary [   1.000s] 1 test run: 1 passed, 0 skipped' ;;\n  audit) echo '{\"vulnerabilities\":{\"list\":[]},\"warnings\":{}}' ;;\nesac",
+        "case \"$1\" in\n  run) echo 'ℹ pass 1'; echo 'ℹ fail 0' ;;\n  audit) echo '{\"vulnerabilities\":{}}' ;;\nesac",
+    );
+    // The holder left to the system, which reaps it, so it ends and goes.
+    let holder = Command::new("/bin/sh")
+        .args(["-c", "sleep 2 >/dev/null 2>&1 & echo $!"])
+        .output()
+        .expect("a run that holds the lock");
+    scratch.write("checkout/target/ci/run.pid", &stdout(&holder));
+    let started = SystemTime::now();
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words"], &path, &[("CI_APP", "0")]);
+    let waited = started.elapsed().unwrap_or_default();
+    assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    assert!(
+        waited >= Duration::from_millis(1500),
+        "ran beside the holder, after {waited:?}"
+    );
+    assert_eq!(logged(&scratch).len(), 3, "{:?}", logged(&scratch));
 }
 
 /// The runs at a hash, red: each runs whatever the one before found; the
@@ -1768,19 +1919,18 @@ fn a_red_run_names_what_failed_and_the_rest_still_run() {
         &[("CI_APP", "0")],
     );
     assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
-    let out = scratch.path().join("out");
-    let out = out.to_str().expect("UTF-8");
+    let out = ci_out(&scratch, &hash);
     assert_eq!(
         logged(&scratch),
         [
             format!(
-                "{hash} e9t1-words suite M1 red: 9 passed, 0 flaky, 1 failed; app::mod requests::home::a_page ({out}/checkout-suite-{hash}.log)"
+                "{hash} e9t1-words suite M5 red: 9 passed, 0 flaky, 1 failed; app::mod requests::home::a_page ({out}/suite.txt)"
             ),
             format!(
-                "{hash} e9t1-words lint M1 red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/checkout-lint-{hash}.log)"
+                "{hash} e9t1-words lint M5 red: 3 passed, 0 flaky, 1 failed, exit 1 ({out}/lint.txt)"
             ),
             format!(
-                "{hash} e9t1-words advisories M1 red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate), GHSA-aaaa-bbbb-cccc (b-package) ({out}/checkout-advisories-{hash}.log)"
+                "{hash} e9t1-words advisories M5 red: src-tauri/Cargo.lock no answer, RUSTSEC-2026-0001 (a-crate), GHSA-aaaa-bbbb-cccc (b-package) ({out}/advisories.txt)"
             ),
         ]
     );
@@ -1801,16 +1951,15 @@ fn a_failed_npm_install_stops_the_run_before_the_suite() {
         &[],
     );
     assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
-    let out = scratch.path().join("out");
-    let out = out.to_str().expect("UTF-8");
+    let out = ci_out(&scratch, &hash);
     assert_eq!(
         logged(&scratch),
         [format!(
-            "{hash} e9t1-words run M1 red: did not run: npm ci failed ({out}/checkout-npm-{hash}.log)"
+            "{hash} e9t1-words run M5 red: did not run: npm ci failed ({out}/npm.txt)"
         )]
     );
     assert!(
-        read(&format!("{out}/checkout-npm-{hash}.log")).contains("npm error network"),
+        read(&format!("{out}/npm.txt")).contains("npm error network"),
         "npm's output kept by hash"
     );
     assert!(!ran_marker.exists(), "cargo ran after npm ci failed");
