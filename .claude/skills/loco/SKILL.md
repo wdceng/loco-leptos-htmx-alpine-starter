@@ -11,23 +11,19 @@ forced it, never because Loco disagreed with Rails.
 
 ## In this project, CLAUDE.md wins
 
-Where this skill and `CLAUDE.md` differ, `CLAUDE.md` wins: its table "Where
-this project differs from Loco's guide" (Leptos pages and mails, no Tera, the
-app's queries in SQLx, the extra environments, `public/` through
-`paths::assets`) and "How to change files", with `docs/development.md`,
-"Generators" (generators in a scratch `git worktree`, never in the repo).
-Its checks ("Before you hand over")
-replace "Before you call it done" below.
+Where this skill and the project's `CLAUDE.md` (with the docs it points to)
+differ, `CLAUDE.md` wins. Read its rules before these parts, the ones a
+project's own rules most often replace:
 
-Three more, where this skill says the opposite of the code:
-
-- **`tokio::spawn` at boot is the shape here:** a loop or a check started
-  once, as `maintenance.rs`, `rate_limit.rs` and `deploy_checks.rs` do.
-  Work a request starts that must outlive it still goes to a worker.
-- **A password goes through `src/hashing.rs`**, never `loco_rs::hash`
-  directly: it is Loco's hash, run off the async threads, four at once.
-- **The nightly restart is `src/maintenance.rs`'s SIGTERM**, not a task and
-  a scheduler entry: what restarts is the process itself.
+| Part here | What a project's rules may put in its place |
+|---|---|
+| `recipes/endpoint.md`, `recipes/mailer.md` | Pages and mails from another renderer than Tera |
+| `recipes/model-and-migration.md` | The app's own queries outside Sea-ORM, and their cache |
+| `recipes/background-job.md`, `recipes/task-and-schedule.md` | A loop started once at boot; a restart outside the scheduler |
+| `recipes/auth.md` | The password hash through a helper of the project's own; sessions beside JWT |
+| `recipes/config.md` | More environments; static files through the project's own paths |
+| `workflow.md` | Where the generators run, and how their files are brought over |
+| "Before you call it done" | The project's own checks |
 
 ## The three rules that prevent most mistakes
 
@@ -111,14 +107,12 @@ Then, by subject:
 `api-index.md` and `sea-orm-index.md` are the complete public surfaces of
 `loco_rs` and `sea-orm`, generated from rustdoc JSON and grouped by module.
 
-**They are loco-rs 1.2.0's and sea-orm 2.0.4's.** The `cargo xtask
-api-index` that made them is not in this repo, so nothing regenerates them
-at an upgrade. When `Cargo.lock` holds another version, a name missing here
-may exist: the registry source answers instead (the escape hatch below).
-`Cargo.lock` holds loco-rs 1.3.1 since 2026-11-09, the indexes still
-1.2.0's: what loco-rs 1.3.1's release added (the server-side sessions,
-OAuth, `or_err`) is not listed, and `JWT` is Loco's own now, no longer
-jsonwebtoken's.
+**They are loco-rs 1.3.1's and sea-orm 2.0.4's,** made by Loco's own
+`cargo xtask agent-skill` in a scratch copy of Loco's repository at that
+release's commit, its `sea-orm` pinned to the lock's version (2026-12-10).
+At an upgrade, make them again the same way and bring both files over;
+until then a name missing here may exist, and the registry source answers
+instead (the escape hatch below).
 
 Symbols that sound plausible but **do not exist**: `loco_rs::app::AppState`,
 `loco_rs::jobs::Job`, `loco_rs::controller::Controller`,

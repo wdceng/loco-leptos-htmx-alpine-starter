@@ -55,10 +55,13 @@ Read-only: what reaches the code, and what to do about it.
 
 ## The maintainer's own
 
-Written for the maintainer's Macs and projects; kept as examples.
+Written for the maintainer's Macs and projects; kept as examples. The two
+marked "not copied" stay the maintainer's alone, no folder here.
 
 | Skill | When | What | List |
 |---|---|---|---|
 | `tools` | Asked | Every build and test tool on the Macs and the servers against its latest release | `tools.md` |
 | `offsites` | `/offsites <project>` | This repo's deploys, backups and monitoring beside another project's | `offsites.md` |
 | `utilities` | `/utilities <project>` | This repo's tests, guards and scripts beside another project's | `utilities.md` |
+| `disk` | Asked | Every project's build folders and the Macs' caches, measured, and one line that frees them | not copied |
+| `alignment` | `/alignment [area]` | The maintainer's projects compared at once, item by item, each gap a task for its project | not copied |

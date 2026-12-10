@@ -646,7 +646,8 @@ fn every_page_address_in_the_head_is_the_page_address() {
 }
 
 /// Every skill folder has its row in docs/skills.md and every row its
-/// folder: until 2026-12-08 the skills were listed nowhere.
+/// folder, but a row marked "not copied", which has none: until 2026-12-08
+/// the skills were listed nowhere.
 #[test]
 fn every_skill_has_its_row_in_the_skills_list() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -659,6 +660,7 @@ fn every_skill_has_its_row_in_the_skills_list() {
     let list = fs::read_to_string(root.join("docs/skills.md")).expect("docs/skills.md");
     let mut rows: Vec<String> = list
         .lines()
+        .filter(|line| !line.ends_with("| not copied |"))
         .filter_map(|line| line.strip_prefix("| `")?.split_once('`'))
         .map(|(name, _)| name.to_owned())
         .collect();
