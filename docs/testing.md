@@ -488,7 +488,10 @@ the values at the script's top:
 node security/advisories.mjs
 ```
 
-- **It blocks no merge:** a red line is read, not waited on (below).
+- **It blocks the merge until it is fixed** (the maintainer's call,
+  2026-12-10): a red line marks the hash red, and `ci/merge.sh` merges
+  no red hash. The fix, or the advisory accepted with its reason (below),
+  turns it green.
 - **Audited afresh at every hash,** never carried over from another
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.
