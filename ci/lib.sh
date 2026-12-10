@@ -1,9 +1,9 @@
 # shellcheck shell=bash
-# What the runs share, sourced by ci/run.sh and the browser tests' scripts
-# (e2e/run.sh, e2e/full.sh): a results line's parts and its way to the log
-# (docs/testing.md, The results log), a hash's verdict (ci/merge.sh reads
-# it) and nextest's summary read. The caller sets `root`, the checkout's
-# folder.
+# What the runs share, sourced by ci/run.sh, ci/watch.sh and the browser
+# tests' scripts (e2e/run.sh, e2e/full.sh): a results line's parts and its
+# way to the log (docs/testing.md, The results log), a hash's verdict
+# (ci/merge.sh reads it), nextest's summary read and the advisories'
+# line. The caller sets `root`, the checkout's folder.
 
 # This project's own values, the one block another project changes.
 # The Mac that keeps the results log, by its chip (its ssh alias the
@@ -125,6 +125,23 @@ line() {
   ci_said="$ci_said$text"$'\n'
   echo "$text"
   echo "$text" | to_log
+}
+
+# The advisories of the tree in this folder (security/advisories.mjs,
+# docs/testing.md, Advisories), its output kept in the file given, as a
+# run's line: green while only accepted ones remain, else red with its ids
+# or "no answer". ci/run.sh's at each hash, ci/watch.sh's on main daily.
+advisories() {
+  local out=$1 status=0 last
+  node security/advisories.mjs >"$out" 2>&1 || status=$?
+  last=$(tail -1 "$out")
+  if ((status == 0)) && [[ $last == "green: "* ]]; then
+    line advisories green "${last#green: }"
+  elif [[ $last == "red: "* ]]; then
+    line advisories red "${last#red: } ($out)"
+  else
+    line advisories red "no answer, exit $status ($out)"
+  fi
 }
 
 # Whether a path from stdin, one a line, matches one of the globs given.

@@ -2630,6 +2630,8 @@ fn watch_sh(scratch: &Scratch, path: &str, power: &str) -> Output {
         .env("E2E_RESULTS_LOG", "results.log")
         .env("CI_LOCK_POLL", "1")
         .env("CARGO_TARGET_DIR", CALLERS_TARGET)
+        // Its copies of ci/run.sh here: two tests' tips can share a hash.
+        .env("TMPDIR", scratch.path())
         .env_remove("CI_BRANCH")
         .stdin(Stdio::null())
         .output()
@@ -2657,6 +2659,8 @@ fn a_push_starts_its_run_once() {
     let hash = ci_checkout(&scratch);
     let upstream = scratch.path().join("upstream");
     let checkout = scratch.path().join("checkout");
+    // Main's daily audit done today: its own test is below.
+    scratch.write("checkout/target/ci/advisories-day.txt", &today());
     git(&upstream, &["switch", "-q", "-c", "e9-words", "main"]);
     one_more_commit(&scratch, "e9-words", "epic.txt");
     git(&upstream, &["switch", "-q", "e9t1-words"]);
@@ -2724,6 +2728,99 @@ fn a_push_starts_its_run_once() {
     let ran = said(&watch_sh(&scratch, &on_m1, ac));
     assert!(ran.contains("the runs are on M5: nothing started"), "{ran}");
     assert!(!ran.contains(&third), "{ran}");
+}
+
+/// Today's date as `date` writes the daily audit's day.
+fn today() -> String {
+    let date = Command::new("date")
+        .arg("+%Y-%m-%d")
+        .output()
+        .expect("date runs");
+    format!("{}\n", stdout(&date).trim())
+}
+
+/// A pass of ci/watch.sh that starts no run audits main's advisories, the
+/// day's first such pass alone: at main's tip in a worktree of its own,
+/// removed after, one line in the log (`main advisories`, green or red),
+/// no mark on main. Never on a pass that starts a run, on battery, or
+/// while a run holds the lock.
+#[test]
+fn a_quiet_main_is_audited_once_a_day() {
+    let scratch = Scratch::new("ci-watch-daily");
+    let task = ci_checkout(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let main = short(&upstream, "main");
+    let ac = "Now drawing from 'AC Power'";
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let daily = "checkout/target/ci/advisories-day.txt";
+
+    let ran = watch_sh(&scratch, &path, "Now drawing from 'Battery Power'");
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert!(!stdout(&ran).contains("advisories"), "{}", stdout(&ran));
+
+    let ran = watch_sh(&scratch, &path, ac);
+    assert!(
+        stdout(&ran).contains(&format!("{task} e9t1-words: run ended, exit 0"))
+            && !stdout(&ran).contains(" main advisories "),
+        "{}",
+        stdout(&ran)
+    );
+    let before = logged(&scratch).len();
+
+    let ran = watch_sh(&scratch, &path, ac);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        logged(&scratch)[before..],
+        [format!("{main} main advisories M5 green: accepted alone")],
+        "{}",
+        stdout(&ran)
+    );
+    assert_eq!(
+        read(scratch.path().join(daily).to_str().expect("UTF-8")),
+        today()
+    );
+    assert!(!checkout.join("target/ci/advisories-main").exists());
+    let marked = Command::new("git")
+        .args(["notes", "--ref=ci", "show", &main])
+        .current_dir(&checkout)
+        .output()
+        .expect("git runs");
+    assert!(!marked.status.success(), "main marked: {}", stdout(&marked));
+
+    assert_eq!(
+        stdout(&watch_sh(&scratch, &path, ac)),
+        "",
+        "audited twice a day"
+    );
+
+    scratch.write(daily, "2000-01-01\n");
+    let holder = Command::new("/bin/sh")
+        .args(["-c", "sleep 5 >/dev/null 2>&1 & echo $!"])
+        .output()
+        .expect("a run that holds the lock");
+    scratch.write("checkout/target/ci/run.pid", &stdout(&holder));
+    assert_eq!(
+        stdout(&watch_sh(&scratch, &path, ac)),
+        "",
+        "audited beside a run"
+    );
+    fs::remove_file(checkout.join("target/ci/run.pid")).expect("the lock");
+
+    let red = ci_path(
+        &scratch,
+        "case \"$1\" in\n  audit) echo '{\"vulnerabilities\":{\"list\":[{\"advisory\":{\"id\":\"RUSTSEC-2026-0001\"},\"package\":{\"name\":\"a-crate\"}}]},\"warnings\":{}}'; exit 1 ;;\nesac",
+        GREEN_NPM,
+    );
+    let ran = watch_sh(&scratch, &red, ac);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    let last = logged(&scratch).last().cloned().unwrap_or_default();
+    assert!(
+        last.starts_with(&format!(
+            "{main} main advisories M5 red: RUSTSEC-2026-0001 (a-crate) in Cargo.lock"
+        )),
+        "{last}"
+    );
 }
 
 /// A browser change (a path in ci/lib.sh's ci_browser_paths) is green only

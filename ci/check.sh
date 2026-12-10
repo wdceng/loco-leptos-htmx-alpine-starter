@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The checks a task passes before its commit (docs/development.md, The
-# checks), in one command from the project's repo:
+# The checks a task passes before its commit (docs/development.md, Lint
+# and Format), in one command from the project's repo:
 #
 #   ci/check.sh
 #

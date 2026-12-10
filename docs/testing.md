@@ -440,6 +440,14 @@ launchctl bootout gui/$(id -u)/local.oxisle.ci-watch
   in `target/ci/watch-<hash>.txt`.
 - **Its own runs are throttled** (launchd's default for an agent): a
   run started by hand is faster.
+- **Main's advisories, once a day:** the day's first pass that starts no
+  run audits `main`'s tip (`ci/lib.sh`'s `advisories`, as a run does) in
+  a worktree of its own, `target/ci/advisories-main`, removed after. One
+  line in the results log, `<hash> main advisories <Mac> green|red: …`,
+  its output in `target/ci/advisories-<day>.txt`; no mark on `main`. The
+  day is kept in `target/ci/advisories-day.txt`, written first, so a
+  failing audit waits for the next day. A quiet project's `main` is
+  checked between pushes.
 
 ### Merging
 
@@ -495,6 +503,9 @@ node security/advisories.mjs
   2026-12-10): a red line marks the hash red, and `ci/merge.sh` merges
   no red hash. The fix, or the advisory accepted with its reason (below),
   turns it green.
+- **Main is audited daily too,** by the watcher (The watcher, above): a
+  red `main advisories` line blocks nothing itself, but every task run
+  from that `main` goes red until the fix is in.
 - **Audited afresh at every hash,** never carried over from another
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.

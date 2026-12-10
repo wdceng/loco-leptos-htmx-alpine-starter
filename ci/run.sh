@@ -237,17 +237,7 @@ if app_changed; then
   tested app "$out" "$status"
 fi
 
-out=$(kept advisories)
-status=0
-node security/advisories.mjs >"$out" 2>&1 || status=$?
-last=$(tail -1 "$out")
-if ((status == 0)) && [[ $last == "green: "* ]]; then
-  line advisories green "${last#green: }"
-elif [[ $last == "red: "* ]]; then
-  line advisories red "${last#red: } ($out)"
-else
-  line advisories red "no answer, exit $status ($out)"
-fi
+advisories "$(kept advisories)"
 
 # A browser change is green only with its own lane run: the tests its
 # ci-lane note names where no --lane was given, else a red line. The notes
