@@ -201,3 +201,4 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A pushed task tip's run, started | `ci/watch.sh` under launchd, never a second watcher | `ci/watch.sh`, `ci/watch.plist` |
 | A browser change's own lane tests, named for its run | `git notes --ref=ci-lane`, or `--lane` by hand | `ci/run.sh` |
 | A path list matched against a change | `any_matches` | `ci/lib.sh` |
+| The SQLx cache refreshed, from a copy of the development database | `ci/prepare.sh` | `ci/prepare.sh` |
