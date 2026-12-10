@@ -31,6 +31,7 @@ doing one thing.
 | `docs/decisions.md` | Before changing a choice: each one, dated, with its reason |
 | `docs/tried-and-dropped.md` | Before suggesting something: what failed, and why. Never suggested again without a new reason |
 | `docs/one-job.md` | Before adding a component, a constant or a helper |
+| `docs/epics.md` | Before starting work: the work by epic and task, the ids' one home |
 | `docs/security.md` | Before touching auth, sessions, headers or the CSP; it's updated in the same commit |
 | `docs/development.md`, `docs/testing.md` | Commands, environments, builds (release builds, `--split`), generators, checks |
 | `docs/development.md`, "Start a new project" | Starting a new project from this template |
