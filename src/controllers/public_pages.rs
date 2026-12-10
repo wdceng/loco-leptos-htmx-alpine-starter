@@ -1,7 +1,7 @@
 //! The public pages, the ones a visitor can use without signing in and a
 //! search should know: the one list `/llms.txt` and `/sitemap.xml` read,
 //! each page naming itself as its canonical (tests/requests/home.rs). A
-//! new public page gets its line here.
+//! new public page gets its line here, or tests/requests/canaries.rs fails.
 
 use crate::{
     controllers::{forgot, home, login, register},

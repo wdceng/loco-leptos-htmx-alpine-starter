@@ -174,7 +174,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t64s27 | Merged | After a merge `ci/merge.sh` brings the run checkout's origin to the merged `main`, so the watcher runs main's copy: this repo's own `main` fast-forwarded (checked out nowhere, or in a clean folder; else said), or pushed to the repo `ci_run_origin` names; the go 2026-12-10 | a206337a |
 | E2t65 | Coding | The rules CLAUDE.md keeps as words, enforced: a guard, a test or a lint each; the go 2026-12-10 | — |
 | E2t65s1 | Testing | An island lives in `src/islands.rs` or `src/islands/` alone (`every_island_lives_in_the_islands_module`, red on a probe first) | — |
-| E2t65s2 | Planning | The page policy and `PUBLIC_PAGES` lines in CLAUDE.md pinned by a test | — |
+| E2t65s2 | Testing | CLAUDE.md's `PUBLIC_PAGES` line pinned: every GET route a signed-out visitor is drawn a page at is in `PUBLIC_PAGES` or named with its reason (`NOT_PUBLIC`: the deleted line, reset, verify), else `every_page_a_visitor_opens_is_public_or_named` fails (red on a probe first); the account pages' sign-in and the guest pages were pinned already | — |
 | E2t65s3 | Planning | Cargo `[lints]` in place of CLAUDE.md's words: `unsafe_code` forbidden, `unwrap_used`, `expect_used` and `allow_attributes` denied, every member on the workspace's | — |
 | E2t65s4 | Planning | `cargo sqlx prepare` against a copy of the development database, never the file itself | — |
 | E2t44 | Merged | The low bar's desktop Chrome 124 in place of 114, as an islands app on this stack has it (the maintainer's call, 2026-12-08, every project the same): 114 drew no ring nor backdrop, and it was no longer on the test machine; the Back test allows Chrome 124's plain-text style, which the CSP refuses | 27c058f |
