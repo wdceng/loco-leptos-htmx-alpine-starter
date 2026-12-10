@@ -12,7 +12,8 @@
 # fails is not tried again every pass). One run a pass, its output in
 # target/ci/watch-<hash>.txt; none while a run holds the checkout's lock,
 # none on battery where ci/lib.sh's ci_battery says wait, none on another
-# Mac. It never merges. Exits 2 on a wrong call. Plain bash 3.2 too.
+# Mac. A pass that starts no run audits main's advisories, once a day.
+# It never merges. Exits 2 on a wrong call. Plain bash 3.2 too.
 set -euo pipefail
 # The runs' builds in the checkout's own target/, never a folder the
 # caller's settings name.
@@ -75,3 +76,24 @@ while read -r full ref; do
   echo "$(stamp) $hash $branch: run ended, exit $status"
   exit 0
 done < <(git for-each-ref --sort=committerdate --format='%(objectname) %(refname)' refs/remotes/origin/)
+
+# No run this pass: main's advisories, the day's first such pass alone,
+# so a quiet main is audited between pushes. Its day written first (a
+# failing audit waits for the next day), main's tip in a worktree of its
+# own, the checkout's tree untouched; a line in the log, no mark.
+day=$(date '+%Y-%m-%d')
+daily=$root/target/ci/advisories-day.txt
+if [[ $(cat "$daily" 2>/dev/null || true) != "$day" ]]; then
+  echo "$day" >"$daily"
+  hash=$(git rev-parse --short=8 "origin/$ci_main")
+  branch=$ci_main
+  where=$(mac_of)
+  tree=$root/target/ci/advisories-main
+  git worktree remove --force "$tree" 2>/dev/null || true
+  if git worktree add -q --detach "$tree" "$hash" 2>/dev/null; then
+    (cd "$tree" && advisories "$root/target/ci/advisories-$day.txt") || true
+    git worktree remove --force "$tree" 2>/dev/null || true
+  else
+    echo "$(stamp) $hash $branch: no worktree for its advisories"
+  fi
+fi
