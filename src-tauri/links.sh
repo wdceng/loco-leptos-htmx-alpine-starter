@@ -35,7 +35,7 @@ if ! command -v node >/dev/null; then
   exit 1
 fi
 # The site, the build and the emulator up with the app open on it.
-# shellcheck source=devices.sh
+# shellcheck source-path=SCRIPTDIR source=devices.sh
 source "$(dirname "$0")/devices.sh"
 
 avd=android-phone-full
@@ -101,7 +101,7 @@ failed=0
 # so its top is the screen's), the app it opened waited for, then the app
 # brought back and its page read.
 tap() {
-  local label=$1 selector=$2 expected=$3 at= last= top= back
+  local label=$1 selector=$2 expected=$3 at='' last='' top='' back
   put_links >/dev/null
   # Read until it stands still, a second apart: the page lays out a while
   # after it changes, and a first tap once landed where the link had been.

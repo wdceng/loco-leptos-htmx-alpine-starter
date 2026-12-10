@@ -46,6 +46,11 @@ ci_wasm_package=''
 ci_e2e=e2e
 # shellcheck disable=SC2034 # read by ci/check.sh
 ci_lint_paths='*.js *.mjs *.cjs jsconfig*.json package.json style/*.css'
+# The scripts shellcheck leaves out where a script changed, every other
+# *.sh, tracked or new, checked: files only sourced, checked through the
+# scripts that source them (-x), a list ('' for none).
+# shellcheck disable=SC2034 # read by ci/check.sh
+ci_shellcheck_skip='ci/lib.sh e2e/lib/site.sh'
 # ci/prepare.sh's: the development database it copies, and the folder of
 # the migrations whose newest the copy must hold.
 # shellcheck disable=SC2034 # read by ci/prepare.sh

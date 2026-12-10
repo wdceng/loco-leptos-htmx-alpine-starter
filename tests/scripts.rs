@@ -2973,7 +2973,8 @@ fn check_world(scratch: &Scratch, lib: &str) {
 
 /// ci/check.sh from the project's repo, a CARGO_TARGET_DIR of the
 /// caller's set, `cargo` the cargo stand-in's body: what it did, and each
-/// cargo and npm call with its folder and its target folder.
+/// cargo, npm and shellcheck call with its folder and its target folder;
+/// shellcheck finds something where the scratch holds `shellcheck-red`.
 fn check_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
     let calls = scratch.path().join("calls");
     let _ = fs::remove_file(&calls);
@@ -2981,9 +2982,17 @@ fn check_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
         "echo \"${{0##*/}} $* @${{PWD##*/}} ${{CARGO_TARGET_DIR-unset}}\" >> '{}'",
         calls.display()
     );
+    let red = scratch.path().join("shellcheck-red");
     let path = stand_ins(
         scratch,
-        &[("cargo", &format!("{note}\n{cargo}")), ("npm", &note)],
+        &[
+            ("cargo", &format!("{note}\n{cargo}")),
+            ("npm", &note),
+            (
+                "shellcheck",
+                &format!("{note}\n[ ! -e '{}' ]", red.display()),
+            ),
+        ],
     );
     let ran = Command::new("/bin/bash")
         .arg("ci/check.sh")
@@ -3055,6 +3064,59 @@ fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
 
     let (wrong, _) = check_sh(&scratch, "exit 0", &["--all"]);
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
+}
+
+/// Where a script changed, committed or new, shellcheck runs over every
+/// script, tracked or new, following what each sources (-x), but the ones
+/// ci/lib.sh's `ci_shellcheck_skip` names; none where no script changed.
+/// A finding is red at `shellcheck`.
+#[test]
+fn the_scripts_are_shellchecked_where_one_changed() {
+    let scratch = Scratch::new("ci-check-shell");
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_shellcheck_skip='ci/lib.sh e2e/lib/site.sh'\n"));
+    check_world(&scratch, &lib);
+    let project = fs::canonicalize(scratch.path().join("project")).expect("the project");
+    let target = format!("{}/target/claude", project.display());
+
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert!(!calls.contains("shellcheck"), "{calls}");
+
+    scratch.write("project/tools/new.sh", "#!/usr/bin/env bash\n");
+    let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert!(
+        stdout(&ran).trim().ends_with(" shellcheck"),
+        "{}",
+        stdout(&ran)
+    );
+    let shellcheck = calls
+        .lines()
+        .find(|line| line.starts_with("shellcheck "))
+        .unwrap_or_default();
+    let mut files: Vec<&str> = shellcheck
+        .strip_prefix("shellcheck -x -S warning ")
+        .and_then(|rest| rest.split(" @").next())
+        .unwrap_or_default()
+        .split(' ')
+        .collect();
+    files.sort_unstable();
+    assert_eq!(files, ["ci/check.sh", "tools/new.sh"], "{calls}");
+
+    scratch.write("shellcheck-red", "");
+    let (ran, _) = check_sh(&scratch, "exit 0", &[]);
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert!(
+        stderr(&ran)
+            .trim()
+            .starts_with("ci/check.sh: red at shellcheck: shellcheck -x -S warning ")
+            && stderr(&ran)
+                .trim()
+                .ends_with(&format!("({target}/check/shellcheck.txt)")),
+        "{}",
+        stderr(&ran)
+    );
 }
 
 /// A project whose browser half is in crates of its own names them in
