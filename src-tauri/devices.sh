@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # What the scripts that run the app on this Mac's devices share (screens.sh,
 # the pictures; links.sh, the links that leave the app): the site the app
 # opens, the app built for it, an emulator started with the app opened on
@@ -5,7 +6,7 @@
 # never run: the script sets `site` (empty for the dev loop's) and `usage`
 # first, and `set -euo pipefail`. As an islands app on this stack splits it.
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cd "$here"
+cd "$here" || exit 1
 
 # The site: the dev loop's, the development config's own address
 # (config/development.yaml, `host`), unless the script was given one.
@@ -45,6 +46,7 @@ fi
 # Mac's address (docs/testing.md).
 for address in "$site" "$android_site"; do
   if [[ $(curl -s --max-time 5 "$address/up" || true) != ok ]]; then
+    # shellcheck disable=SC2154 # `usage`, set by the script that sources this
     echo "$address/up does not answer ok: is the dev loop running? ($usage)" >&2
     exit 1
   fi
@@ -54,11 +56,13 @@ echo "== the site: $site"
 
 wait_for_site=${SCREENS_WAIT:-60}
 
-# The app's id, tauri.conf.json's alone.
+# The app's id and name, tauri.conf.json's alone.
 conf() {
   python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' tauri.conf.json "$1"
 }
 id=$(conf identifier)
+# shellcheck disable=SC2034 # read by screens.sh
+name=$(conf productName)
 
 android_sdk=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}
 adb="$android_sdk/platform-tools/adb"
@@ -137,10 +141,12 @@ mkdir -p "$here/target"
 # too): Apple's config for the Mac's build (screens.sh); the Simulators'
 # and Android's builds each with their own address, differing for a
 # `.local` name (above).
+# shellcheck disable=SC2034 # read by screens.sh
 config=$("$here/app-for.sh" config apple "$site")
 
 # The iOS app for the Simulators of Apple silicon (app-for.sh). Sets `app`.
 build_ios() {
+  # shellcheck disable=SC2034 # read by screens.sh
   app=$("$here/app-for.sh" ios "$site") || exit 1
 }
 
@@ -158,7 +164,7 @@ build_android() {
 # a device still on it at the end of the wait is skipped (return 2) with
 # how to pass it once, its pass then kept as a cookie in the emulator.
 site_on_emulator() {
-  local device=$1 serial=$2 socket= port
+  local device=$1 serial=$2 socket='' port
   # `|| true`: grep's miss, before the webview is up, would end the script.
   for _ in $(seq 1 "$wait_for_site"); do
     socket=$("$adb" -s "$serial" shell cat /proc/net/unix | grep -oE 'webview_devtools_remote_[0-9]+' | head -1 || true)

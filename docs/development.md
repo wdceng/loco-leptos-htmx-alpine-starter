@@ -188,22 +188,23 @@ unit tests and Prettier's check (`npm install` once, Node 24+):
 npm run lint
 ```
 
-The hand-written scripts by shellcheck (`docs/prerequisites.md`), `-x`
-following what they source (`ci/lib.sh` through the scripts that source it);
-prints nothing when clean:
+The hand-written scripts by shellcheck (`docs/prerequisites.md`), as
+`ci/check.sh` runs it where a script changed: every script, tracked or
+new, but `ci/lib.sh`'s `ci_shellcheck_skip` (the files only sourced,
+checked through the scripts that source them by `-x`); prints nothing
+when clean:
 
 ```bash
-shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.sh ci/watch.sh ci/prepare.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
+git ls-files --cached --others --exclude-standard '*.sh' | grep -vxF -e ci/lib.sh -e e2e/lib/site.sh | xargs shellcheck -x -S warning
 ```
 
 The wasm32 clippy checks the browser half. It's the only one that sees
 island code, and it fails if a server-only dependency leaks out of the
 `ssr` gate: the normal build and tests compile the server alone.
 
-- **`links.sh`, `screens.sh` and `devices.sh` are left out:** the two
-  read their names from `devices.sh` at run time, and `devices.sh`,
-  sourced alone, sets names they read and reads names they set, so
-  shellcheck takes those for unused or unassigned.
+- **A name a sourced file sets for its caller, or reads from it,** gets
+  `# shellcheck disable=SC2034` or `SC2154` with who reads or sets it
+  (`src-tauri/devices.sh`): it is checked alone too.
 
 - **A Baseline finding on a feature a browser can do without** gets
   `/* eslint-disable css/use-baseline */` … `/* eslint-enable … */`

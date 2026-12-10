@@ -7,9 +7,10 @@
 # cargo fmt's check, clippy on the workspace and on the browser half
 # (wasm32, hydrate), the browser tests' crate's fmt and clippy where its
 # folder changed, the app's (ci/lib.sh's ci_app) where its folder
-# changed, and the JS and CSS lint where a path ci/lib.sh names
-# changed: changed since the branch left main, committed or not, new
-# files too (every file where there is no main to compare with). Its
+# changed, the JS and CSS lint where a path ci/lib.sh names changed, and
+# the scripts' shellcheck where one changed: changed since the branch
+# left main, committed or not, new files too (every file where there is
+# no main to compare with). Its
 # builds in ci/lib.sh's ci_check_target, never a CARGO_TARGET_DIR the
 # caller set; each check's output in <that folder>/check/<check>.txt.
 # Stops at the first check that fails, one line naming it, exit 1; green,
@@ -81,5 +82,17 @@ fi
 read -r -a lint_globs <<<"$ci_lint_paths"
 if ((${#lint_globs[@]} > 0)) && touched "${lint_globs[@]}"; then
   check lint npm run lint
+fi
+# Every script, tracked or new, but ci/lib.sh's skips, where one changed.
+if touched '*.sh'; then
+  read -r -a skips <<<"$ci_shellcheck_skip"
+  scripts=()
+  while read -r script; do
+    for skip in ${skips[@]+"${skips[@]}"}; do
+      [[ $script != "$skip" ]] || continue 2
+    done
+    scripts+=("$script")
+  done < <(git ls-files --cached --others --exclude-standard '*.sh')
+  check shellcheck shellcheck -x -S warning ${scripts[@]+"${scripts[@]}"}
 fi
 echo "ci/check.sh: green: ${ran[*]}"

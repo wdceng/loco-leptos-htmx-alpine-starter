@@ -56,7 +56,7 @@ if [[ -n $turn && ! -t 0 ]]; then
 fi
 # The site, the builds, the emulators started and the devices shut down
 # again: what links.sh shares.
-# shellcheck source=devices.sh
+# shellcheck source-path=SCRIPTDIR source=devices.sh
 source "$(dirname "$0")/devices.sh"
 
 out="$here/target/screens"
