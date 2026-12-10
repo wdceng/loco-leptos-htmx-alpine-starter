@@ -185,7 +185,8 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t66s3 | Merged | The alignment's docs rows, read 2026-12-10 at main 0db6f87e: 25 steps, its plan below, on the go of 2026-12-10 with the maintainer's calls (the release try's own database, decisions by topic, the upstream script retired, the deploy checks reading the verdict) | 0aec3ea7 |
 | E2t66s4 | Merged | The skills rows left out of s2, on the maintainer's calls of 2026-12-10: the two maintainer-only skills not copied, named in the skills list as such (its guard reads them as rows with no folder); the starter the model for a missing list (already so); the Loco skill's indexes regenerated for the locked loco-rs 1.3.1 and sea-orm 2.0.4 by Loco's own `cargo xtask agent-skill`, and its opening worded for any project, the parts a project's `CLAUDE.md` may replace in one table | 0db6f87e |
 | E2t67 | Merged | lettre 0.11.26 taken at once for RUSTSEC-2026-0665 to -0669 (2026-12-09), each checked against the code: -0665 not built, -0666 reached but a visitor's text is short and the browser's label a fixed word, -0667 server-only, -0668 no header name of ours, -0669 no SMTP command or parameter of a visitor's; an advisory now blocks the merge until it is fixed (the maintainer's call, 2026-12-10) | 0aec3ea7 |
-| E2t66s5 | Testing | The alignment's docs rows, second pass, read 2026-12-10 at main 0aec3ea7: 13 steps, its plan below, on the go of 2026-12-10; the full build's own binary (new-tests-1) waits for a probe in another project | — |
+| E2t66s5 | Merged | The alignment's docs rows, second pass, read 2026-12-10 at main 0aec3ea7: 13 steps, its plan below, on the go of 2026-12-10; step 6 held for a probe in another project, done in s6 | 015a11f6 |
+| E2t66s6 | Testing | s5's held step 6, once a probe in another project reproduced it (cargo-leptos 0.3.12): the full build served by the binary cargo-leptos built, never `cargo loco start`, which rebuilds the server without the debug `--cfg erase_components`, so no island wakes; the same gotcha under development.md's server-only start | — |
 | E2t44 | Merged | The low bar's desktop Chrome 124 in place of 114, as an islands app on this stack has it (the maintainer's call, 2026-12-08, every project the same): 114 drew no ring nor backdrop, and it was no longer on the test machine; the Back test allows Chrome 124's plain-text style, which the CSP refuses | 27c058f |
 | E2t43 | Merged | Data answered only where a browser's or a platform's API asks for it: the files that may answer JSON listed with their reasons, none of the islands reading it, guarded (`data_answers_stay_in_their_homes`, red on a probe first); the review list's hypermedia row naming them and the full loads' home; as an islands app on this stack (2026-12-07) | 744411d |
 | E2t42s3 | Merged | The README's introduction says the site has the feel of an SPA, as the repo's About line does (2026-12-07) | 86c81f8 |
@@ -265,16 +266,16 @@ coverage line made one (the maintainer's call).
 
 | No | E | T | S | # | Stage | Name | Files |
 |---|---|---|---|---|---|---|---|
-| 1 | e2 | t66 | s5 | 1 | Testing | A changed decision's old line moves to `tried-and-dropped.md`, and the new line names what it replaces, said in both heads | `docs/decisions.md`, `docs/tried-and-dropped.md` |
-| 2 | e2 | t66 | s5 | 2 | Testing | 2026-12-09's "the advisories line blocks no merge" moved there, the 2026-12-10 line naming it | `docs/decisions.md`, `docs/tried-and-dropped.md` |
-| 3 | e2 | t66 | s5 | 3 | Testing | Three dated lines point to `/deps-check` and `.claude/deps.md`'s Workarounds in place of the retired upstream script | `docs/decisions.md` |
-| 4 | e2 | t66 | s5 | 4 | Testing | The whole lane (`--lane all`) said, beside its command and in its bullet, to run on the maintainer's word or where a plan names it | `docs/testing.md` |
-| 5 | e2 | t66 | s5 | 5 | Testing | The coverage command's hint: only on the maintainer's word | `docs/testing.md`, `docs/development.md` |
-| 6 | e2 | t66 | s5 | 6 | Waiting | The full build served by the binary cargo-leptos built, never `cargo loco start` after it; waits for a probe in another project | `docs/testing.md` |
-| 7 | e2 | t66 | s5 | 7 | Testing | The hashed-names hand check on the release try's own folder, port and database; the refusal that rebuilds `target/site` with the watch loop stopped | `docs/testing.md` |
-| 8 | e2 | t66 | s5 | 8 | Testing | "Run it locally" the deploy docs' release try: its own database and port | `docs/development.md` |
-| 9 | e2 | t66 | s5 | 9 | Testing | `testing.md`'s sections Automated Tests, Manual Testing, Planned Tests: The Low Bar under the first, its name kept for every mention | `docs/testing.md` |
-| 10 | e2 | t66 | s5 | 10 | Testing | Moves in place by hand: the address follows, and with htmx blocked the same links load whole pages | `docs/testing.md` |
-| 11 | e2 | t66 | s5 | 11 | Testing | The production deploy's chain retypes no clippy and test line: its Checks gate it | `docs/production.md` |
-| 12 | e2 | t66 | s5 | 12 | Testing | Verify's line ends with the lint `ci/check.sh` runs | `docs/prerequisites.md` |
-| 13 | e2 | t66 | s5 | 13 | Testing | E2t66s3's and E2t67's rows and s3's steps Merged; this row and plan | `docs/epics.md` |
+| 1 | e2 | t66 | s5 | 1 | Merged | A changed decision's old line moves to `tried-and-dropped.md`, and the new line names what it replaces, said in both heads | `docs/decisions.md`, `docs/tried-and-dropped.md` |
+| 2 | e2 | t66 | s5 | 2 | Merged | 2026-12-09's "the advisories line blocks no merge" moved there, the 2026-12-10 line naming it | `docs/decisions.md`, `docs/tried-and-dropped.md` |
+| 3 | e2 | t66 | s5 | 3 | Merged | Three dated lines point to `/deps-check` and `.claude/deps.md`'s Workarounds in place of the retired upstream script | `docs/decisions.md` |
+| 4 | e2 | t66 | s5 | 4 | Merged | The whole lane (`--lane all`) said, beside its command and in its bullet, to run on the maintainer's word or where a plan names it | `docs/testing.md` |
+| 5 | e2 | t66 | s5 | 5 | Merged | The coverage command's hint: only on the maintainer's word | `docs/testing.md`, `docs/development.md` |
+| 6 | e2 | t66 | s5 | 6 | Testing | The full build served by the binary cargo-leptos built, never `cargo loco start` after it; done as s6, once a probe in another project reproduced it | `docs/testing.md`, `docs/development.md` |
+| 7 | e2 | t66 | s5 | 7 | Merged | The hashed-names hand check on the release try's own folder, port and database; the refusal that rebuilds `target/site` with the watch loop stopped | `docs/testing.md` |
+| 8 | e2 | t66 | s5 | 8 | Merged | "Run it locally" the deploy docs' release try: its own database and port | `docs/development.md` |
+| 9 | e2 | t66 | s5 | 9 | Merged | `testing.md`'s sections Automated Tests, Manual Testing, Planned Tests: The Low Bar under the first, its name kept for every mention | `docs/testing.md` |
+| 10 | e2 | t66 | s5 | 10 | Merged | Moves in place by hand: the address follows, and with htmx blocked the same links load whole pages | `docs/testing.md` |
+| 11 | e2 | t66 | s5 | 11 | Merged | The production deploy's chain retypes no clippy and test line: its Checks gate it | `docs/production.md` |
+| 12 | e2 | t66 | s5 | 12 | Merged | Verify's line ends with the lint `ci/check.sh` runs | `docs/prerequisites.md` |
+| 13 | e2 | t66 | s5 | 13 | Merged | E2t66s3's and E2t67's rows and s3's steps Merged; this row and plan | `docs/epics.md` |
