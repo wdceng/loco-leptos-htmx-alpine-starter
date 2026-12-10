@@ -179,6 +179,67 @@ fn the_tests_database_is_their_own_variables() {
     assert!(database.dangerously_truncate && database.dangerously_recreate);
 }
 
+/// Every key under a config's `middlewares` (a layer, a setting, a header)
+/// is named in a code line of this file, so a policy change in a config
+/// comes with its test here (CLAUDE.md; a guard since 2026-12-10).
+#[test]
+fn every_middleware_key_is_named_in_these_tests() {
+    let own: Vec<&str> = include_str!("config.rs")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    let named = |key: &str| {
+        own.iter().any(|line| {
+            line.match_indices(key).any(|(at, _)| {
+                let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+                !line[..at].ends_with(word) && !line[at + key.len()..].starts_with(word)
+            })
+        })
+    };
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("config");
+    let mut unnamed = Vec::new();
+    let mut keys = 0;
+    for path in files_below(&dir) {
+        let text =
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let mut block: Option<usize> = None;
+        for line in text.lines() {
+            let indent = line.len() - line.trim_start().len();
+            let body = line.trim();
+            if body.is_empty() || body.starts_with('#') {
+                continue;
+            }
+            match block {
+                Some(start) if indent <= start => block = None,
+                Some(_) => {
+                    if let Some((key, _)) = body.split_once(':')
+                        && !key.starts_with('-')
+                        && !key.contains(' ')
+                    {
+                        keys += 1;
+                        if !named(key) {
+                            let file = path.file_name().unwrap_or_default().to_string_lossy();
+                            unnamed.push(format!("config/{file}: {key}"));
+                        }
+                    }
+                    continue;
+                }
+                None => {}
+            }
+            if body == "middlewares:" {
+                block = Some(indent);
+            }
+        }
+    }
+    assert!(
+        unnamed.is_empty(),
+        "middleware keys no test in tests/config.rs names:\n{}",
+        unnamed.join("\n")
+    );
+    // Six configs' layers and their settings, not none.
+    assert!(keys >= 100, "only {keys} keys read");
+}
+
 /// The database pool: ten connections wherever the app serves, development
 /// and the browser tests included, so it runs locally as deployed; one in
 /// the tests, where code that holds a connection while it asks for another
