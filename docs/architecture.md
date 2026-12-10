@@ -454,22 +454,12 @@ Daylight saving is handled. A time that doesn't exist on the spring-forward
 night makes the loop wait an hour and look again. One that happens twice in
 autumn takes the later.
 
-## The Checks CI Runs
+## The Checks
 
-```sh
-cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo leptos build --split &&
-cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
-```
-
-The last one lints the browser half alone. It fails if a server-only crate
-leaked past the `ssr` gate, and it's the only pass that sees `hydrate`
-code. `cargo audit` runs too. The advisories ignored on purpose, each with
-its reason, are in `.cargo/audit.toml`.
-
-Every job builds with `SQLX_OFFLINE=true`, from the committed `.sqlx/`
-cache, as the server build does. A separate job migrates a fresh test database and
-runs `cargo sqlx prepare --check -- --all-targets`, so a stale cache fails
-in CI, not on the next deploy.
+A task's checks are `ci/check.sh` (`development.md`, "Lint and Format"),
+its runs `ci/run.sh` (`testing.md`, "The runs at a hash"). The workflow
+kept for a project that turns Actions on is listed once, in `testing.md`,
+"CI".
 
 `cargo loco` here is a cargo alias (`loco = "run --"` in
 `.cargo/config.toml`) for the app binary, not the `loco` CLI. You only need
@@ -483,8 +473,7 @@ the CLI for `loco new`, which is done.
   Everything else stays a server-rendered `#[component]`.
 - Islands go in `src/islands.rs`, the only module in `lib.rs` without an
   `ssr` gate, since both halves compile it. Everything under `views/` is
-  server only. Check both halves with `cargo clippy --all-targets` and the
-  wasm clippy above.
+  server only. Check both halves: `ci/check.sh`.
 - Keep an island a thin wrapper and pass content in as `children`, which
   render on the server only and stay out of the wasm. `style/tailwind.css`
   sets Leptos's `<leptos-island>` / `<leptos-children>` wrappers to
@@ -610,7 +599,8 @@ here.
 ## Fixed upstream
 
 Bugs upstream that this works around, and the workaround used here until
-the fix is released. `tools/upstream.sh` asks GitHub whether it is; how
+the fix is released. `.claude/deps.md`'s Workarounds list them, and
+`/deps-check` says when a fix is out; how
 to undo each workaround is under "Way back" in `docs/decisions.md`. Fixed
 and gone with Leptos 0.9 and cargo-leptos 0.3.12: the split build's stale
 names (cargo-leptos #690, wasm-split #79), islands kept after htmx swapped

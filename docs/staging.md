@@ -40,9 +40,13 @@ server and described in `docs/production.md`.
 
 ### Checks
 
+The deployed commit's run, read from the run checkout (`testing.md`, The
+runs at a hash); a merge's own commit reads the branch tip it merged,
+where their trees are the same. Prints the green line, or the red one and
+fails; where there is no run, runs `ci/check.sh`:
+
 ```bash
-cargo clippy --all-targets && cargo test &&
-cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
+tip=$(git rev-parse -q --verify HEAD^2 || git rev-parse HEAD); verdict=''; if [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$tip^{tree}")" ]; then verdict=$(git -C ~/Developer/oxisle-ci notes --ref=ci show "$tip" 2>/dev/null | head -1); fi; if [ -z "$verdict" ]; then ci/check.sh; else echo "$verdict" && test "${verdict#green: }" != "$verdict"; fi
 ```
 
 The template's placeholders are fine on staging, not on production.
@@ -50,11 +54,13 @@ The template's placeholders are fine on staging, not on production.
 requires it, as production does.
 
 Try the release build locally first (http://localhost:5153). It builds into
-`target/site-release`, so the watch loop on 5150 keeps running untouched:
+`target/site-release`, so the watch loop on 5150 keeps running untouched,
+and starts on a database of its own, never the watch loop's
+`app_development.sqlite`:
 
 ```bash
 LEPTOS_HASH_FILES=true LEPTOS_SITE_ROOT=target/site-release cargo leptos build --release --split &&
-LEPTOS_SITE_ROOT=target/site-release PORT=5153 ./target/release/app start
+DATABASE_URL='sqlite://target/site-release/try.sqlite?mode=rwc' LEPTOS_SITE_ROOT=target/site-release PORT=5153 ./target/release/app start
 ```
 
 ### Build and deploy

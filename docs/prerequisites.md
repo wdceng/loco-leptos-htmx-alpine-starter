@@ -495,10 +495,11 @@ export LANG=en_US.UTF-8                                            # CocoaPods' 
 
 ## Verify
 
-You're set if this prints the target and cargo-leptos 0.3.12 or newer:
+You're set if this prints the target, cargo-leptos 0.3.12 or newer,
+sqlx-cli's and Node's versions:
 
 ```bash
-rustup target list --installed | grep wasm32 && cargo leptos --version
+rustup target list --installed | grep wasm32 && cargo leptos --version && cargo sqlx --version && node --version
 ```
 
 ## Updates
@@ -513,6 +514,13 @@ The cargo tools (2.4), cargo-leptos among them:
 
 ```bash
 cargo install-update -a
+```
+
+What brew installed (zig, Mailpit, shellcheck, bash, geckodriver, the
+browsers and their betas):
+
+```bash
+brew update && brew upgrade
 ```
 
 When (`docs/decisions.md`, Working):
@@ -550,7 +558,8 @@ When (`docs/decisions.md`, Working):
 - **Never while the browser lanes run.**
 - **Keep the way back**: the previous emulator build's address before
   `sdkmanager` replaces it (37.2.12's: Browsers, the devices).
-- **A workaround goes when its fix is released**, not by the month:
-  `tools/upstream.sh` says when.
+- **A workaround goes when its fix is released** and two weeks old, not
+  by the month: `/deps-check` says when, from `.claude/deps.md`'s
+  Workarounds.
 - The desktop browsers update themselves: the beta bar tests the next ones
   first.

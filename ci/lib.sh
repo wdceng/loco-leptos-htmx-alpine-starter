@@ -36,8 +36,8 @@ ci_main=main
 # ci/check.sh's: the folder its builds go to (apart from the watch loop's
 # and the runs'), the browser tests' crate checked where its folder
 # changed ('' for none), and the paths whose change runs the JS and CSS
-# lint, globs ('' for none); the crate of the browser half, its clippy's
-# `-p` ('' for the root's).
+# lint, globs ('' for none); the crates of the browser half, a list, its
+# clippy's `-p` a name ('' for the root's).
 # shellcheck disable=SC2034 # read by ci/check.sh and ci/prepare.sh
 ci_check_target=target/claude
 # shellcheck disable=SC2034 # read by ci/check.sh

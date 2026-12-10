@@ -1,16 +1,17 @@
 # Epics
 
-The work by epic and task. An epic has a branch (`e1-words`), made from
-main; a task a branch of its own (`e1t7-words`) from the epic's, or from
-the task before it while that one is unmerged; a sub-task, a follow-up of
-its task, `e1t6s2-words`. A task merges into its epic's branch, the epic
-into main. The ids live here and in the branch names alone; anywhere else
-the work is named in words with its date.
+The work by epic and task. A task has a branch of its own
+(`e1t7-words`), from main, or from the task before it while that one is
+unmerged; a sub-task, a follow-up of its task, `e1t6s2-words`. A task
+merges into main on its green run (`testing.md`, Merging); an epic is its
+tasks' ids here, no branch (since 2026-12-10; epic branches before). The
+ids live here and in the branch names alone; anywhere else the work is
+named in words with its date.
 
-| Epic | Name | What it holds |
-|---|---|---|
-| E1 | A sister app's week | What an islands app on this stack built in the week to 2026-11-29, applied here: the tasks below |
-| E2 | Upkeep | Audits, upgrades and the Macs' tools that came up after the first epic: the tasks below |
+| Epic | Name | What it holds | Blocked by |
+|---|---|---|---|
+| E1 | A sister app's week | What an islands app on this stack built in the week to 2026-11-29, applied here: the tasks below | — |
+| E2 | Upkeep | Audits, upgrades and the Macs' tools that came up after the first epic: the tasks below | — |
 
 ## E1: a sister app's week
 
@@ -181,7 +182,7 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t66 | Coding | The alignment's rows brought here: the guards (s1), the skills (s2), the docs (s3); the go for s1 2026-12-10 | — |
 | E2t66s1 | Merged | Five guards, each red on a probe first: a link's 44px tap target one macro, `tap_target!`, the header's two repeats folded in (by the job, not a sister's value: there a padding cancelled by a margin); a mail a view, `mail_template` in no file of the workspace (Loco's generated mailer sends views, no exception); Android's permissions exactly the internet and the network's state; each example secrets file names every secret the boot checks (`deploy_checks::SECRETS`) and leaves `replace_me` for none other; each server's host and security mailbox by value. `views/layout.rs` past 800 lines with it held two jobs: the controls' classes split to `views/classes.rs` (re-exported by the shell, the guards' homes with them), the same look | f996563d |
 | E2t66s2 | Merged | The alignment's skills rows: the copies of the maintainer's skills brought level with their source, the skills list and the review list completed; its plan below, the 13 steps done on the go of 2026-12-10 | 37990fc2 |
-| E2t66s3 | Planning | The alignment's docs rows, read 2026-12-10 at main 0db6f87e: 22 steps, its plan below, waiting for the go; one deploy step (21) for the maintainer's own go | — |
+| E2t66s3 | Testing | The alignment's docs rows, read 2026-12-10 at main 0db6f87e: 25 steps, its plan below, on the go of 2026-12-10 with the maintainer's calls (the release try's own database, decisions by topic, the upstream script retired, the deploy checks reading the verdict) | — |
 | E2t66s4 | Merged | The skills rows left out of s2, on the maintainer's calls of 2026-12-10: the two maintainer-only skills not copied, named in the skills list as such (its guard reads them as rows with no folder); the starter the model for a missing list (already so); the Loco skill's indexes regenerated for the locked loco-rs 1.3.1 and sea-orm 2.0.4 by Loco's own `cargo xtask agent-skill`, and its opening worded for any project, the parts a project's `CLAUDE.md` may replace in one table | 0db6f87e |
 | E2t44 | Merged | The low bar's desktop Chrome 124 in place of 114, as an islands app on this stack has it (the maintainer's call, 2026-12-08, every project the same): 114 drew no ring nor backdrop, and it was no longer on the test machine; the Back test allows Chrome 124's plain-text style, which the CSP refuses | 27c058f |
 | E2t43 | Merged | Data answered only where a browser's or a platform's API asks for it: the files that may answer JSON listed with their reasons, none of the islands reading it, guarded (`data_answers_stay_in_their_homes`, red on a probe first); the review list's hypermedia row naming them and the full loads' home; as an islands app on this stack (2026-12-07) | 744411d |
@@ -220,8 +221,9 @@ filled at the first dependency check on the maintainer's word.
 
 ### E2t66s3's plan
 
-The alignment's docs rows, read 2026-12-10 at main 0db6f87e. Docs alone
-but step 1's one comment in `ci/run.sh`, so the branch runs the suite;
+The alignment's docs rows, read 2026-12-10 at main 0db6f87e, all on the
+go of 2026-12-10 with the maintainer's calls. Docs, but step 1's comment
+in `ci/run.sh` and step 24's `ci/check.sh`, so the branch runs the suite;
 text taken from another copy read and made generic first. Rule no. 1: each
 fact kept in one home, the other places pointing to it (steps 17 to 20).
 
@@ -237,20 +239,18 @@ fact kept in one home, the other places pointing to it (steps 17 to 20).
 | 8 | e2 | t66 | s3 | 8 | Planning | `--lane` and `--carried-from` each a command block of its own | `docs/testing.md` |
 | 9 | e2 | t66 | s3 | 9 | Planning | The 12 unnamed test files named, each with what it holds: `one_job.rs`, `skills.rs`, `printed.rs`, `models/auth_events.rs`, and `requests/`' `cross_site.rs`, `files.rs`, `html.rs`, `races.rs`, `roles.rs`, `security_txt.rs`, `sign_in_code.rs`, `up.rs` | `docs/testing.md` |
 | 10 | e2 | t66 | s3 | 10 | Planning | The six `tests/js/*.test.mjs` named, each with what it holds | `docs/testing.md` |
-| 11 | e2 | t66 | s3 | 11 | Planning | A manual check: mail down, the form kept, then sent once mail is back, a hung mail server too | `docs/testing.md` |
+| 11 | e2 | t66 | s3 | 11 | Planning | A manual check: the sign-up with mail down answers at once and logs the mail not sent, a hung mail server cut at 5 s, the mail had again once mail is back (this app sends after the answer, so no form is held) | `docs/testing.md` |
 | 12 | e2 | t66 | s3 | 12 | Planning | Update: one brew line for what brew installs (zig, Mailpit, shellcheck, bash, the browsers) | `docs/prerequisites.md` |
 | 13 | e2 | t66 | s3 | 13 | Planning | Verify: Node and sqlx-cli added to the line | `docs/prerequisites.md` |
-| 14 | e2 | t66 | s3 | 14 | Planning | Shellcheck: `src-tauri/devices.sh` on the line, or named out with its reason; `tools/upstream.sh` waits for the maintainer's call on whether it stays | `docs/development.md` |
+| 14 | e2 | t66 | s3 | 14 | Planning | Shellcheck: `src-tauri/devices.sh` named out with its reason (sourced alone, it sets and reads its callers' names) | `docs/development.md` |
 | 15 | e2 | t66 | s3 | 15 | Planning | "Each one alone": the server's clippy with `--workspace`, as `ci/check.sh` runs it, so `migration` is in | `docs/development.md` |
 | 16 | e2 | t66 | s3 | 16 | Planning | "CI runs the same when Actions is on" dropped: the disabled workflow runs other steps | `docs/development.md` |
 | 17 | e2 | t66 | s3 | 17 | Planning | "Check both halves" points to `ci/check.sh` | `docs/architecture.md` |
 | 18 | e2 | t66 | s3 | 18 | Planning | The browser half's lint one home: `docs/testing.md` points to `docs/development.md` | `docs/testing.md` |
 | 19 | e2 | t66 | s3 | 19 | Planning | The disabled workflow's steps listed once, in `docs/testing.md`'s CI; `docs/architecture.md` points there | `docs/architecture.md`, `docs/testing.md` |
 | 20 | e2 | t66 | s3 | 20 | Planning | The epics list's opening says what is true since 2026-12-10: a task merges into main, an epic is its tasks' ids, no branch; a Blocked by column in the epics' own table alone, "—" where nothing blocks | `docs/epics.md` |
-| 21 | e2 | t66 | s3 | 21 | Waiting | **A deploy step, the maintainer's call:** the release try on 5153 uses `app_development.sqlite` (the config's default); `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one start command gives it its own, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
-| 22 | e2 | t66 | s3 | 22 | Waiting | `docs/decisions.md` by topic, not newest first: one dated decision saying so and why (a choice found by its subject), the order kept; or the file put newest first, the maintainer's call | `docs/decisions.md` |
-
-Waiting for the maintainer's call, held until the relayed go says which
-way: step 21, step 22, and whether `tools/upstream.sh` stays or
-`/deps-check` with `.claude/deps.md`'s workarounds is the one home (step
-14's part). Left out: the deploy docs' check line.
+| 21 | e2 | t66 | s3 | 21 | Planning | A deploy step, the maintainer's call (yes): the release try on 5153 starts on `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one command, never `app_development.sqlite`, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
+| 22 | e2 | t66 | s3 | 22 | Planning | `docs/decisions.md` stays by topic, the maintainer's dated call, also a decided difference for `/utilities` | `docs/decisions.md`, `.claude/utilities.md` |
+| 23 | e2 | t66 | s3 | 23 | Planning | Each deploy doc's Checks reads the deployed commit's verdict in the run checkout (a merge's own commit, its merged tip's, the trees the same): green passes, red fails, none runs `ci/check.sh`; in place of the retyped clippy and test line, the three in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
+| 24 | e2 | t66 | s3 | 24 | Planning | `ci_wasm_package` a list, `ci/check.sh` one `-p` a name, so a project with its browser entry in two crates reaches both; `''` here, unchanged in effect; its test red on a probe first | `ci/lib.sh`, `ci/check.sh`, `tests/scripts.rs`, `docs/development.md` |
+| 25 | e2 | t66 | s3 | 25 | Planning | `tools/upstream.sh` retired (the maintainer's call): a workaround's release watched in `.claude/deps.md`'s Workarounds by `/deps-check` alone, one Update line in `docs/prerequisites.md`, a dated decision | `tools/upstream.sh`, `docs/prerequisites.md`, `docs/development.md`, `docs/architecture.md`, `docs/decisions.md`, `.claude/coverage.md`, `.claude/review.md`, `tests/one_job.rs` |

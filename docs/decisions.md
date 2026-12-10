@@ -945,6 +945,15 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-10: **This file stays by topic,** each topic newest first (the
+  maintainer's call): a choice is looked up by its subject, and putting
+  every line in one order of dates would bury each diff. Other projects on
+  this stack keep theirs newest first.
+- 2026-12-10: **A workaround's release is watched in one place,**
+  `.claude/deps.md`'s Workarounds, read by `/deps-check` (the
+  maintainer's call): `tools/upstream.sh`, which asked GitHub about one
+  issue, is gone. A workaround goes when its fix is released and two
+  weeks old.
 - 2026-12-10: **The compiler holds CLAUDE.md's Rust rules** (the
   maintainer's go): `[workspace.lints]` forbids `unsafe_code` and denies
   clippy's `unwrap_used`, `expect_used` and `allow_attributes`, a test
