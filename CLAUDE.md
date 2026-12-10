@@ -109,11 +109,12 @@ Act as an experienced senior Rust developer delivering production code:
 
 ## Before you hand over
 
+The checks are `ci/check.sh`: fmt's check and clippy on both halves, the
+browser tests' and the app's fmt and clippy and `npm run lint` where
+their files changed, its output in `target/claude/check/`. Then the tests:
+
 ```bash
-cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
-cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
-npm run lint
+ci/check.sh
 cargo test
 ```
 
