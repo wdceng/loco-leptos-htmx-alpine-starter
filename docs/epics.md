@@ -181,8 +181,8 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t66 | Coding | The alignment's rows brought here: the guards (s1), the skills (s2), the docs (s3); the go for s1 2026-12-10 | — |
 | E2t66s1 | Merged | Five guards, each red on a probe first: a link's 44px tap target one macro, `tap_target!`, the header's two repeats folded in (by the job, not a sister's value: there a padding cancelled by a margin); a mail a view, `mail_template` in no file of the workspace (Loco's generated mailer sends views, no exception); Android's permissions exactly the internet and the network's state; each example secrets file names every secret the boot checks (`deploy_checks::SECRETS`) and leaves `replace_me` for none other; each server's host and security mailbox by value. `views/layout.rs` past 800 lines with it held two jobs: the controls' classes split to `views/classes.rs` (re-exported by the shell, the guards' homes with them), the same look | f996563d |
 | E2t66s2 | Merged | The alignment's skills rows: the copies of the maintainer's skills brought level with their source, the skills list and the review list completed; its plan below, the 13 steps done on the go of 2026-12-10 | 37990fc2 |
-| E2t66s3 | Planning | The alignment's docs rows | — |
-| E2t66s4 | Testing | The skills rows left out of s2, on the maintainer's calls of 2026-12-10: the two maintainer-only skills not copied, named in the skills list as such (its guard reads them as rows with no folder); the starter the model for a missing list (already so); the Loco skill's indexes regenerated for the locked loco-rs 1.3.1 and sea-orm 2.0.4 by Loco's own `cargo xtask agent-skill`, and its opening worded for any project, the parts a project's `CLAUDE.md` may replace in one table | — |
+| E2t66s3 | Planning | The alignment's docs rows, read 2026-12-10 at main 0db6f87e: 22 steps, its plan below, waiting for the go; one deploy step (21) for the maintainer's own go | — |
+| E2t66s4 | Merged | The skills rows left out of s2, on the maintainer's calls of 2026-12-10: the two maintainer-only skills not copied, named in the skills list as such (its guard reads them as rows with no folder); the starter the model for a missing list (already so); the Loco skill's indexes regenerated for the locked loco-rs 1.3.1 and sea-orm 2.0.4 by Loco's own `cargo xtask agent-skill`, and its opening worded for any project, the parts a project's `CLAUDE.md` may replace in one table | 0db6f87e |
 | E2t44 | Merged | The low bar's desktop Chrome 124 in place of 114, as an islands app on this stack has it (the maintainer's call, 2026-12-08, every project the same): 114 drew no ring nor backdrop, and it was no longer on the test machine; the Back test allows Chrome 124's plain-text style, which the CSP refuses | 27c058f |
 | E2t43 | Merged | Data answered only where a browser's or a platform's API asks for it: the files that may answer JSON listed with their reasons, none of the islands reading it, guarded (`data_answers_stay_in_their_homes`, red on a probe first); the review list's hypermedia row naming them and the full loads' home; as an islands app on this stack (2026-12-07) | 744411d |
 | E2t42s3 | Merged | The README's introduction says the site has the feel of an SPA, as the repo's About line does (2026-12-07) | 86c81f8 |
@@ -217,3 +217,42 @@ Waiting, not in the plan: the skills list's two maintainer-only skills
 and whether they are copied (the maintainer's call 2), the no-list
 fallback's model project (call 3), and `.claude/deps.md`'s last run,
 filled at the first dependency check on the maintainer's word.
+
+### E2t66s3's plan
+
+The alignment's docs rows, read 2026-12-10 at main 0db6f87e. Docs alone
+but step 1's one comment in `ci/run.sh`, so the branch runs the suite;
+text taken from another copy read and made generic first. Rule no. 1: each
+fact kept in one home, the other places pointing to it (steps 17 to 20).
+
+| No | E | T | S | # | Stage | Name | Files |
+|---|---|---|---|---|---|---|---|
+| 1 | e2 | t66 | s3 | 1 | Planning | The run's launch copies `ci/run.sh` to a file named by its hash (`/tmp/<project>-run-<hash>.sh`), as `ci/watch.sh` does: one fixed name let a second launch rewrite a running script | `docs/testing.md`, `.claude/skills/e2e/SKILL.md`, `ci/run.sh`'s usage comment |
+| 2 | e2 | t66 | s3 | 2 | Planning | The run checkout: why never the working folder, and its clone line (the machine's name stays in `CLAUDE.local.md`) | `docs/testing.md` |
+| 3 | e2 | t66 | s3 | 3 | Planning | The runs say `fail-fast = false` (`.config/nextest.toml`): every failure of a run named, not its first | `docs/testing.md` |
+| 4 | e2 | t66 | s3 | 4 | Planning | Manual checks: "never a dated result in the file" beside the hand line | `docs/testing.md` |
+| 5 | e2 | t66 | s3 | 5 | Planning | An accepted advisory goes on its end day: its fix taken and its line removed in the same commit | `docs/testing.md` |
+| 6 | e2 | t66 | s3 | 6 | Planning | CI: the date Actions was found off, and `ci/run.sh`'s runs named as the ones that count | `docs/testing.md` |
+| 7 | e2 | t66 | s3 | 7 | Planning | The scan runs on a quiet Mac alone, a rule before any run, not only a remedy | `docs/testing.md` |
+| 8 | e2 | t66 | s3 | 8 | Planning | `--lane` and `--carried-from` each a command block of its own | `docs/testing.md` |
+| 9 | e2 | t66 | s3 | 9 | Planning | The 12 unnamed test files named, each with what it holds: `one_job.rs`, `skills.rs`, `printed.rs`, `models/auth_events.rs`, and `requests/`' `cross_site.rs`, `files.rs`, `html.rs`, `races.rs`, `roles.rs`, `security_txt.rs`, `sign_in_code.rs`, `up.rs` | `docs/testing.md` |
+| 10 | e2 | t66 | s3 | 10 | Planning | The six `tests/js/*.test.mjs` named, each with what it holds | `docs/testing.md` |
+| 11 | e2 | t66 | s3 | 11 | Planning | A manual check: mail down, the form kept, then sent once mail is back, a hung mail server too | `docs/testing.md` |
+| 12 | e2 | t66 | s3 | 12 | Planning | Update: one brew line for what brew installs (zig, Mailpit, shellcheck, bash, the browsers) | `docs/prerequisites.md` |
+| 13 | e2 | t66 | s3 | 13 | Planning | Verify: Node and sqlx-cli added to the line | `docs/prerequisites.md` |
+| 14 | e2 | t66 | s3 | 14 | Planning | Shellcheck: `tools/upstream.sh` and `src-tauri/devices.sh` on the line, or each named out with its reason | `docs/development.md` |
+| 15 | e2 | t66 | s3 | 15 | Planning | "Each one alone": the server's clippy with `--workspace`, as `ci/check.sh` runs it, so `migration` is in | `docs/development.md` |
+| 16 | e2 | t66 | s3 | 16 | Planning | "CI runs the same when Actions is on" dropped: the disabled workflow runs other steps | `docs/development.md` |
+| 17 | e2 | t66 | s3 | 17 | Planning | "Check both halves" points to `ci/check.sh` | `docs/architecture.md` |
+| 18 | e2 | t66 | s3 | 18 | Planning | The browser half's lint one home: `docs/testing.md` points to `docs/development.md` | `docs/testing.md` |
+| 19 | e2 | t66 | s3 | 19 | Planning | The disabled workflow's steps listed once, in `docs/testing.md`'s CI; `docs/architecture.md` points there | `docs/architecture.md`, `docs/testing.md` |
+| 20 | e2 | t66 | s3 | 20 | Planning | The epics list's opening says what is true since 2026-12-10: a task merges into main, an epic is its tasks' ids, no branch; a Blocked by column in the task tables | `docs/epics.md` |
+| 21 | e2 | t66 | s3 | 21 | Planning | **A deploy step, for the maintainer's own go:** the release try on 5153 uses `app_development.sqlite` (the config's default); `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one start command gives it its own, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
+| 22 | e2 | t66 | s3 | 22 | Planning | `docs/decisions.md` by topic, not newest first: one dated decision saying so and why (a choice found by its subject), the order kept | `docs/decisions.md` |
+
+Questions, to the alignment's session: step 22, the by-topic order
+recorded (recommended: the file's five topics are how a choice is looked
+up, and reordering 1,000 lines buries every diff) or the file put newest
+first; step 20, the Blocked by column on every task table or on the open
+tasks' alone. Left out: the deploy docs' check line, waiting for the
+maintainer's call.
