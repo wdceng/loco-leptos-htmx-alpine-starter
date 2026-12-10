@@ -240,19 +240,17 @@ fact kept in one home, the other places pointing to it (steps 17 to 20).
 | 11 | e2 | t66 | s3 | 11 | Planning | A manual check: mail down, the form kept, then sent once mail is back, a hung mail server too | `docs/testing.md` |
 | 12 | e2 | t66 | s3 | 12 | Planning | Update: one brew line for what brew installs (zig, Mailpit, shellcheck, bash, the browsers) | `docs/prerequisites.md` |
 | 13 | e2 | t66 | s3 | 13 | Planning | Verify: Node and sqlx-cli added to the line | `docs/prerequisites.md` |
-| 14 | e2 | t66 | s3 | 14 | Planning | Shellcheck: `tools/upstream.sh` and `src-tauri/devices.sh` on the line, or each named out with its reason | `docs/development.md` |
+| 14 | e2 | t66 | s3 | 14 | Planning | Shellcheck: `src-tauri/devices.sh` on the line, or named out with its reason; `tools/upstream.sh` waits for the maintainer's call on whether it stays | `docs/development.md` |
 | 15 | e2 | t66 | s3 | 15 | Planning | "Each one alone": the server's clippy with `--workspace`, as `ci/check.sh` runs it, so `migration` is in | `docs/development.md` |
 | 16 | e2 | t66 | s3 | 16 | Planning | "CI runs the same when Actions is on" dropped: the disabled workflow runs other steps | `docs/development.md` |
 | 17 | e2 | t66 | s3 | 17 | Planning | "Check both halves" points to `ci/check.sh` | `docs/architecture.md` |
 | 18 | e2 | t66 | s3 | 18 | Planning | The browser half's lint one home: `docs/testing.md` points to `docs/development.md` | `docs/testing.md` |
 | 19 | e2 | t66 | s3 | 19 | Planning | The disabled workflow's steps listed once, in `docs/testing.md`'s CI; `docs/architecture.md` points there | `docs/architecture.md`, `docs/testing.md` |
-| 20 | e2 | t66 | s3 | 20 | Planning | The epics list's opening says what is true since 2026-12-10: a task merges into main, an epic is its tasks' ids, no branch; a Blocked by column in the task tables | `docs/epics.md` |
-| 21 | e2 | t66 | s3 | 21 | Planning | **A deploy step, for the maintainer's own go:** the release try on 5153 uses `app_development.sqlite` (the config's default); `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one start command gives it its own, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
-| 22 | e2 | t66 | s3 | 22 | Planning | `docs/decisions.md` by topic, not newest first: one dated decision saying so and why (a choice found by its subject), the order kept | `docs/decisions.md` |
+| 20 | e2 | t66 | s3 | 20 | Planning | The epics list's opening says what is true since 2026-12-10: a task merges into main, an epic is its tasks' ids, no branch; a Blocked by column in the epics' own table alone, "—" where nothing blocks | `docs/epics.md` |
+| 21 | e2 | t66 | s3 | 21 | Waiting | **A deploy step, the maintainer's call:** the release try on 5153 uses `app_development.sqlite` (the config's default); `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one start command gives it its own, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
+| 22 | e2 | t66 | s3 | 22 | Waiting | `docs/decisions.md` by topic, not newest first: one dated decision saying so and why (a choice found by its subject), the order kept; or the file put newest first, the maintainer's call | `docs/decisions.md` |
 
-Questions, to the alignment's session: step 22, the by-topic order
-recorded (recommended: the file's five topics are how a choice is looked
-up, and reordering 1,000 lines buries every diff) or the file put newest
-first; step 20, the Blocked by column on every task table or on the open
-tasks' alone. Left out: the deploy docs' check line, waiting for the
-maintainer's call.
+Waiting for the maintainer's call, held until the relayed go says which
+way: step 21, step 22, and whether `tools/upstream.sh` stays or
+`/deps-check` with `.claude/deps.md`'s workarounds is the one home (step
+14's part). Left out: the deploy docs' check line.
