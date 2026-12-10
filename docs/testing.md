@@ -528,6 +528,7 @@ an emulator's crash, `e2e/full.sh`'s lines to the results log, and
 starts, its lock, its flags, a carried line and a browser change's lane,
 with cargo and npm stand-ins, `ci/watch.sh`'s passes and its launchd
 job, `ci/merge.sh`'s refusals and merges in scratch repos,
+`ci/prepare.sh`'s copy of a database with its WAL,
 `ci/check.sh`'s checks as far
 as a change reaches; each script's own lines run in bash on copies; no site,
 browser or device.

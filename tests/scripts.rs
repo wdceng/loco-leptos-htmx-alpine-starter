@@ -2807,6 +2807,151 @@ fn the_watchers_job_runs_mains_copy_in_the_run_checkout() {
     assert!(lint.status.success(), "{}", stdout(&lint));
 }
 
+/// ci/prepare.sh's world: `project`, a repo with ci/prepare.sh, ci/lib.sh
+/// and two migrations, beside its development database caught while
+/// open: the older migration in the main file, the newest in its WAL
+/// alone, as a start leaves it (2026-11-27).
+fn prepare_world(scratch: &Scratch) -> PathBuf {
+    scratch.write("project/ci/prepare.sh", &read("ci/prepare.sh"));
+    scratch.write("project/ci/lib.sh", &read("ci/lib.sh"));
+    scratch.write("project/migration/src/lib.rs", "");
+    scratch.write("project/migration/src/m20260101_000000_old.rs", "");
+    scratch.write("project/migration/src/m20260202_000000_new.rs", "");
+    let project = scratch.path().join("project");
+    committed(&project);
+    let live = scratch.path().join("live");
+    fs::create_dir_all(&live).expect("the live folder");
+    let sqlite = |statements: &[&str]| {
+        let done = Command::new("sqlite3")
+            .arg("app_development.sqlite")
+            .args(statements)
+            .current_dir(&live)
+            .output()
+            .expect("sqlite3 runs");
+        assert!(done.status.success(), "{}", stderr(&done));
+    };
+    sqlite(&[
+        "CREATE TABLE seaql_migrations (version TEXT PRIMARY KEY, applied_at INTEGER NOT NULL);",
+        "INSERT INTO seaql_migrations VALUES ('m20260101_000000_old', 1);",
+        "PRAGMA journal_mode=WAL;",
+    ]);
+    sqlite(&[
+        "PRAGMA wal_autocheckpoint=0;",
+        "INSERT INTO seaql_migrations VALUES ('m20260202_000000_new', 2);",
+        ".shell cp app_development.sqlite app_development.sqlite-wal app_development.sqlite-shm ../project/",
+    ]);
+    project
+}
+
+/// ci/prepare.sh from the project's repo, as the maintainer's shell runs
+/// it (SQLX_OFFLINE=true, a CARGO_TARGET_DIR of the caller's), its scratch
+/// folders under `tmp`, `cargo` the stand-in's body after it notes its
+/// call (its settings, its words, the files beside its database): what it
+/// did, and the calls.
+fn prepare_sh(scratch: &Scratch, cargo: &str, args: &[&str]) -> (Output, String) {
+    let calls = scratch.path().join("calls");
+    let _ = fs::remove_file(&calls);
+    let note = format!(
+        "{{ echo \"$SQLX_OFFLINE|$DATABASE_URL|$CARGO_TARGET_DIR|$*\"; ls \"$(dirname \"${{DATABASE_URL#sqlite://}}\")\"; }} >> '{}'",
+        calls.display()
+    );
+    let path = stand_ins(scratch, &[("cargo", &format!("{note}\n{cargo}"))]);
+    let tmp = scratch.path().join("tmp");
+    fs::create_dir_all(&tmp).expect("the scratch folders' folder");
+    let ran = Command::new("/bin/bash")
+        .arg("ci/prepare.sh")
+        .args(args)
+        .current_dir(scratch.path().join("project"))
+        .env("PATH", path)
+        .env("HOME", scratch.path())
+        .env("TMPDIR", &tmp)
+        .env("SQLX_OFFLINE", "true")
+        .env("CARGO_TARGET_DIR", CALLERS_TARGET)
+        .env_remove("DATABASE_URL")
+        .stdin(Stdio::null())
+        .output()
+        .expect("ci/prepare.sh runs");
+    (ran, fs::read_to_string(&calls).unwrap_or_default())
+}
+
+/// ci/prepare.sh prepares against a copy of the development database
+/// with its -wal and -shm, so a migration still in the WAL counts:
+/// `cargo sqlx prepare` over every crate's targets, SQLX_OFFLINE=false and
+/// DATABASE_URL on its one command, built in ci/lib.sh's folder, the copy
+/// gone after. Refused, no prepare, where the copy lacks the newest
+/// migration or there is no database; a failed prepare says how the cache
+/// comes back; a word after it exits 2.
+#[test]
+fn the_prepare_reads_a_copy_with_its_wal_and_the_newest_migration() {
+    let scratch = Scratch::new("ci-prepare");
+    let project = prepare_world(&scratch);
+    let tmp = scratch.path().join("tmp");
+    let left = || fs::read_dir(&tmp).map(Iterator::count).unwrap_or_default();
+
+    let (ran, calls) = prepare_sh(&scratch, "exit 0", &[]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        stdout(&ran).trim(),
+        "ci/prepare.sh: .sqlx/ rewritten from app_development.sqlite at m20260202_000000_new"
+    );
+    let lines: Vec<&str> = calls.lines().collect();
+    let target = fs::canonicalize(&project)
+        .expect("the project")
+        .join("target/claude");
+    let (settings, words) = lines[0].rsplit_once('|').expect("the call's words");
+    assert_eq!(
+        words,
+        "sqlx prepare --workspace -- --workspace --all-targets"
+    );
+    let (settings, built) = settings.rsplit_once('|').expect("its target folder");
+    assert_eq!(built, target.display().to_string());
+    let (offline, url) = settings.split_once('|').expect("its database");
+    assert_eq!(offline, "false");
+    assert!(
+        url.starts_with(&format!("sqlite://{}/prepare.", tmp.display()))
+            && url.ends_with("/app_development.sqlite"),
+        "{url}"
+    );
+    assert_eq!(
+        lines[1..],
+        [
+            "app_development.sqlite",
+            "app_development.sqlite-shm",
+            "app_development.sqlite-wal"
+        ]
+    );
+    assert_eq!(left(), 0, "the copy left behind");
+
+    let (ran, calls) = prepare_sh(&scratch, "exit 1", &[]);
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert!(stderr(&ran).contains("git checkout -- .sqlx puts the cache back"));
+    assert!(!calls.is_empty());
+    assert_eq!(left(), 0, "the copy left behind");
+
+    scratch.write("project/migration/src/m20260303_000000_newer.rs", "");
+    let (ran, calls) = prepare_sh(&scratch, "exit 0", &[]);
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert_eq!(
+        stderr(&ran).trim(),
+        "ci/prepare.sh: nothing prepared: the copy's newest migration is m20260202_000000_new, migration/src's m20260303_000000_newer: apply it first (a start, or cargo loco db migrate)"
+    );
+    assert_eq!(calls, "", "prepared without the newest migration");
+    assert_eq!(left(), 0, "the copy left behind");
+
+    for side in ["", "-wal", "-shm"] {
+        fs::remove_file(project.join(format!("app_development.sqlite{side}")))
+            .expect("the database");
+    }
+    let (ran, calls) = prepare_sh(&scratch, "exit 0", &[]);
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert!(stderr(&ran).contains("nothing prepared: no app_development.sqlite"));
+    assert_eq!(calls, "");
+
+    let (ran, calls) = prepare_sh(&scratch, "exit 0", &["now"]);
+    assert_eq!(ran.status.code(), Some(2), "{}", stderr(&ran));
+    assert_eq!(calls, "");
+}
+
 /// ci/check.sh's world: `upstream`'s main with ci/check.sh, `lib` as its
 /// ci/lib.sh, a Rust file, the browser tests' crate and a stylesheet, its
 /// branch `e9t1-words` a Rust change, cloned as `project` on that branch.

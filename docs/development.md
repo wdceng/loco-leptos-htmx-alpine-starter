@@ -189,7 +189,7 @@ following what they source (`ci/lib.sh` through the scripts that source it);
 prints nothing when clean:
 
 ```bash
-shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.sh ci/watch.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
+shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.sh ci/watch.sh ci/prepare.sh security/scan.sh src-tauri/app-for.sh src-tauri/linux.sh
 ```
 
 The wasm32 clippy checks the browser half. It's the only one that sees
@@ -274,20 +274,28 @@ The schema first:
 cargo loco db migrate
 ```
 
-Then the cache:
+Then the cache, from a copy of the database; it prints the migration it
+read:
 
 ```bash
-DATABASE_URL=sqlite://app_development.sqlite cargo sqlx prepare -- --all-targets
+ci/prepare.sh
 ```
 
 Commit `.sqlx/` with the change: a build whose query is missing from the
 cache fails, every build being offline.
 
+- **Never the database itself:** the script copies it with its `-wal` and
+  `-shm` (a migration just applied can sit in the WAL alone) to a scratch
+  folder, runs `cargo sqlx prepare` over every target there, and removes
+  the copy. A running server holds the file.
+- **Refused where the copy lacks the newest migration:** apply it first.
+  A failed prepare says how `.sqlx/` comes back.
+- **The values,** in `ci/lib.sh`'s block: the database
+  (`ci_dev_database`), the migrations' folder (`ci_migrations`), the
+  build folder (`ci_check_target`).
 - **Never `export DATABASE_URL`.** Every server's config reads it. Set it
   on the one command. The tests read `TEST_DATABASE_URL` alone, never it,
   so `cargo test` can't wipe that database (guarded in `tests/config.rs`).
-- **Always `-- --all-targets`.** Without it the tests' queries drop out of
-  the cache.
 - **Checking against the live database** while you write a query: put
   `SQLX_OFFLINE=false DATABASE_URL=sqlite://app_development.sqlite` in front
   of `cargo check --all-targets`. A wrong column then fails the build with

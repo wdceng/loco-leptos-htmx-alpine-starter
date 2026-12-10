@@ -38,7 +38,7 @@ ci_main=main
 # changed ('' for none), and the paths whose change runs the JS and CSS
 # lint, globs ('' for none); the crate of the browser half, its clippy's
 # `-p` ('' for the root's).
-# shellcheck disable=SC2034 # read by ci/check.sh
+# shellcheck disable=SC2034 # read by ci/check.sh and ci/prepare.sh
 ci_check_target=target/claude
 # shellcheck disable=SC2034 # read by ci/check.sh
 ci_wasm_package=''
@@ -46,6 +46,12 @@ ci_wasm_package=''
 ci_e2e=e2e
 # shellcheck disable=SC2034 # read by ci/check.sh
 ci_lint_paths='*.js *.mjs *.cjs jsconfig*.json package.json style/*.css'
+# ci/prepare.sh's: the development database it copies, and the folder of
+# the migrations whose newest the copy must hold.
+# shellcheck disable=SC2034 # read by ci/prepare.sh
+ci_dev_database=app_development.sqlite
+# shellcheck disable=SC2034 # read by ci/prepare.sh
+ci_migrations=migration/src
 # A browser change's paths, globs: a verdict there is green only with its
 # lane run ('' for none). ci/watch.sh's: a run waits while the run Mac is
 # on battery (wait) or runs anyway (run).
