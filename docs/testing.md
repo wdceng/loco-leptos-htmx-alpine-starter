@@ -37,7 +37,7 @@ The same, showing `println!` output:
 cargo test -- --nocapture
 ```
 
-All, with each file's coverage:
+All, with each file's coverage, only on the maintainer's word:
 
 ```bash
 cargo llvm-cov nextest --summary-only
@@ -335,12 +335,14 @@ rewrite a script still running:
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch>
 ```
 
-The same with a change's own tests on the lane, or its whole lane, the
-flag after the branch:
+The same with a change's own tests on the lane, the flag after the
+branch:
 
 ```bash
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --lane <part of a test's name>
 ```
+
+The whole lane, on the maintainer's word or where a plan names it:
 
 ```bash
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --lane all
@@ -373,7 +375,8 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
   `--app` is refused.
 - **The lane:** `--lane <part of a test's name>` runs a browser change's
   own tests on the project's lane (`--lane swaps::`), the part named in
-  the lane's line; `--lane all` the whole lane; none by default. No lane,
+  the lane's line; `--lane all` the whole lane, on the maintainer's word
+  or where a plan names it; none by default. No lane,
   `--lane` is refused.
 - **A browser change runs its own lane:** where the branch changes a path
   in `ci_browser_paths` (`ci/lib.sh`: the islands, the views, `public/`,
@@ -1047,6 +1050,137 @@ and every line the page logged) is in `target/e2e/<lane>/failures/`.
   `mousedown`, so there it's the page's own events, nothing held; on a
   device a finger's tap.
 
+### The Low Bar
+
+The oldest browsers the template supports, about 30 months back: each top
+lane's twin with `-low`, the same tests on another binary or device.
+Edge and the Mac's Safari have none: no old Edge to download, and Safari
+comes with macOS.
+
+The six: the phones and the desktop's, then the tablets:
+
+```bash
+e2e/run.sh low
+```
+
+One of them, nextest's filter as on a top lane:
+
+```bash
+e2e/run.sh chrome-low moves
+```
+
+| Lane | Site | Driver | Browser |
+|---|---|---|---|
+| `chrome-low` | 5169 | 9524 | Chrome for Testing 124, chromedriver 124 |
+| `firefox-low` | 5170 | 9525 | Firefox 128 |
+| `iphone-low` | 5171 | 9526 | Safari, iPhone 15 Simulator, iOS 17.5 |
+| `ipad-air-low` | 5173 | 9528 | Safari, iPad Air 11-inch (M2) Simulator, iOS 17.5 |
+| `android-low` | 5174 | 9529 | Chrome 124, `android-phone-low` emulator on 5564, Android 15 |
+| `android-tablet-low` | 5175 | 9530 | Chrome 124, `android-tablet-low` emulator on 5566 |
+
+Chrome for Testing 124 with chromedriver 124, and Firefox 128, from
+`~/Library/Caches/e2e-floor/` (below), or another folder in `E2E_LOW`,
+each lane refusing a browser whose `--version` is not its floor. The
+installed geckodriver drives Firefox from 115 on. Local only, never in
+`ci.yaml`. Where the low Chrome's DevTools lack them, the two leak tests
+and the two inset tests skip, saying why (no `DOM.getDetachedDomNodes`,
+no safe-area insets); the rest run. Each floor and its reason:
+`docs/architecture.md`, "Browsers".
+
+Getting the browsers (macOS), in one folder and one shell.
+
+Chrome for Testing 124, unpacked by `ditto`, not unzip (the app holds
+links):
+
+```bash
+F=~/Library/Caches/e2e-floor && mkdir -p "$F" && curl -fL -o "$F/c.zip" https://storage.googleapis.com/chrome-for-testing-public/124.0.6367.207/mac-arm64/chrome-mac-arm64.zip && mkdir -p "$F/chrome-124" && ditto -x -k "$F/c.zip" "$F/chrome-124" && rm "$F/c.zip"
+```
+
+Its driver, of the same build, where `run.sh` looks:
+
+```bash
+F=~/Library/Caches/e2e-floor && curl -fL -o "$F/d.zip" https://storage.googleapis.com/chrome-for-testing-public/124.0.6367.207/mac-arm64/chromedriver-mac-arm64.zip && mkdir -p "$F/chromedriver-124" && ditto -x -k "$F/d.zip" "$F/chromedriver-124" && rm "$F/d.zip"
+```
+
+Firefox 128, Tailwind v4's floor:
+
+```bash
+F=~/Library/Caches/e2e-floor && curl -fL -o "$F/firefox-128.dmg" "https://ftp.mozilla.org/pub/firefox/releases/128.0.3/mac/en-US/Firefox%20128.0.3.dmg" && hdiutil attach -nobrowse -quiet -mountpoint /tmp/ff128 "$F/firefox-128.dmg" && mkdir -p "$F/firefox-128" && cp -R /tmp/ff128/Firefox.app "$F/firefox-128/" && hdiutil detach -quiet /tmp/ff128 && rm "$F/firefox-128.dmg"
+```
+
+- iOS 17.5: the `.dmg` from developer.apple.com/download/all, then
+  `xcrun simctl runtime add <dmg>`. A disk image, not a cryptex, or
+  safaridriver opens no session.
+- Android 15: `system-images;android-35;google_apis_playstore;arm64-v8a`,
+  chromedriver 124. Each low emulator once with its window, then, in one
+  shell, Chrome back to the image's 124:
+
+```bash
+A=/opt/homebrew/share/android-commandlinetools/platform-tools/adb && $A shell dumpsys package com.android.chrome | grep -m1 versionName && $A shell pm uninstall-system-updates com.android.chrome && $A shell dumpsys package com.android.chrome | grep -m1 versionName
+```
+
+The Play Store off, so it cannot move Chrome again:
+
+```bash
+$A shell pm disable-user --user 0 com.android.vending
+```
+
+- **The low emulators' Play Store stays off.** It moved both to Chrome 156
+  on 2026-10-29, and the low lanes ran on 156's driver without a word;
+  `e2e/run.sh` now stops a low lane whose Chrome is not 124. Going back
+  resets Chrome's data, so switch its translate offer off again after.
+
+Traps that looked like site bugs and weren't:
+
+- **macOS freezes each new Chrome for Testing version** on a Bluetooth or
+  local-network prompt until someone clicks Allow on that Mac. Every test
+  just times out.
+- **Chrome 117 to 121 don't start on macOS 27.** 114 to 116 and 122 and up do.
+- **Boot emulators cold (`-no-snapshot`).** A snapshot a broken run saved
+  lost Chrome's connection and every `adb` forward.
+- **Not all low lanes at once,** even on 64 GB: run them in two batches.
+- **iOS 17.5 opens new tabs empty:** no cookies, no `localStorage`. A
+  second-tab test checks first and skips with the reason.
+- **iOS 27 Simulators time out "connecting to a Safari instance"** until
+  Xcode has been opened once after its update to install its parts.
+- **iOS 27.2 is drivable only added as its disk image**
+  (`xcrun simctl runtime add <the .dmg>`); its cryptex finds no session
+  hosts. iOS 27.1 has only the iPhone Duo.
+- **No driver sees a real iPhone's safe areas.** Turn a phone with Safari's
+  Web Inspector open and run the measuring line (`development.md`, "Phones
+  on their side").
+- **`checkVisibility` before Chrome 121** knows only the old option names:
+  pass `{ visibilityProperty: true, checkVisibilityCSS: true,
+  opacityProperty: true, checkOpacity: true }`.
+- **`scrollIntoView({ behavior: 'instant' })` still glides in Chrome 114**
+  under `scroll-behavior: smooth`: set `scrollBehavior = 'auto'` on
+  `<html>` around it.
+- **Chrome 114's DevTools has no `DOM.getDetachedDomNodes`:** the memory
+  tests skip there, asked of the browser, not by version.
+- **A retried test reuses names** unless each try makes its own.
+
+Site bugs it found, for when an app uses these features:
+
+- **Firefox 128's click has no `pointerType`.** A hover-opened panel took
+  it for not-a-mouse and closed: keep a hovered flag from `pointerenter`
+  and `pointerleave` instead.
+- **No popovers (below the bar):** a notice shown by CSS alone,
+  `hidden [@supports_not_selector(:popover-open)]:block`, and every
+  `[popover]` and `[popovertarget]` hidden, or the buttons do nothing.
+- **No anchor positioning (Chrome before 125, Firefox 128, Safari before
+  26):** a fallback placing dropdowns under the header.
+- **Ask for the property you use: `@supports not (position-area: bottom)`.**
+  Chrome 125 to 128 have `anchor-name` but only the old `inset-area`.
+- **No subgrid in Chrome 114 to 116:** `grid-cols-subgrid` lists stack
+  every value on its own line.
+- **Chrome 114 to 123 stop starting islands** after 9 to 14 whole loads
+  in one tab (idle time starved). Light pages never get there. Leptos
+  0.9's loader waits 2 s at most.
+
+Probe before fixing: a small test that prints what the page saw, on the
+failing lane and on its current twin. Rerun a failure alone before
+believing it.
+
 ## Manual Testing
 
 Each hand check done gets its line in the results log (The results log),
@@ -1103,7 +1237,7 @@ Start on `/reset?token=x`, console and network tab open, then:
 
 1. Click the app's name: the home page swaps in, no reload (the network
    tab shows one document request marked by htmx, not a navigation), the
-   tab's title changes, and "Islands: running" appears.
+   address and the tab's title follow, and "Islands: running" appears.
 2. Scroll a little, click a link, then Back: the page comes back where it
    was scrolled.
 3. Send the reset form with a short password: the form comes back with
@@ -1112,6 +1246,9 @@ Start on `/reset?token=x`, console and network tab open, then:
    the top of the screen until the page is in.
 5. Set it to Offline and click a link: the page stays, and a line over it
    says the page didn't load. Back online, the next click hides it.
+6. Block the htmx script's request (network tab, Block request URL) and
+   reload: the same links and the reset form still work, each a whole
+   page load (a navigation in the network tab).
 
 Expected: no console errors, no CSP violations. The request tests check
 the shell's markup (`the_shell_moves_between_pages_in_place`); the browser tests
@@ -1249,8 +1386,11 @@ or password is a `WARN` with the reason, and the site still answers.
 
 ```bash
 LEPTOS_HASH_FILES=true LEPTOS_SITE_ROOT=target/site-release cargo leptos build --release --split &&
-LEPTOS_SITE_ROOT=target/site-release PORT=5153 ./target/release/app start
+DATABASE_URL='sqlite://target/site-release/try.sqlite?mode=rwc' LEPTOS_SITE_ROOT=target/site-release PORT=5153 ./target/release/app start
 ```
+
+Its own folder, port and database, the release try's, so the watch loop
+runs on beside it.
 
 Then the page's `app.<hash>.css` and `app.<hash>.js`:
 
@@ -1269,11 +1409,12 @@ the watch loop's plain names. Then check the three refusals:
 
 1. Edit a hash in `target/release/hash.txt` and start the release binary
    again. It must refuse with "the hash file is stale".
-2. Run `LEPTOS_SITE_ROOT=target/site-release cargo loco start`. The debug
+2. Run `DATABASE_URL='sqlite://target/site-release/try.sqlite?mode=rwc' LEPTOS_SITE_ROOT=target/site-release PORT=5153 cargo loco start`. The debug
    binary has no hash file next to it but `target/site-release` is hashed,
    so it must refuse with "a hashed build must be deployed together with
    its hash file".
-3. Run `cargo leptos build` (no `--split`), then `cargo loco start`. It must
+3. With the watch loop stopped (this one rebuilds its `target/site`), run
+   `cargo leptos build` (no `--split`), then `cargo loco start`. It must
    refuse with "built without --split while a lazy island exists". Rebuild
    with `cargo leptos build --split`.
 
@@ -1502,138 +1643,9 @@ double-clicked. Docker builds it but shows no window.
 Write down what the distribution and its desktop show: this is the third
 WebKit after Safari's and the iOS webviews', and untested so far.
 
-## The Low Bar
+## Planned Tests
 
-The oldest browsers the template supports, about 30 months back: each top
-lane's twin with `-low`, the same tests on another binary or device.
-Edge and the Mac's Safari have none: no old Edge to download, and Safari
-comes with macOS.
-
-The six: the phones and the desktop's, then the tablets:
-
-```bash
-e2e/run.sh low
-```
-
-One of them, nextest's filter as on a top lane:
-
-```bash
-e2e/run.sh chrome-low moves
-```
-
-| Lane | Site | Driver | Browser |
-|---|---|---|---|
-| `chrome-low` | 5169 | 9524 | Chrome for Testing 124, chromedriver 124 |
-| `firefox-low` | 5170 | 9525 | Firefox 128 |
-| `iphone-low` | 5171 | 9526 | Safari, iPhone 15 Simulator, iOS 17.5 |
-| `ipad-air-low` | 5173 | 9528 | Safari, iPad Air 11-inch (M2) Simulator, iOS 17.5 |
-| `android-low` | 5174 | 9529 | Chrome 124, `android-phone-low` emulator on 5564, Android 15 |
-| `android-tablet-low` | 5175 | 9530 | Chrome 124, `android-tablet-low` emulator on 5566 |
-
-Chrome for Testing 124 with chromedriver 124, and Firefox 128, from
-`~/Library/Caches/e2e-floor/` (below), or another folder in `E2E_LOW`,
-each lane refusing a browser whose `--version` is not its floor. The
-installed geckodriver drives Firefox from 115 on. Local only, never in
-`ci.yaml`. Where the low Chrome's DevTools lack them, the two leak tests
-and the two inset tests skip, saying why (no `DOM.getDetachedDomNodes`,
-no safe-area insets); the rest run. Each floor and its reason:
-`docs/architecture.md`, "Browsers".
-
-Getting the browsers (macOS), in one folder and one shell.
-
-Chrome for Testing 124, unpacked by `ditto`, not unzip (the app holds
-links):
-
-```bash
-F=~/Library/Caches/e2e-floor && mkdir -p "$F" && curl -fL -o "$F/c.zip" https://storage.googleapis.com/chrome-for-testing-public/124.0.6367.207/mac-arm64/chrome-mac-arm64.zip && mkdir -p "$F/chrome-124" && ditto -x -k "$F/c.zip" "$F/chrome-124" && rm "$F/c.zip"
-```
-
-Its driver, of the same build, where `run.sh` looks:
-
-```bash
-F=~/Library/Caches/e2e-floor && curl -fL -o "$F/d.zip" https://storage.googleapis.com/chrome-for-testing-public/124.0.6367.207/mac-arm64/chromedriver-mac-arm64.zip && mkdir -p "$F/chromedriver-124" && ditto -x -k "$F/d.zip" "$F/chromedriver-124" && rm "$F/d.zip"
-```
-
-Firefox 128, Tailwind v4's floor:
-
-```bash
-F=~/Library/Caches/e2e-floor && curl -fL -o "$F/firefox-128.dmg" "https://ftp.mozilla.org/pub/firefox/releases/128.0.3/mac/en-US/Firefox%20128.0.3.dmg" && hdiutil attach -nobrowse -quiet -mountpoint /tmp/ff128 "$F/firefox-128.dmg" && mkdir -p "$F/firefox-128" && cp -R /tmp/ff128/Firefox.app "$F/firefox-128/" && hdiutil detach -quiet /tmp/ff128 && rm "$F/firefox-128.dmg"
-```
-
-- iOS 17.5: the `.dmg` from developer.apple.com/download/all, then
-  `xcrun simctl runtime add <dmg>`. A disk image, not a cryptex, or
-  safaridriver opens no session.
-- Android 15: `system-images;android-35;google_apis_playstore;arm64-v8a`,
-  chromedriver 124. Each low emulator once with its window, then, in one
-  shell, Chrome back to the image's 124:
-
-```bash
-A=/opt/homebrew/share/android-commandlinetools/platform-tools/adb && $A shell dumpsys package com.android.chrome | grep -m1 versionName && $A shell pm uninstall-system-updates com.android.chrome && $A shell dumpsys package com.android.chrome | grep -m1 versionName
-```
-
-The Play Store off, so it cannot move Chrome again:
-
-```bash
-$A shell pm disable-user --user 0 com.android.vending
-```
-
-- **The low emulators' Play Store stays off.** It moved both to Chrome 156
-  on 2026-10-29, and the low lanes ran on 156's driver without a word;
-  `e2e/run.sh` now stops a low lane whose Chrome is not 124. Going back
-  resets Chrome's data, so switch its translate offer off again after.
-
-Traps that looked like site bugs and weren't:
-
-- **macOS freezes each new Chrome for Testing version** on a Bluetooth or
-  local-network prompt until someone clicks Allow on that Mac. Every test
-  just times out.
-- **Chrome 117 to 121 don't start on macOS 27.** 114 to 116 and 122 and up do.
-- **Boot emulators cold (`-no-snapshot`).** A snapshot a broken run saved
-  lost Chrome's connection and every `adb` forward.
-- **Not all low lanes at once,** even on 64 GB: run them in two batches.
-- **iOS 17.5 opens new tabs empty:** no cookies, no `localStorage`. A
-  second-tab test checks first and skips with the reason.
-- **iOS 27 Simulators time out "connecting to a Safari instance"** until
-  Xcode has been opened once after its update to install its parts.
-- **iOS 27.2 is drivable only added as its disk image**
-  (`xcrun simctl runtime add <the .dmg>`); its cryptex finds no session
-  hosts. iOS 27.1 has only the iPhone Duo.
-- **No driver sees a real iPhone's safe areas.** Turn a phone with Safari's
-  Web Inspector open and run the measuring line (`development.md`, "Phones
-  on their side").
-- **`checkVisibility` before Chrome 121** knows only the old option names:
-  pass `{ visibilityProperty: true, checkVisibilityCSS: true,
-  opacityProperty: true, checkOpacity: true }`.
-- **`scrollIntoView({ behavior: 'instant' })` still glides in Chrome 114**
-  under `scroll-behavior: smooth`: set `scrollBehavior = 'auto'` on
-  `<html>` around it.
-- **Chrome 114's DevTools has no `DOM.getDetachedDomNodes`:** the memory
-  tests skip there, asked of the browser, not by version.
-- **A retried test reuses names** unless each try makes its own.
-
-Site bugs it found, for when an app uses these features:
-
-- **Firefox 128's click has no `pointerType`.** A hover-opened panel took
-  it for not-a-mouse and closed: keep a hovered flag from `pointerenter`
-  and `pointerleave` instead.
-- **No popovers (below the bar):** a notice shown by CSS alone,
-  `hidden [@supports_not_selector(:popover-open)]:block`, and every
-  `[popover]` and `[popovertarget]` hidden, or the buttons do nothing.
-- **No anchor positioning (Chrome before 125, Firefox 128, Safari before
-  26):** a fallback placing dropdowns under the header.
-- **Ask for the property you use: `@supports not (position-area: bottom)`.**
-  Chrome 125 to 128 have `anchor-name` but only the old `inset-area`.
-- **No subgrid in Chrome 114 to 116:** `grid-cols-subgrid` lists stack
-  every value on its own line.
-- **Chrome 114 to 123 stop starting islands** after 9 to 14 whole loads
-  in one tab (idle time starved). Light pages never get there. Leptos
-  0.9's loader waits 2 s at most.
-
-Probe before fixing: a small test that prints what the page saw, on the
-failing lane and on its current twin. Rerun a failure alone before
-believing it.
-
-## Tests to Add With the Features They Cover
+The tests to add with the features they cover.
 
 - **Each new page:** a request test for status, `lang` and one distinctive
   string.

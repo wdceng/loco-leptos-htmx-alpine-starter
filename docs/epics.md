@@ -182,9 +182,10 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t66 | Coding | The alignment's rows brought here: the guards (s1), the skills (s2), the docs (s3); the go for s1 2026-12-10 | — |
 | E2t66s1 | Merged | Five guards, each red on a probe first: a link's 44px tap target one macro, `tap_target!`, the header's two repeats folded in (by the job, not a sister's value: there a padding cancelled by a margin); a mail a view, `mail_template` in no file of the workspace (Loco's generated mailer sends views, no exception); Android's permissions exactly the internet and the network's state; each example secrets file names every secret the boot checks (`deploy_checks::SECRETS`) and leaves `replace_me` for none other; each server's host and security mailbox by value. `views/layout.rs` past 800 lines with it held two jobs: the controls' classes split to `views/classes.rs` (re-exported by the shell, the guards' homes with them), the same look | f996563d |
 | E2t66s2 | Merged | The alignment's skills rows: the copies of the maintainer's skills brought level with their source, the skills list and the review list completed; its plan below, the 13 steps done on the go of 2026-12-10 | 37990fc2 |
-| E2t66s3 | Testing | The alignment's docs rows, read 2026-12-10 at main 0db6f87e: 25 steps, its plan below, on the go of 2026-12-10 with the maintainer's calls (the release try's own database, decisions by topic, the upstream script retired, the deploy checks reading the verdict) | — |
+| E2t66s3 | Merged | The alignment's docs rows, read 2026-12-10 at main 0db6f87e: 25 steps, its plan below, on the go of 2026-12-10 with the maintainer's calls (the release try's own database, decisions by topic, the upstream script retired, the deploy checks reading the verdict) | 0aec3ea7 |
 | E2t66s4 | Merged | The skills rows left out of s2, on the maintainer's calls of 2026-12-10: the two maintainer-only skills not copied, named in the skills list as such (its guard reads them as rows with no folder); the starter the model for a missing list (already so); the Loco skill's indexes regenerated for the locked loco-rs 1.3.1 and sea-orm 2.0.4 by Loco's own `cargo xtask agent-skill`, and its opening worded for any project, the parts a project's `CLAUDE.md` may replace in one table | 0db6f87e |
-| E2t67 | Testing | lettre 0.11.26 taken at once for RUSTSEC-2026-0665 to -0669 (2026-12-09), each checked against the code: -0665 not built, -0666 reached but a visitor's text is short and the browser's label a fixed word, -0667 server-only, -0668 no header name of ours, -0669 no SMTP command or parameter of a visitor's; an advisory now blocks the merge until it is fixed (the maintainer's call, 2026-12-10) | — |
+| E2t67 | Merged | lettre 0.11.26 taken at once for RUSTSEC-2026-0665 to -0669 (2026-12-09), each checked against the code: -0665 not built, -0666 reached but a visitor's text is short and the browser's label a fixed word, -0667 server-only, -0668 no header name of ours, -0669 no SMTP command or parameter of a visitor's; an advisory now blocks the merge until it is fixed (the maintainer's call, 2026-12-10) | 0aec3ea7 |
+| E2t66s5 | Testing | The alignment's docs rows, second pass, read 2026-12-10 at main 0aec3ea7: 13 steps, its plan below, on the go of 2026-12-10; the full build's own binary (new-tests-1) waits for a probe in another project | — |
 | E2t44 | Merged | The low bar's desktop Chrome 124 in place of 114, as an islands app on this stack has it (the maintainer's call, 2026-12-08, every project the same): 114 drew no ring nor backdrop, and it was no longer on the test machine; the Back test allows Chrome 124's plain-text style, which the CSP refuses | 27c058f |
 | E2t43 | Merged | Data answered only where a browser's or a platform's API asks for it: the files that may answer JSON listed with their reasons, none of the islands reading it, guarded (`data_answers_stay_in_their_homes`, red on a probe first); the review list's hypermedia row naming them and the full loads' home; as an islands app on this stack (2026-12-07) | 744411d |
 | E2t42s3 | Merged | The README's introduction says the site has the feel of an SPA, as the repo's About line does (2026-12-07) | 86c81f8 |
@@ -230,28 +231,50 @@ fact kept in one home, the other places pointing to it (steps 17 to 20).
 
 | No | E | T | S | # | Stage | Name | Files |
 |---|---|---|---|---|---|---|---|
-| 1 | e2 | t66 | s3 | 1 | Planning | The run's launch copies `ci/run.sh` to a file named by its hash (`/tmp/<project>-run-<hash>.sh`), as `ci/watch.sh` does: one fixed name let a second launch rewrite a running script | `docs/testing.md`, `.claude/skills/e2e/SKILL.md`, `ci/run.sh`'s usage comment |
-| 2 | e2 | t66 | s3 | 2 | Planning | The run checkout: why never the working folder, and its clone line (the machine's name stays in `CLAUDE.local.md`) | `docs/testing.md` |
-| 3 | e2 | t66 | s3 | 3 | Planning | The runs say `fail-fast = false` (`.config/nextest.toml`): every failure of a run named, not its first | `docs/testing.md` |
-| 4 | e2 | t66 | s3 | 4 | Planning | Manual checks: "never a dated result in the file" beside the hand line | `docs/testing.md` |
-| 5 | e2 | t66 | s3 | 5 | Planning | An accepted advisory goes on its end day: its fix taken and its line removed in the same commit | `docs/testing.md` |
-| 6 | e2 | t66 | s3 | 6 | Planning | CI: the date Actions was found off, and `ci/run.sh`'s runs named as the ones that count | `docs/testing.md` |
-| 7 | e2 | t66 | s3 | 7 | Planning | The scan runs on a quiet Mac alone, a rule before any run, not only a remedy | `docs/testing.md` |
-| 8 | e2 | t66 | s3 | 8 | Planning | `--lane` and `--carried-from` each a command block of its own | `docs/testing.md` |
-| 9 | e2 | t66 | s3 | 9 | Planning | The 12 unnamed test files named, each with what it holds: `one_job.rs`, `skills.rs`, `printed.rs`, `models/auth_events.rs`, and `requests/`' `cross_site.rs`, `files.rs`, `html.rs`, `races.rs`, `roles.rs`, `security_txt.rs`, `sign_in_code.rs`, `up.rs` | `docs/testing.md` |
-| 10 | e2 | t66 | s3 | 10 | Planning | The six `tests/js/*.test.mjs` named, each with what it holds | `docs/testing.md` |
-| 11 | e2 | t66 | s3 | 11 | Planning | A manual check: the sign-up with mail down answers at once and logs the mail not sent, a hung mail server cut at 5 s, the mail had again once mail is back (this app sends after the answer, so no form is held) | `docs/testing.md` |
-| 12 | e2 | t66 | s3 | 12 | Planning | Update: one brew line for what brew installs (zig, Mailpit, shellcheck, bash, the browsers) | `docs/prerequisites.md` |
-| 13 | e2 | t66 | s3 | 13 | Planning | Verify: Node and sqlx-cli added to the line | `docs/prerequisites.md` |
-| 14 | e2 | t66 | s3 | 14 | Planning | Shellcheck: `src-tauri/devices.sh` named out with its reason (sourced alone, it sets and reads its callers' names) | `docs/development.md` |
-| 15 | e2 | t66 | s3 | 15 | Planning | "Each one alone": the server's clippy with `--workspace`, as `ci/check.sh` runs it, so `migration` is in | `docs/development.md` |
-| 16 | e2 | t66 | s3 | 16 | Planning | "CI runs the same when Actions is on" dropped: the disabled workflow runs other steps | `docs/development.md` |
-| 17 | e2 | t66 | s3 | 17 | Planning | "Check both halves" points to `ci/check.sh` | `docs/architecture.md` |
-| 18 | e2 | t66 | s3 | 18 | Planning | The browser half's lint one home: `docs/testing.md` points to `docs/development.md` | `docs/testing.md` |
-| 19 | e2 | t66 | s3 | 19 | Planning | The disabled workflow's steps listed once, in `docs/testing.md`'s CI; `docs/architecture.md` points there | `docs/architecture.md`, `docs/testing.md` |
-| 20 | e2 | t66 | s3 | 20 | Planning | The epics list's opening says what is true since 2026-12-10: a task merges into main, an epic is its tasks' ids, no branch; a Blocked by column in the epics' own table alone, "—" where nothing blocks | `docs/epics.md` |
-| 21 | e2 | t66 | s3 | 21 | Planning | A deploy step, the maintainer's call (yes): the release try on 5153 starts on `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one command, never `app_development.sqlite`, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
-| 22 | e2 | t66 | s3 | 22 | Planning | `docs/decisions.md` stays by topic, the maintainer's dated call, also a decided difference for `/utilities` | `docs/decisions.md`, `.claude/utilities.md` |
-| 23 | e2 | t66 | s3 | 23 | Planning | Each deploy doc's Checks reads the deployed commit's verdict in the run checkout (a merge's own commit, its merged tip's, the trees the same): green passes, red fails, none runs `ci/check.sh`; in place of the retyped clippy and test line, the three in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
-| 24 | e2 | t66 | s3 | 24 | Planning | `ci_wasm_package` a list, `ci/check.sh` one `-p` a name, so a project with its browser entry in two crates reaches both; `''` here, unchanged in effect; its test red on a probe first | `ci/lib.sh`, `ci/check.sh`, `tests/scripts.rs`, `docs/development.md` |
-| 25 | e2 | t66 | s3 | 25 | Planning | `tools/upstream.sh` retired (the maintainer's call): a workaround's release watched in `.claude/deps.md`'s Workarounds by `/deps-check` alone, one Update line in `docs/prerequisites.md`, a dated decision | `tools/upstream.sh`, `docs/prerequisites.md`, `docs/development.md`, `docs/architecture.md`, `docs/decisions.md`, `.claude/coverage.md`, `.claude/review.md`, `tests/one_job.rs` |
+| 1 | e2 | t66 | s3 | 1 | Merged | The run's launch copies `ci/run.sh` to a file named by its hash (`/tmp/<project>-run-<hash>.sh`), as `ci/watch.sh` does: one fixed name let a second launch rewrite a running script | `docs/testing.md`, `.claude/skills/e2e/SKILL.md`, `ci/run.sh`'s usage comment |
+| 2 | e2 | t66 | s3 | 2 | Merged | The run checkout: why never the working folder, and its clone line (the machine's name stays in `CLAUDE.local.md`) | `docs/testing.md` |
+| 3 | e2 | t66 | s3 | 3 | Merged | The runs say `fail-fast = false` (`.config/nextest.toml`): every failure of a run named, not its first | `docs/testing.md` |
+| 4 | e2 | t66 | s3 | 4 | Merged | Manual checks: "never a dated result in the file" beside the hand line | `docs/testing.md` |
+| 5 | e2 | t66 | s3 | 5 | Merged | An accepted advisory goes on its end day: its fix taken and its line removed in the same commit | `docs/testing.md` |
+| 6 | e2 | t66 | s3 | 6 | Merged | CI: the date Actions was found off, and `ci/run.sh`'s runs named as the ones that count | `docs/testing.md` |
+| 7 | e2 | t66 | s3 | 7 | Merged | The scan runs on a quiet Mac alone, a rule before any run, not only a remedy | `docs/testing.md` |
+| 8 | e2 | t66 | s3 | 8 | Merged | `--lane` and `--carried-from` each a command block of its own | `docs/testing.md` |
+| 9 | e2 | t66 | s3 | 9 | Merged | The 12 unnamed test files named, each with what it holds: `one_job.rs`, `skills.rs`, `printed.rs`, `models/auth_events.rs`, and `requests/`' `cross_site.rs`, `files.rs`, `html.rs`, `races.rs`, `roles.rs`, `security_txt.rs`, `sign_in_code.rs`, `up.rs` | `docs/testing.md` |
+| 10 | e2 | t66 | s3 | 10 | Merged | The six `tests/js/*.test.mjs` named, each with what it holds | `docs/testing.md` |
+| 11 | e2 | t66 | s3 | 11 | Merged | A manual check: the sign-up with mail down answers at once and logs the mail not sent, a hung mail server cut at 5 s, the mail had again once mail is back (this app sends after the answer, so no form is held) | `docs/testing.md` |
+| 12 | e2 | t66 | s3 | 12 | Merged | Update: one brew line for what brew installs (zig, Mailpit, shellcheck, bash, the browsers) | `docs/prerequisites.md` |
+| 13 | e2 | t66 | s3 | 13 | Merged | Verify: Node and sqlx-cli added to the line | `docs/prerequisites.md` |
+| 14 | e2 | t66 | s3 | 14 | Merged | Shellcheck: `src-tauri/devices.sh` named out with its reason (sourced alone, it sets and reads its callers' names) | `docs/development.md` |
+| 15 | e2 | t66 | s3 | 15 | Merged | "Each one alone": the server's clippy with `--workspace`, as `ci/check.sh` runs it, so `migration` is in | `docs/development.md` |
+| 16 | e2 | t66 | s3 | 16 | Merged | "CI runs the same when Actions is on" dropped: the disabled workflow runs other steps | `docs/development.md` |
+| 17 | e2 | t66 | s3 | 17 | Merged | "Check both halves" points to `ci/check.sh` | `docs/architecture.md` |
+| 18 | e2 | t66 | s3 | 18 | Merged | The browser half's lint one home: `docs/testing.md` points to `docs/development.md` | `docs/testing.md` |
+| 19 | e2 | t66 | s3 | 19 | Merged | The disabled workflow's steps listed once, in `docs/testing.md`'s CI; `docs/architecture.md` points there | `docs/architecture.md`, `docs/testing.md` |
+| 20 | e2 | t66 | s3 | 20 | Merged | The epics list's opening says what is true since 2026-12-10: a task merges into main, an epic is its tasks' ids, no branch; a Blocked by column in the epics' own table alone, "—" where nothing blocks | `docs/epics.md` |
+| 21 | e2 | t66 | s3 | 21 | Merged | A deploy step, the maintainer's call (yes): the release try on 5153 starts on `DATABASE_URL=sqlite://target/site-release/try.sqlite?mode=rwc` on its one command, never `app_development.sqlite`, in the three deploy docs in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
+| 22 | e2 | t66 | s3 | 22 | Merged | `docs/decisions.md` stays by topic, the maintainer's dated call, also a decided difference for `/utilities` | `docs/decisions.md`, `.claude/utilities.md` |
+| 23 | e2 | t66 | s3 | 23 | Merged | Each deploy doc's Checks reads the deployed commit's verdict in the run checkout (a merge's own commit, its merged tip's, the trees the same): green passes, red fails, none runs `ci/check.sh`; in place of the retyped clippy and test line, the three in one pass | `docs/dev-server.md`, `docs/staging.md`, `docs/production.md` |
+| 24 | e2 | t66 | s3 | 24 | Merged | `ci_wasm_package` a list, `ci/check.sh` one `-p` a name, so a project with its browser entry in two crates reaches both; `''` here, unchanged in effect; its test red on a probe first | `ci/lib.sh`, `ci/check.sh`, `tests/scripts.rs`, `docs/development.md` |
+| 25 | e2 | t66 | s3 | 25 | Merged | `tools/upstream.sh` retired (the maintainer's call): a workaround's release watched in `.claude/deps.md`'s Workarounds by `/deps-check` alone, one Update line in `docs/prerequisites.md`, a dated decision | `tools/upstream.sh`, `docs/prerequisites.md`, `docs/development.md`, `docs/architecture.md`, `docs/decisions.md`, `.claude/coverage.md`, `.claude/review.md`, `tests/one_job.rs` |
+
+### E2t66s5's plan
+
+The alignment's docs rows, second pass, read 2026-12-10 at main 0aec3ea7,
+on the go of the same day. Docs alone. Not included: the two homes of the
+coverage line made one (the maintainer's call).
+
+| No | E | T | S | # | Stage | Name | Files |
+|---|---|---|---|---|---|---|---|
+| 1 | e2 | t66 | s5 | 1 | Testing | A changed decision's old line moves to `tried-and-dropped.md`, and the new line names what it replaces, said in both heads | `docs/decisions.md`, `docs/tried-and-dropped.md` |
+| 2 | e2 | t66 | s5 | 2 | Testing | 2026-12-09's "the advisories line blocks no merge" moved there, the 2026-12-10 line naming it | `docs/decisions.md`, `docs/tried-and-dropped.md` |
+| 3 | e2 | t66 | s5 | 3 | Testing | Three dated lines point to `/deps-check` and `.claude/deps.md`'s Workarounds in place of the retired upstream script | `docs/decisions.md` |
+| 4 | e2 | t66 | s5 | 4 | Testing | The whole lane (`--lane all`) said, beside its command and in its bullet, to run on the maintainer's word or where a plan names it | `docs/testing.md` |
+| 5 | e2 | t66 | s5 | 5 | Testing | The coverage command's hint: only on the maintainer's word | `docs/testing.md`, `docs/development.md` |
+| 6 | e2 | t66 | s5 | 6 | Waiting | The full build served by the binary cargo-leptos built, never `cargo loco start` after it; waits for a probe in another project | `docs/testing.md` |
+| 7 | e2 | t66 | s5 | 7 | Testing | The hashed-names hand check on the release try's own folder, port and database; the refusal that rebuilds `target/site` with the watch loop stopped | `docs/testing.md` |
+| 8 | e2 | t66 | s5 | 8 | Testing | "Run it locally" the deploy docs' release try: its own database and port | `docs/development.md` |
+| 9 | e2 | t66 | s5 | 9 | Testing | `testing.md`'s sections Automated Tests, Manual Testing, Planned Tests: The Low Bar under the first, its name kept for every mention | `docs/testing.md` |
+| 10 | e2 | t66 | s5 | 10 | Testing | Moves in place by hand: the address follows, and with htmx blocked the same links load whole pages | `docs/testing.md` |
+| 11 | e2 | t66 | s5 | 11 | Testing | The production deploy's chain retypes no clippy and test line: its Checks gate it | `docs/production.md` |
+| 12 | e2 | t66 | s5 | 12 | Testing | Verify's line ends with the lint `ci/check.sh` runs | `docs/prerequisites.md` |
+| 13 | e2 | t66 | s5 | 13 | Testing | E2t66s3's and E2t67's rows and s3's steps Merged; this row and plan | `docs/epics.md` |

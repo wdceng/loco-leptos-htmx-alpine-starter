@@ -1,8 +1,8 @@
 # Decisions
 
 One line per choice, dated, with its reason. Read before changing one; a
-change of mind gets a new line, and the old one moves to
-`tried-and-dropped.md` if it was tried.
+change of mind gets a new line naming what it replaces, and the old line
+moves to `tried-and-dropped.md`.
 
 ## Stack
 
@@ -295,8 +295,9 @@ change of mind gets a new line, and the old one moves to
   the sorted 0.2.4 (the commit's own lock holds 0.2.3). The same install as
   the other apps on this stack, which share each Mac's one cargo-leptos.
   `check.sh` sees the commit, not the resolved 0.2.4: CI's two hashed
-  builds prove the names stay. **Released yet?** `tools/upstream.sh`.
-  **Way back:** once it prints the cargo-leptos test and that passes,
+  builds prove the names stay. **Released yet?** `/deps-check`, from
+  `.claude/deps.md`'s Workarounds. **Way back:** once it names the
+  release and the cargo-leptos test passes,
   `cargo install --locked cargo-leptos@<version>` in the README,
   `prerequisites.md` and CI, delete `tools/cargo-leptos/` and the
   `check.sh` gates in the deploy chains, and add a line here.
@@ -349,11 +350,12 @@ change of mind gets a new line, and the old one moves to
   wrapper of every idle callback on the page (`tried-and-dropped.md`).
   `the_islands_loader_waits_for_idle_two_seconds_at_most` checks the
   loader. **Way back:** once a Leptos release's loader passes a timeout
-  (`tools/upstream.sh`), drop the block; a newer Leptos makes Cargo warn
+  (`/deps-check`), drop the block; a newer Leptos makes Cargo warn
   the patch went unused.
 - 2026-10-28: **The fork's way back is leptos PR #4978,** the maintainer's
   own fix, the same line as ours. Issue #4959 was closed before it merged,
-  so `tools/upstream.sh` watches the PR. It targets `main`, the 0.9 line:
+  so `.claude/deps.md`'s Workarounds watch the PR (`/deps-check`). It
+  targets `main`, the 0.9 line:
   the fork goes with the move to 0.9, or earlier if it's backported to
   `leptos_0.8_latest`.
 - 2026-10-28: **htmx and Alpine loaded as their authors document them**
@@ -706,8 +708,7 @@ change of mind gets a new line, and the old one moves to
 - 2026-12-09: **The results log has one line shape** (testing.md, The
   results log): date, hash, branch, run, where, green or red, the count;
   one run a line, a hand check's too. Lines typed by hand had drifted
-  into a dozen shapes. **The advisories line blocks no merge** (the
-  maintainer's call): it is read the same day, not waited on.
+  into a dozen shapes.
 - 2026-12-09: **A line names its Mac, `M1` or `M5`, read from the chip,
   and goes to the one log** (the maintainer's calls): appended on the Mac
   that keeps it, over ssh from the other, never a second log; `test` and
@@ -963,7 +964,8 @@ change of mind gets a new line, and the old one moves to
 ## Working
 
 - 2026-12-10: **An advisory blocks the merge until it is fixed** (the
-  maintainer's call), in place of 2026-12-09's "blocks no merge": the
+  maintainer's call), replacing 2026-12-09's "blocks no merge" (now in
+  `tried-and-dropped.md`): the
   run's mark already went red on it, and `ci/merge.sh`, unchanged,
   merges no red hash. Five lettre advisories landing in a day showed the
   two rules at odds.

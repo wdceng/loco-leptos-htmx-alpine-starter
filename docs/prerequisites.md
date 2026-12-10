@@ -496,10 +496,11 @@ export LANG=en_US.UTF-8                                            # CocoaPods' 
 ## Verify
 
 You're set if this prints the target, cargo-leptos 0.3.12 or newer,
-sqlx-cli's and Node's versions:
+sqlx-cli's and Node's versions, and last "All matched files use Prettier
+code style!" from the lint `ci/check.sh` runs:
 
 ```bash
-rustup target list --installed | grep wasm32 && cargo leptos --version && cargo sqlx --version && node --version
+rustup target list --installed | grep wasm32 && cargo leptos --version && cargo sqlx --version && node --version && npm run lint
 ```
 
 ## Updates
