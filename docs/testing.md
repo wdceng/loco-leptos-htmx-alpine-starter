@@ -217,6 +217,30 @@ so the suite runs in about a second.
   Loco's helpers only log a warning for a name they don't find.
 - Every page request says `Accept: text/html` through `wants_page`
   (`prepare_data.rs`).
+- `tests/requests/cross_site.rs`: another site's posts refused through the
+  whole stack, by `Sec-Fetch-Site`, by `Origin` where an old browser sends
+  no such header, neither passing; a safe method always passes.
+- `tests/requests/files.rs`: a deployed config's static files, their
+  `Cache-Control` and their own bucket, its 429 never cached.
+- `tests/requests/html.rs`: a refused form, read one way: the refused
+  field alone marked, focused and pointing at its line.
+- `tests/requests/races.rs`: no click that asks for a page flips Alpine's
+  state (`open = true`, never `open = !open`).
+- `tests/requests/roles.rs`: an admin's page: signed out to the sign-in, a
+  member the 403 page, an admin the page.
+- `tests/requests/security_txt.rs`: `/.well-known/security.txt`, RFC
+  9116's fields, `Expires` ahead.
+- `tests/requests/sign_in_code.rs`: an admin's second step, six digits by
+  mail, the tries counted, a new code at most once a minute.
+- `tests/requests/up.rs`: `/up` answers ok to any origin and is never
+  cached.
+- `tests/models/auth_events.rs`: the wrong codes' streak starting again
+  after a sign-in or a new password, the old rows purged at start.
+- `tests/printed.rs`: no secret in a `Debug`: a password, a token, a
+  mailed code, a user's row.
+- `tests/one_job.rs`: the guards, each pattern of a job in its one home
+  (`docs/one-job.md`).
+- `tests/skills.rs`: the Loco skill's indexes name the locked versions.
 - `tests/tasks/user_create.rs`: the `user_create` CLI task.
 - `tests/workers/`: an empty Loco starter module.
 
@@ -281,8 +305,19 @@ inputs.
 
 ### The runs at a hash
 
-Every commit handed over, in a checkout of its own (named in
-`CLAUDE.local.md`), never the working folder. `ci/run.sh`, launched from
+Every commit handed over, in a checkout of its own (its Mac named in
+`CLAUDE.local.md`), never the working folder: an edit made meanwhile
+never lands in what is tested, and the suite's database is its own
+(`TEST_DATABASE_URL`, in `/tmp`), never the folder's `app_test.sqlite`.
+Its `target/` is kept between runs.
+
+The checkout, made once, a clone of the working folder; prints nothing:
+
+```bash
+git clone -q ~/Developer/<project> ~/Developer/<project>-ci
+```
+
+`ci/run.sh`, launched from
 the hash's own copy in that checkout: one run at a time (a lock in
 `target/ci/`, the next run waiting on it), the hash and `main` fetched
 and the hash checked out, its npm packages installed (`npm ci`, which the
@@ -292,11 +327,34 @@ the advisories and the lane, each run
 whatever the one before found, its output kept in
 `target/ci/<hash>/<run>.txt`, its line in the results log (below), and
 last the hash's verdict marked on it (below). Exits 1 when a line is
-red. The hash fetched, its copy run, from the checkout:
+red. The hash fetched, its copy run, from the checkout, the copy named by
+its hash, as `ci/watch.sh` names it: one fixed name let a second launch
+rewrite a script still running:
 
 ```bash
-cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run.sh && bash /tmp/<project>-run.sh <hash> <branch>
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch>
 ```
+
+The same with a change's own tests on the lane, or its whole lane, the
+flag after the branch:
+
+```bash
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --lane <part of a test's name>
+```
+
+```bash
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --lane all
+```
+
+A commit of docs or tests alone after a run, its suite's line carried
+from that run's hash, refused unless that run marked it green:
+
+```bash
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --carried-from <earlier hash> <why>
+```
+
+- **The suite runs on:** `fail-fast = false` in `.config/nextest.toml`,
+  so a red test hides none after it.
 
 - **Where origin is the Mac's own repo,** push main beside the branch:
   the app's tests read the branch's change against `origin/main`.
@@ -430,7 +488,10 @@ the values at the script's top:
 node security/advisories.mjs
 ```
 
-- **It blocks no merge:** a red line is read, not waited on (below).
+- **It blocks the merge until it is fixed** (the maintainer's call,
+  2026-12-10): a red line marks the hash red, and `ci/merge.sh` merges
+  no red hash. The fix, or the advisory accepted with its reason (below),
+  turns it green.
 - **Audited afresh at every hash,** never carried over from another
   ("as <hash>", "no lock changed"): an advisory is published with no
   lock change.
@@ -444,6 +505,8 @@ node security/advisories.mjs
   held to the two weeks. Where it does not, it goes into
   `.claude/deps.md`'s accepted list with the release that ends it, and a
   crate's into `.cargo/audit.toml` with its reason.
+- **An accepted one goes on its end day:** its fix taken, its line in
+  `.claude/deps.md` and its ignore removed in the same commit.
 - `cargo audit` fetches RustSec's database at each run, so a new advisory
   shows on a commit that changed nothing.
 
@@ -452,7 +515,10 @@ node security/advisories.mjs
 ZAP's plan, signed in as an admin and attacking, and Nuclei in Docker
 against a throwaway site, then our own forged cross-site posts, each
 with the answer it must get; about 45 min, on the maintainer's word,
-never with every suite:
+never with every suite.
+
+- **On a quiet Mac, alone:** never beside a lane, a suite or another
+  scan, a rule before it starts, not a remedy after a failure.
 
 ```bash
 security/scan.sh
@@ -462,15 +528,18 @@ What it needs, reports and fails on: `security/README.md`.
 
 ### CI
 
-**This repo runs its checks locally; GitHub Actions is off.**
+**GitHub Actions is off for this repo** (the maintainer's word,
+2026-10-19; kept off, `decisions.md`, 2026-12-09). The runs that count
+are `ci/run.sh`'s (The runs at a hash, above).
+
 `.github/workflows/ci.yaml` is kept for a project made from the template
 that uses Actions: with it on, it runs on every push to `main` and on pull
-requests. Same list as the pre-deploy checks in `staging.md` and `production.md`:
+requests:
 
 - `cargo fmt --all -- --check`
 - `cargo clippy --all-targets -- -D warnings`
 - `cargo test`
-- the wasm32 lint below
+- the browser half's clippy (`development.md`, "Lint and Format")
 - a full `cargo leptos build --split`, with cargo-leptos 0.3.12
 - two hashed `--split` builds that must give the same file names, the main
   script naming a split loader that exists (`development.md`, "Lazy
@@ -489,22 +558,27 @@ in `.cargo/audit.toml`, each with its reason.
 
 ### Browser half lint
 
-The normal build and tests only compile the server. This lints the library
-for wasm32 with just the `hydrate` feature:
-
-```bash
-cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings
-```
-
-It fails if a server-only dependency leaks out of the `ssr` gate, and it's
-the only pass that sees the islands.
+The library for wasm32 with the `hydrate` feature alone, in `ci/check.sh`;
+its command, and why it is the only pass that sees the islands:
+`development.md`, "Lint and Format".
 
 ### The hand-written JS's unit tests
 
-`public/js/`'s two helpers run on Node's own test runner, each against a
-page of its own (`tests/js/script.mjs`): the safe-area mark at each angle
-and size, the islands woken once, freed once, a moved one kept. `npm run
-lint` runs them too:
+The hand-written scripts run on Node's own test runner, each against a
+page of its own (`tests/js/script.mjs`). `npm run lint` runs them too:
+
+- `htmx-islands.test.mjs`: `public/js/htmx-islands.js`, the islands woken
+  once after a swap, freed once as they leave, a moved one kept.
+- `safe-area.test.mjs`: `public/js/safe-area.js`'s mark at each angle and
+  size.
+- `alpine.test.mjs`: what Alpine's CSP build reads and refuses, and why
+  (`tests/js/alpine.mjs`, below).
+- `advisories.test.mjs`: `security/advisories.mjs`'s reading of cargo
+  audit's and npm's answers and of the accepted list, and its verdict.
+- `in-page.test.mjs`: the app's scripts in its page (`src-tauri/in-page/`):
+  the theme-color, the bars as one event, Bold text's mark.
+- `start.test.mjs`: the app's start page (`src-tauri/offline/start.js`):
+  when it opens the site, what it says offline, when it tries again.
 
 ```bash
 npm test
@@ -985,6 +1059,9 @@ showed):
 bash -c 'root=. && source ci/lib.sh && echo "$(stamp) <hash8> <branch> hand <check> <device> green: <what it showed>" | to_log'
 ```
 
+- **Never a dated result in this file:** it keeps the checks, the log
+  their results, and so does a list of the checks still to do.
+
 ### Full build served locally
 
 ```bash
@@ -1119,6 +1196,38 @@ mail from `TODO App <noreply@example.com>` (`settings.mail.from` in
 `config/development.yaml`, never Loco's `System <system@example.com>`),
 with a verification link starting `http://localhost:5150/verify?token=`
 (`server.host` as written, not `host:port`).
+
+### Sign-up when mail is down
+
+The one branch the automated tests can't reach: their mailer is a stub.
+A mail goes after the answer (`BackgroundAsync`), so a mail server that is
+down or hung never holds the page.
+
+With the catcher stopped (`brew services stop mailpit`), sign up as above.
+Expected: the same `200` at once, and one WARN line in the server's log,
+"auth mailer: a mail was not sent". The lost mail is not sent again by
+itself. Start the catcher again: a new sign-up's mail arrives at once, and
+the first address gets its mail from `/verify`'s "Send it again" once
+`LINK_MAIL_MINUTES` (30) have passed, its link the fresh one.
+
+A mail server that takes the connection and then says nothing is the
+other failure. Run a second copy on 5152 with the mailer pointed at an
+address that never answers (192.0.2.1, reserved for documentation):
+
+```bash
+PORT=5152 MAILER_HOST=192.0.2.1 ./target/debug/app start
+```
+
+Sign up on it from another terminal, the time printed:
+
+```bash
+curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -d 'name=Ana&email=ana2@example.com&password=12341234' http://localhost:5152/register
+```
+
+Expected: `200` in well under a second, and 5 s later (`SEND_LIMIT` in
+`src/mailers/auth.rs`) the WARN line saying the mail was not sent within
+5 s. Stop the copy with Ctrl-C in its own terminal, never by name: the
+watch loop runs the same binary.
 
 ### Secrets and the SMTP login at boot
 

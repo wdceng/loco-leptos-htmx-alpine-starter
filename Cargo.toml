@@ -263,7 +263,7 @@ tower = { version = "0.5.3", default-features = false, features = [
 # server logs in to SMTP once at boot (src/deploy_checks.rs). The version
 # and the features loco-rs uses, already in the graph, so no extra
 # compile. Server only.
-lettre = { version = "0.11.24", default-features = false, features = [
+lettre = { version = "0.11.26", default-features = false, features = [
   "builder",
   "hostname",
   "smtp-transport",

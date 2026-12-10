@@ -1019,7 +1019,7 @@ fn the_servers_ports_and_the_reload_are_in_one_order() {
         let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
         let port = text
             .lines()
-            .find_map(|line| line.trim().strip_prefix(prefix))
+            .find_map(|line| line.split_once(prefix).map(|(_, rest)| rest))
             .and_then(|rest| rest.split_whitespace().next())
             .and_then(|port| port.parse().ok())
             .unwrap_or_else(|| panic!("{path}: no `{prefix}`"));

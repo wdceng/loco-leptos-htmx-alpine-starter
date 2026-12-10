@@ -3057,23 +3057,26 @@ fn the_checks_run_what_the_change_reaches_and_stop_at_the_first_red() {
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
 }
 
-/// A project whose browser half is a crate of its own names it in
-/// ci/lib.sh's block: the browser half's clippy runs on it (`-p`), '' on
-/// the root's (the test above).
+/// A project whose browser half is in crates of its own names them in
+/// ci/lib.sh's block, a list: the browser half's clippy runs on each, one
+/// `-p` a name; '' on the root's (the test above).
 #[test]
-fn the_browser_halfs_clippy_takes_its_own_crate() {
+fn the_browser_halfs_clippy_takes_its_own_crates() {
     let scratch = Scratch::new("ci-check-wasm");
     let lib = read("ci/lib.sh");
     assert!(lib.contains("\nci_wasm_package=''\n"));
     check_world(
         &scratch,
-        &lib.replace("\nci_wasm_package=''\n", "\nci_wasm_package=site-ui\n"),
+        &lib.replace(
+            "\nci_wasm_package=''\n",
+            "\nci_wasm_package='site-ui site'\n",
+        ),
     );
     let (ran, calls) = check_sh(&scratch, "exit 0", &[]);
     assert!(ran.status.success(), "{}", stderr(&ran));
     assert!(
         calls.contains(
-            "cargo clippy -p site-ui --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings @project "
+            "cargo clippy -p site-ui -p site --lib --target wasm32-unknown-unknown --no-default-features --features hydrate -- -D warnings @project "
         ),
         "{calls}"
     );

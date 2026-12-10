@@ -1283,7 +1283,7 @@ fn every_long_file_has_answered_whether_it_holds_two_jobs() {
 
 /// The folders and files the epics' ids are looked for in: the repo's own
 /// text, its build output and the epics' own list left out.
-const ID_ROOTS: [&str; 20] = [
+const ID_ROOTS: [&str; 19] = [
     "security",
     "src",
     "tests",
@@ -1298,7 +1298,6 @@ const ID_ROOTS: [&str; 20] = [
     "config",
     "public/js",
     "style",
-    "tools",
     ".claude",
     "CLAUDE.md",
     "AGENTS.md",

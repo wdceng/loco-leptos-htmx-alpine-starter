@@ -35,7 +35,7 @@ git notes --ref=ci-lane add -m '<part of a test's name>' <hash>
 - **Or by hand,** `--lane` one word, a part of a test's name (`swaps::`), never an `-E` expression, which matches none; several parts a run each:
 
 ```bash
-cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run.sh && bash /tmp/<project>-run.sh <hash> <branch> --lane <part of a test's name>
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --lane <part of a test's name>
 ```
 
 - **The verdict is the lane's line** in the results log, written by `ci/lib.sh`'s `lane_lines` from its boot line and its `==` counts, never `run.sh`'s exit code: green is booted, `0 failed` and a test run, flaky reported beside it.

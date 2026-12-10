@@ -125,9 +125,6 @@ LOCO_CONFIG_FOLDER=/path/to/copy cargo loco start
 
 ## Lint and Format
 
-Run these before you push; CI runs the same when Actions is on
-(`testing.md`, "CI").
-
 The checks a task passes before its commit, at once, as far as its
 change reaches; prints `green:` and what ran, or the first that failed
 and its output's file:
@@ -146,8 +143,9 @@ ci/check.sh
   (`ci/run.sh`, `ci/watch.sh`, `e2e/run.sh`, `e2e/full.sh`) drop a `CARGO_TARGET_DIR`
   they are given and build in the checkout's own `target/`.
 - **The values,** in `ci/lib.sh`'s block: the folder
-  (`ci_check_target`), the browser half's crate where it is one of its
-  own (`ci_wasm_package`, `''` here: the root's), the browser tests'
+  (`ci_check_target`), the browser half's crates where they are crates
+  of their own (`ci_wasm_package`, a list, one `-p` a name; `''` here:
+  the root's), the browser tests'
   crate (`ci_e2e`), the lint's paths (`ci_lint_paths`).
 
 Each one alone:
@@ -161,10 +159,11 @@ cargo fmt
 - `cargo fmt` and `cargo sqlx prepare` may rewrite files; a `cargo fmt`
   goes in a commit of its own.
 
-Clippy on the server half:
+Clippy on the server half, every crate of the workspace (`migration`
+too), as `ci/check.sh` runs it:
 
 ```bash
-cargo clippy --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 Clippy on the browser half:
@@ -193,10 +192,13 @@ shellcheck -x -S warning e2e/run.sh e2e/full.sh ci/run.sh ci/merge.sh ci/check.s
 ```
 
 The wasm32 clippy checks the browser half. It's the only one that sees
-island code.
+island code, and it fails if a server-only dependency leaks out of the
+`ssr` gate: the normal build and tests compile the server alone.
 
-- **`links.sh` and `screens.sh` are left out:** they read their names from
-  `devices.sh` at run time, so shellcheck takes those for unassigned.
+- **`links.sh`, `screens.sh` and `devices.sh` are left out:** the two
+  read their names from `devices.sh` at run time, and `devices.sh`,
+  sourced alone, sets names they read and reads names they set, so
+  shellcheck takes those for unused or unassigned.
 
 - **A Baseline finding on a feature a browser can do without** gets
   `/* eslint-disable css/use-baseline */` … `/* eslint-enable … */`
@@ -433,16 +435,6 @@ build ([wasm-split #79](https://github.com/WorldSEnder/wasm-split-prototype/issu
 The watch loop doesn't hash, so they showed only in release builds. CI
 checks that two hashed builds give the same names and that the main
 script names a loader that exists.
-
-**Released yet?** Every upstream fix the template still waits for, and
-whether it's released:
-
-```bash
-tools/upstream.sh
-```
-
-It watches Leptos #5024 (a lazy island's failed chunk, the vendored
-`leptos`).
 
 ## Environments
 

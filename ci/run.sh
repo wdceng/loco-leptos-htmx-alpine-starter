@@ -4,7 +4,7 @@
 # own copy, so a run waiting on the lock never runs a script another
 # checkout changed under it:
 #
-#   git show <hash>:ci/run.sh > /tmp/<name>-run.sh && bash /tmp/<name>-run.sh <hash> <branch> [flags]
+#   git show <hash>:ci/run.sh > /tmp/<name>-run-<hash>.sh && bash /tmp/<name>-run-<hash>.sh <hash> <branch> [flags]
 #
 #   --app, --no-app             the app's Rust tests run, or not; else they
 #                               run where the app's folder differs from

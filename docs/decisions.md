@@ -558,6 +558,23 @@ change of mind gets a new line, and the old one moves to
 
 ## Security
 
+- 2026-12-10: **lettre 0.11.26 taken at once** for RustSec's
+  RUSTSEC-2026-0665 to -0669 of 2026-12-09 (the two weeks lifted on its
+  one command, `email-encoding` 0.4.4 with it, which lettre 0.11.26
+  requires). Each against the code, at 0.11.24:
+  - **-0665**, `FileTransport::read`'s path traversal: not built (no
+    `file-transport-envelope` feature).
+  - **-0666**, line endings converted in quadratic time in a `String`
+    body: reached, as Loco hands both parts as `String`s, but a visitor
+    chooses 100 characters at most (`NAME_MAX`), far from the megabyte it
+    takes; the browser in a mail is a fixed word (`label_from`).
+  - **-0667**, predictable MIME boundaries on wasm32: lettre is the
+    server's alone (`ssr`).
+  - **-0668**, CR and LF in a custom header's name: none built; Loco's
+    headers are its fixed three, and the app sets none.
+  - **-0669**, line breaks in SMTP command arguments: nothing untrusted
+    reaches one; `hello_name` is the config's, and no `VRFY`, `EXPN`,
+    `HELP` or `MAIL FROM`/`RCPT TO` parameter is sent.
 - 2026-12-09: **The second step's code has its own bucket, and every way
   in closes in one place,** as an islands app on this stack has them: the
   code and a new code spend `rate_limit.second_step` (ten, then one a minute,
@@ -945,6 +962,20 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-10: **An advisory blocks the merge until it is fixed** (the
+  maintainer's call), in place of 2026-12-09's "blocks no merge": the
+  run's mark already went red on it, and `ci/merge.sh`, unchanged,
+  merges no red hash. Five lettre advisories landing in a day showed the
+  two rules at odds.
+- 2026-12-10: **This file stays by topic,** each topic newest first (the
+  maintainer's call): a choice is looked up by its subject, and putting
+  every line in one order of dates would bury each diff. Other projects on
+  this stack keep theirs newest first.
+- 2026-12-10: **A workaround's release is watched in one place,**
+  `.claude/deps.md`'s Workarounds, read by `/deps-check` (the
+  maintainer's call): `tools/upstream.sh`, which asked GitHub about one
+  issue, is gone. A workaround goes when its fix is released and two
+  weeks old.
 - 2026-12-10: **The compiler holds CLAUDE.md's Rust rules** (the
   maintainer's go): `[workspace.lints]` forbids `unsafe_code` and denies
   clippy's `unwrap_used`, `expect_used` and `allow_attributes`, a test

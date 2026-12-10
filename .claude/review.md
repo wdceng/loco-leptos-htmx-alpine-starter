@@ -8,7 +8,7 @@
 
 ## 3 Bugs
 
-`hx-sync="this:drop"`, `open = true`; `sqlx::query!` on `sql::pool`, `sql::write`; English; `paths::assets`; `src/islands.rs`, `--split`; `e2e/run.sh`, `ci/*.sh`, `src-tauri/*.sh`, `tools/`.
+`hx-sync="this:drop"`, `open = true`; `sqlx::query!` on `sql::pool`, `sql::write`; English; `paths::assets`; `src/islands.rs`, `--split`; `e2e/run.sh`, `ci/*.sh`, `src-tauri/*.sh`.
 
 ## 4 Security
 
