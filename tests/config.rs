@@ -18,7 +18,11 @@
 
 use std::path::Path;
 
-use app::{settings::Settings, views::layout::APP_NAME};
+use app::{
+    deploy_checks::{PLACEHOLDER, SECRETS},
+    settings::Settings,
+    views::layout::APP_NAME,
+};
 use axum::http::HeaderValue;
 use loco_rs::{
     config::{Config, MailerTls, WorkerMode},
@@ -321,10 +325,30 @@ fn the_dev_server_keeps_its_debug_logs_and_placeholders() {
         Some(serde_json::json!("debug")),
         "dev-server: debug"
     );
-    assert!(
-        text.contains(r#"name="HOST", default="https://dev.example.com""#),
-        "dev-server's own host"
-    );
+}
+
+/// Each server's own address and its mailbox, by value, as it boots with
+/// nothing set: the dev-server's, staging's and production's hosts, none
+/// another's, and the security contact reports go to. The template's
+/// `example.com`, which production's boot refuses until a project names
+/// its own (`deploy_checks`); a project pins its own here (as an islands
+/// app on this stack pins its, 2026-12-10).
+#[test]
+fn each_server_names_its_own_host_and_mailbox() {
+    for (env, host) in [
+        (dev_server(), "https://dev.example.com"),
+        (staging(), "https://stg.example.com"),
+        (Environment::Production, "https://example.com"),
+    ] {
+        let config: Config = serde_yaml::from_str(&render_defaults(&env))
+            .unwrap_or_else(|e| panic!("{}: not a Loco config: {e}", config_path(&env).display()));
+        assert_eq!(config.server.host, host, "{env}");
+        let settings = Settings::from_config(&config).expect("settings");
+        assert_eq!(
+            settings.security.contact, "mailto:security@example.com",
+            "{env}"
+        );
+    }
 }
 
 /// The variables a config reads with `get_env` and no `default`, which
@@ -353,7 +377,9 @@ fn variables(config: &str) -> Vec<(String, bool)> {
 }
 
 /// A deployed environment's example secrets file names every variable its
-/// config requires, set or commented, and holds nothing a shell can't read:
+/// config requires, set or commented, and only names its config reads;
+/// every secret the boot checks, a `replace_me` for none other; and
+/// nothing a shell can't read:
 /// each line a comment, blank, or `NAME=value`, since the deploy docs load
 /// it with `. ./secrets.env`. An islands app on this stack lost both
 /// (2026-10-30): a required `PUSH_KEY` missing from its examples, a server
@@ -398,10 +424,27 @@ fn every_required_variable_is_in_the_example_secrets(#[case] env: Environment) {
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    for name in named {
+    for name in &named {
         assert!(
             read.iter().any(|read| read == name),
             "{path} names {name}, which config/{env}.yaml never reads"
+        );
+    }
+    // The boot's own: every secret it checks named, and a value left at
+    // the placeholder only for one of them, so a placeholder added for
+    // another is refused at boot too, never left to fail later (as an
+    // islands app on this stack checks them, 2026-12-10).
+    for secret in SECRETS {
+        assert!(named.contains(&secret), "{path}: no {secret}");
+    }
+    for (name, value) in example
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .filter_map(|line| line.trim().split_once('='))
+    {
+        assert!(
+            !value.contains(PLACEHOLDER) || SECRETS.contains(&name),
+            "{path}: {name} is left at `{PLACEHOLDER}`, which the boot never checks (deploy_checks::SECRETS)"
         );
     }
 }

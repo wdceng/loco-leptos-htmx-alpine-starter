@@ -54,18 +54,23 @@ pub const PLACEHOLDER: &str = "replace_me";
 /// (its name, its description): "Start a new project", docs/development.md.
 pub const TODO: &str = "TODO";
 
-/// The secrets a deployed boot reads, by the variable that sets them: the
-/// mail account's, from the config's `mailer` block.
+/// The secrets a deployed boot checks, by the variable that sets them: the
+/// mail account's host, user and password. Each example secrets file names
+/// them, and leaves no other at the placeholder (tests/config.rs).
+pub const SECRETS: [&str; 3] = ["MAILER_HOST", "MAILER_USER", "MAILER_PASSWORD"];
+
+/// The [`SECRETS`] a deployed boot reads, from the config's `mailer` block.
 fn secrets(mailer: Option<&loco_rs::config::Mailer>) -> Vec<(&'static str, String)> {
+    let [host, user, password] = SECRETS;
     let mut values = Vec::new();
     let smtp = mailer
         .and_then(|mailer| mailer.smtp.as_ref())
         .filter(|smtp| smtp.enable);
     if let Some(smtp) = smtp {
-        values.push(("MAILER_HOST", smtp.host.clone()));
+        values.push((host, smtp.host.clone()));
         if let Some(auth) = &smtp.auth {
-            values.push(("MAILER_USER", auth.user.clone()));
-            values.push(("MAILER_PASSWORD", auth.password.clone()));
+            values.push((user, auth.user.clone()));
+            values.push((password, auth.password.clone()));
         }
     }
     values
@@ -288,7 +293,7 @@ mod tests {
         let read = secrets(Some(&mailer(true, "")));
         assert_eq!(
             read.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
-            vec!["MAILER_HOST", "MAILER_USER", "MAILER_PASSWORD"]
+            SECRETS
         );
         assert_eq!(not_filled_in(&read), vec!["MAILER_HOST", "MAILER_PASSWORD"]);
         assert!(secrets(Some(&mailer(false, ""))).is_empty(), "a mailer off");

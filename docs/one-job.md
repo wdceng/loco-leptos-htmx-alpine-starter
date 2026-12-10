@@ -34,7 +34,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A link preview (Open Graph, X's card): every page's, from the shell | `shell` with `Address`; the picture `OG_IMAGE`, the language `OG_LOCALE` | `src/views/layout.rs` |
 | A value each app fills in: `TODO` in it, its file on the checklist. Guarded | "Start a new project"; production refuses a name or description still `TODO` (`still_todo`) | `docs/development.md`, `src/deploy_checks.rs`, `tests/config.rs` |
 | The browser tab's title: the page's name, then the app's. `PageMeta::title` holds the page's name alone, the tagline for home. Guarded | `full_title` | `src/views/layout.rs` |
-| A page's heading and the line under it. Guarded | `TITLE`, `LEAD` | `src/views/layout.rs` |
+| A page's heading and the line under it. Guarded | `TITLE`, `LEAD` | `src/views/classes.rs` |
 | A page's name: its title, its heading and a link to it. A button's words stay the button's. Guarded | `pages` (`SIGN_IN`, `SIGN_IN_CODE`, `SIGN_UP`, `FORGOT_PASSWORD`, `VERIFY_EMAIL`, `ACCOUNT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `PARTS`) | `src/views/pages.rs` |
 | A page that only tells something: heading, one line, the way home (not found, errors, 429, the reset and verify links' answers, "check your mail"). Guarded | `Notice`; an error's words `wording` | `src/views/layout.rs`, `src/views/error.rs` |
 | A dialog over the page, and the step it asks; its Cancel; a step beside a form, never a new tab (`no_page_opens_a_new_tab`) | `Dialog`, `DialogCancel`, opened and closed only by `opens` and `closes` (a modal `<dialog>`, its buttons' command taken over by `Navigation`'s `dialogs`; guarded by `every_dialog_opens_by_the_one_command`), and opened again after its form was refused by `Dialog`'s `opened` (`data-reopen`, the same `dialogs`), `DANGER_BUTTON`, `QUIET_BUTTON` (`src/views/layout.rs`, `BUTTON`'s shape), as the account's deletion | `src/views/parts.rs`, `src/islands/dialogs.rs` |
@@ -44,8 +44,9 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | The app's name, anywhere | `APP_NAME` | `src/views/layout.rs` |
 | The site's language: every page's `<html lang>`, the mails', the 429 page's, the manifest's. Guarded | `LANG` | `src/views/layout.rs` |
 | The site in one sentence (meta description, manifest, llms.txt) | `DESCRIPTION` | `src/controllers/home.rs` |
-| The centred content column | `COLUMN` | `src/views/layout.rs` |
-| The `<body>` classes | `BODY` | `src/views/layout.rs` |
+| A control's classes, one constant a look, re-exported by the shell | the constants of `views/classes.rs` | `src/views/classes.rs` |
+| The centred content column | `COLUMN` | `src/views/classes.rs` |
+| The `<body>` classes | `BODY` | `src/views/classes.rs` |
 | The not-found page | `NotFoundPage`, a `Notice` | `src/views/not_found.rs` |
 | The 429 page, with the wait filled in | `too_many_requests::document`, `WAIT` | `src/views/too_many_requests.rs` |
 | A page a mail's link opens with a token in its address: `no-referrer`, `no-store` | `render_token_page` | `src/render.rs` |
@@ -67,7 +68,8 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A password asked again in a session: counted per account, the wait, the owner mailed at the fifth, the session proven when right. Guarded | `Signed::confirm_password` (`Confirmed`), `AuthMailer::password_failures`, `PasswordFailuresMail` | `src/controllers/signed.rs`, `src/mailers/auth.rs`, `src/views/mail.rs` |
 | Sign up: the form, "check your mail" | `RegisterForm`, `RegisterSent`; the address `register::PATH` | `src/views/register.rs`, `src/controllers/register.rs` |
 | A forgotten password: the form that mails the reset link | `ForgotForm`, `ForgotSent`; the address `forgot::PATH` | `src/views/forgot.rs`, `src/controllers/forgot.rs` |
-| A link on its own line, the next step from a page; an auth form's ways on, under it | `LINK`; `NextSteps` | `src/views/layout.rs` |
+| A link's 44px tap target, the shell's own links too. Guarded (`every_small_link_is_a_tap_target`) | `tap_target!` | `src/views/classes.rs` |
+| A link on its own line, the next step from a page; an auth form's ways on, under it | `LINK`; `NextSteps` | `src/views/classes.rs`, `src/views/layout.rs` |
 | A password's rule (8 to 128 characters), anywhere one is set | `password_problem` | `src/models/users.rs` |
 | A new account's name (2 to 100 characters, one line) and email, checked before anything else; a typed or pasted name made one line and composed before the check and the save | `name_or_email_problem`, from `Validator` (`one_line`); `one_line_text` | `src/models/users.rs` |
 | An email address as it is stored and looked up: lowercase, its domain in ASCII (UTS-46). Guarded | `normalized_email` | `src/models/users.rs` |
@@ -87,19 +89,19 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Job | Use | Where |
 |---|---|---|
 | A colour in a view | the role tokens `primary`, `surface`, `ink`, `ink-muted`, `danger`, never a scale step | `style/tailwind.css` |
-| A text field, and its refused look. Guarded | `FIELD`, red from its own `aria-invalid` | `src/views/layout.rs` |
-| A field's label. Guarded | `LABEL`; one after another field `format!("mt-6 {LABEL}")` | `src/views/layout.rs` |
+| A text field, and its refused look. Guarded | `FIELD`, red from its own `aria-invalid` | `src/views/classes.rs` |
+| A field's label. Guarded | `LABEL`; one after another field `format!("mt-6 {LABEL}")` | `src/views/classes.rs` |
 | A wait in words ("1 second"), and a wait in whole seconds, rounded up | `seconds`; `auth_events::seconds_left` | `src/views/layout.rs`, `src/models/auth_events.rs` |
 | Text escaped by hand (a title, the sitemap) | `escaped` | `src/views/layout.rs` |
 | A value the boot parked in the shared store: cloned out, or one field read where it lies on a request's path | `stored`, `stored_with` | `src/app.rs` |
 | Every page the app draws, for a check over all of them (an id twice, a click that flips, Alpine, the links) | `every_page`, over `page_server` | `tests/requests/prepare_data.rs` |
 | A fingerprint of files or the build (FNV-1a), never a secret's | `Fnv`, pulled into `build.rs` by its path | `src/fnv.rs` |
-| A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid`, `aria-describedby` and `autofocus` on that field, Alpine's `x-on:change=CLEARS` with `shown="invalid"`, as `ResetForm`, `RegisterForm` and the account's password | `src/views/layout.rs`, `src/views/reset.rs` |
+| A refused form: its title, its line, the refused field `aria-invalid` and pointing at the line, marked as it's left. Guarded | `PageMeta::refused`, `ProblemLine` (`PROBLEM`), `aria-invalid`, `aria-describedby` and `autofocus` on that field, Alpine's `x-on:change=CLEARS` with `shown="invalid"`, as `ResetForm`, `RegisterForm` and the account's password | `src/views/layout.rs`, `src/views/classes.rs`, `src/views/reset.rs` |
 | A refused form tested: the field alone marked, focused and pointing at its line; or nothing refused | `assert_field_refused`, `assert_none_refused` | `tests/requests/html.rs` |
-| A step just done, said above the form | `SaidLine` (`SAID`, `role="status"`), never the refusal's line, as the account page and the code's "a new code" | `src/views/layout.rs` |
+| A step just done, said above the form | `SaidLine` (`SAID`, `role="status"`), never the refusal's line, as the account page and the code's "a new code" | `src/views/layout.rs`, `src/views/classes.rs` |
 | A grid's columns. Guarded | `grid-cols-N` or `minmax(0,1fr)`, never a plain `1fr` | `tests/one_job.rs` |
 | A colour where CSS can't reach (`theme-color`, the manifest). The Android app reads the `theme-color` tag for its status bar, never a copy of its own. Each the hex of its role in `style/tailwind.css`; guarded, the pair changed together | `SURFACE_HEX`, `BRAND_HEX` | `src/views/layout.rs` |
-| A form, and its submit button while htmx sends it. Guarded (no `disabled`, every form's `hx-sync`, the sending state in `BusyForm` alone) | `BusyForm`: `hx-sync="this:drop"` and `aria-busy` through Alpine; a failure a second try may cure keeps the form and says `NOT_SENT` under it; `BUTTON`: the `busy:` variant, delayed 200 ms (`busy:delay-200`), never `disabled` | `src/views/layout.rs`, `style/tailwind.css` |
+| A form, and its submit button while htmx sends it. Guarded (no `disabled`, every form's `hx-sync`, the sending state in `BusyForm` alone) | `BusyForm`: `hx-sync="this:drop"` and `aria-busy` through Alpine; a failure a second try may cure keeps the form and says `NOT_SENT` under it; `BUTTON`: the `busy:` variant, delayed 200 ms (`busy:delay-200`), never `disabled` | `src/views/layout.rs`, `src/views/classes.rs`, `style/tailwind.css` |
 | A click on what loads a page sets Alpine's state, never flips it. Guarded | `open = true`, never `open = !open` | `tests/requests/races.rs` |
 | A tap outside closes at its end. Guarded | `pointerup` on the window, `$el.contains($event.target)` tested; never `pointerdown`, never Alpine's `.outside` | `tests/one_job.rs` |
 | Less motion when the visitor asks | the one Reduce Motion rule, never `motion-reduce:` per class | `style/tailwind.css` |
@@ -186,7 +188,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 
 | Job | Use | Where |
 |---|---|---|
-| A mail's HTML part | a component in `views/mail.rs`, wrapped by `document` | `src/views/mail.rs` |
+| A mail's HTML part, never a Tera template. Guarded (`a_mail_is_a_view`) | a component in `views/mail.rs`, wrapped by `document` | `src/views/mail.rs` |
 | Send a mail: sender, link origin, subject and text, 5 s at most, after the answer | `AuthMailer`'s `send` | `src/mailers/auth.rs` |
 | Work after the answer, or that must outlive a dropped request, waited for at a stop. Guarded (`work_after_the_answer_is_waited_for_at_a_stop`, its list `SPAWNS`) | `after::spawn` | `src/after.rs`, `src/app.rs` (`serve`) |
 

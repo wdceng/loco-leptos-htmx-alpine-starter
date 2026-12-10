@@ -139,6 +139,55 @@ fn every_island_lives_in_the_islands_module() {
     );
 }
 
+/// A link is a 44px tap target from one place, `tap_target!`
+/// (views/classes.rs): its shape on one code line of `src/`, the macro's,
+/// so even the shell's own links build on it. By the job, not by a sister
+/// project's value: there, the target is a padding cancelled by a margin
+/// (2026-12-10).
+#[test]
+fn every_small_link_is_a_tap_target() {
+    let pattern = "inline-flex min-h-11";
+    let found = outside_home(pattern, &[]);
+    assert!(
+        found.len() == 1 && found[0].starts_with("src/views/classes.rs:"),
+        "`{pattern}` written outside `tap_target!` (views/classes.rs), the one tap target of a link (docs/one-job.md):\n{}",
+        found.join("\n")
+    );
+}
+
+/// A mail is a view (`src/views/mail.rs`), never a generator's Tera
+/// template (CLAUDE.md, Where this project differs), which escapes nothing
+/// a visitor typed: `mail_template` and `mail_template_now` in no code line
+/// of the workspace, the app's and its migrations' and examples' (an
+/// islands app on this stack's guard, 2026-12-10). Loco's generated auth
+/// mailer sends its views too, so it needs no exception.
+#[test]
+fn a_mail_is_a_view() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = outside_home("mail_template", &[]);
+    for dir in ["migration/src", "examples"] {
+        for path in sources(&root.join(dir)) {
+            let text =
+                fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let relative = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .display()
+                .to_string();
+            found.extend(
+                code_lines(&text)
+                    .filter(|(_, line)| line.contains("mail_template"))
+                    .map(|(number, line)| format!("{relative}:{number}: {}", line.trim())),
+            );
+        }
+    }
+    assert_none_outside(
+        "mail_template",
+        &found,
+        "a view in src/views/mail.rs, sent as `AuthMailer` sends (src/mailers/auth.rs)",
+    );
+}
+
 /// The compiler's rules are one list (Cargo.toml's `[workspace.lints]`):
 /// src-tauri's and e2e's workspaces cannot inherit it, so they copy it,
 /// the same, and every crate of the repo takes it, the vendored Leptos
@@ -274,12 +323,12 @@ fn a_redirect_goes_to_an_address_constant() {
 }
 
 /// A field's label is `LABEL`: its look was written out in thirteen labels
-/// until 2026-12-05. No code line outside views/layout.rs spells it.
+/// until 2026-12-05. No code line outside views/classes.rs spells it.
 #[test]
 fn a_label_looks_one_way() {
     let found: Vec<String> = files()
         .into_iter()
-        .filter(|(relative, _)| relative != "views/layout.rs")
+        .filter(|(relative, _)| relative != "views/classes.rs")
         .flat_map(|(relative, text)| {
             code_lines(&text)
                 .filter(|(_, line)| line.contains("block font-semibold"))
@@ -647,8 +696,8 @@ fn every_heading_is_the_title_and_every_notice_the_notice() {
     for pattern in ["text-4xl", "Back to the home page"] {
         assert_one_home(
             pattern,
-            &["views/layout.rs"],
-            "`TITLE` and `LEAD`, or `Notice` (views/layout.rs)",
+            &["views/layout.rs", "views/classes.rs"],
+            "`TITLE` and `LEAD` (views/classes.rs), or `Notice` (views/layout.rs)",
         );
     }
 }
@@ -728,8 +777,8 @@ fn every_refused_form_says_so_one_way() {
     for pattern in ["\"Error: ", "aria-invalid:"] {
         assert_one_home(
             pattern,
-            &["views/layout.rs"],
-            "`PageMeta::refused`, `FIELD` and `PROBLEM` (views/layout.rs)",
+            &["views/layout.rs", "views/classes.rs"],
+            "`PageMeta::refused` (views/layout.rs), `FIELD` and `PROBLEM` (views/classes.rs)",
         );
     }
 }
@@ -1171,7 +1220,7 @@ fn the_check_finds_code_and_leaves_comments_and_the_home() {
         "the constant's own line not found in any case"
     );
     assert!(
-        outside_home("pub const TITLE", &["views/layout.rs"]).is_empty(),
+        outside_home("pub const TITLE", &["views/classes.rs"]).is_empty(),
         "its home not left out"
     );
 }
