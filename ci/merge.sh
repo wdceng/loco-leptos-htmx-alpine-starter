@@ -10,8 +10,8 @@
 # remote and its own mark, fetched from the run Mac's checkout, is green.
 # Merged in a temporary worktree (--no-ff --no-edit), main pushed, then
 # read back holding the hash; the run checkout's origin brought to it
-# (ci/lib.sh's ci_run_origin, else main here); then the source deleted on the remote, here
-# and in the run Mac's checkout, and the worktree removed. A cleanup that
+# (ci/lib.sh's ci_run_origin, else main here); then the source deleted on the remote, in
+# ci_run_origin, here and in the run Mac's checkout, and the worktree removed. A cleanup that
 # fails is said and the rest goes on. Exits 0 only after a merge read
 # back, 2 on a wrong call. Plain bash 3.2 too.
 set -euo pipefail
@@ -102,6 +102,13 @@ fi
 
 # The source, gone.
 git push -q "$ci_remote" --delete "$source" 2>/dev/null || left "$source left on $ci_remote: its deletion failed"
+# And in the repo the runs fetch, or its next fetch brings the source back
+# to the run checkout (the review of 2026-12-10).
+if [[ -n $ci_run_origin ]]; then
+  # Only where its tip there is still the merged hash.
+  git push -q --force-with-lease="refs/heads/$source:$full" "$ci_run_origin" --delete "$source" 2>/dev/null ||
+    left "$source left on $ci_run_origin: its deletion failed, or its tip there is not $hash"
+fi
 if git show-ref -q --verify "refs/heads/$source"; then
   if [[ $(git rev-parse "refs/heads/$source") != "$full" ]]; then
     left "$source kept here: its tip is not $hash"

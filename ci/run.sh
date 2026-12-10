@@ -181,17 +181,22 @@ tested() {
   fi
 }
 
-# The app's tests run after a change in its folder, or on --app; never
-# where the project has no app.
+# The app's tests run after a change in its folder or in a file outside it
+# that they read (ci/lib.sh's ci_app_sources), or on --app; never where
+# the project has no app.
 app_changed() {
   case $app in
     1) return 0 ;;
     0) return 1 ;;
   esac
   [[ -n $ci_app ]] || return 1
-  local base
+  local base sources
   base=$(git merge-base "origin/$ci_main" HEAD 2>/dev/null) || return 0
-  ! git diff --quiet "$base" HEAD -- "$ci_app/"
+  git diff --quiet "$base" HEAD -- "$ci_app/" || return 0
+  [[ -n ${ci_app_sources:-} ]] || return 1
+  # The globs read as words, never matched against this folder's files.
+  read -r -a sources <<<"$ci_app_sources"
+  any_matches "${sources[@]}" <<<"$(git diff --name-only "$base" HEAD)"
 }
 
 # Whether the branch changed a browser path (ci/lib.sh's ci_browser_paths)
