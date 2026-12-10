@@ -33,7 +33,8 @@ Only what the project's own code uses. A crate twice because two dependencies di
 4. **What it brings.** Where our version pulls a tree of its own twice (an islands app on this stack, 2026-11-30: `p256` 0.14 brought 14 RustCrypto crates twice), the count in its row, never a row each.
 5. **Does aligning remove it.** Where dependencies use both versions (`base64`: ours with Leptos and lettre at one version, axum and Loco at another), aligning ours removes nothing: said so in the row.
 6. **Decided.** A crate the project records on purpose (its CLAUDE.md, `docs/decisions.md`, a comment on its line in `Cargo.toml`; the starter's: `tower-http` 0.7.1 beside Loco's 0.6) keeps its row, marked decided with the date, unless the reason no longer holds, said so.
-7. **The fix:** the version to align to, its three-number version from the lock, and the files that call the crate (`grep` its path in the members' `src/`). An older version is checked with `cargo audit --no-fetch --file <lock>`: never one with an advisory.
+7. **Raise theirs** (2026-12-08, an islands app on this stack: jsonwebtoken 12 moved to its RustCrypto line and the lock lost 18 packages at once): for each Vendor row, the dependency's newest release from crates.io, whether it already asks for our version (its `Cargo.toml` at that release, or `cargo info <crate>@<version>`), and the day it turns two weeks old; aligning by raising theirs is usually the better way, lowering ours the fallback.
+8. **The fix:** the version to align to, its three-number version from the lock, and the files that call the crate (`grep` its path in the members' `src/`). An older version is checked with `cargo audit --no-fetch --file <lock>`: never one with an advisory.
 
 ## Report
 
@@ -46,8 +47,10 @@ Two tables, one crate a row, the lock a column, no files. Then a summary with th
 
 **2. Vendor** (our code against a dependency):
 
-| # | Lock | Crate | Ours (which of our crates) | Vendor's (which dependency) | Brings twice | Align to |
-|---|---|---|---|---|---|---|
+| # | Lock | Crate | Ours (which of our crates) | Vendor's (which dependency) | Brings twice | Raise theirs | Align to |
+|---|---|---|---|---|---|---|---|
+
+- **Raise theirs:** the dependency's release that moves to our version and the day it qualifies, "none yet", or "ours is the older" (then raising ours is the fix).
 
 - A table with no row is one line: "none".
 - **Summary:** 2–3 lines, what aligning would remove.

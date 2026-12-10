@@ -179,8 +179,8 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t65s4 | Merged | `ci/prepare.sh`: `cargo sqlx prepare` against a copy of the development database with its `-wal` and `-shm`, never the file itself, refused where the copy lacks the newest migration, the copy removed; the script byte for byte the sister copies', its values `ci_dev_database` and `ci_migrations` | — |
 | E2t65s5 | Merged | CLAUDE.md's config-policy line pinned: every key under a `config/*.yaml`'s `middlewares` (a layer, a setting, a header) named in a code line of `tests/config.rs`, else `every_middleware_key_is_named_in_these_tests` fails (red on a probe header first) | aa304cb1 |
 | E2t66 | Coding | The alignment's rows brought here: the guards (s1), the skills (s2), the docs (s3); the go for s1 2026-12-10 | — |
-| E2t66s1 | Testing | Five guards, each red on a probe first: a link's 44px tap target one macro, `tap_target!`, the header's two repeats folded in (by the job, not a sister's value: there a padding cancelled by a margin); a mail a view, `mail_template` in no file of the workspace (Loco's generated mailer sends views, no exception); Android's permissions exactly the internet and the network's state; each example secrets file names every secret the boot checks (`deploy_checks::SECRETS`) and leaves `replace_me` for none other; each server's host and security mailbox by value. `views/layout.rs` past 800 lines with it held two jobs: the controls' classes split to `views/classes.rs` (re-exported by the shell, the guards' homes with them), the same look | — |
-| E2t66s2 | Planning | The alignment's skills rows | — |
+| E2t66s1 | Merged | Five guards, each red on a probe first: a link's 44px tap target one macro, `tap_target!`, the header's two repeats folded in (by the job, not a sister's value: there a padding cancelled by a margin); a mail a view, `mail_template` in no file of the workspace (Loco's generated mailer sends views, no exception); Android's permissions exactly the internet and the network's state; each example secrets file names every secret the boot checks (`deploy_checks::SECRETS`) and leaves `replace_me` for none other; each server's host and security mailbox by value. `views/layout.rs` past 800 lines with it held two jobs: the controls' classes split to `views/classes.rs` (re-exported by the shell, the guards' homes with them), the same look | f996563d |
+| E2t66s2 | Testing | The alignment's skills rows: the copies of the maintainer's skills brought level with their source, the skills list and the review list completed; its plan below, the 13 steps done on the go of 2026-12-10 | — |
 | E2t66s3 | Planning | The alignment's docs rows | — |
 | E2t44 | Merged | The low bar's desktop Chrome 124 in place of 114, as an islands app on this stack has it (the maintainer's call, 2026-12-08, every project the same): 114 drew no ring nor backdrop, and it was no longer on the test machine; the Back test allows Chrome 124's plain-text style, which the CSP refuses | 27c058f |
 | E2t43 | Merged | Data answered only where a browser's or a platform's API asks for it: the files that may answer JSON listed with their reasons, none of the islands reading it, guarded (`data_answers_stay_in_their_homes`, red on a probe first); the review list's hypermedia row naming them and the full loads' home; as an islands app on this stack (2026-12-07) | 744411d |
@@ -188,3 +188,31 @@ Its first six tasks were merged into main before the epic had a branch
 | E2t41 | Merged | Android's Bold text drawn by the site: the app's word at the end of the webview's user agent, `data-bold-text` on `<html>`, every weight a step up, the open page marked at the change; guarded, a request test, the app lane's Bold text test; the iPhone's next, as E2t41s2 (2026-12-07) | f3118a8 |
 | E2t41s2 | Merged | The iPhone's Bold text needs no plugin: its WebKit draws the system font's text bolder by itself (the Simulator's Safari, Bold Text off and on); the decision and the architecture say so, and that it holds while the site keeps the system font (2026-12-07) | 48859f6 |
 | E2t41s3 | Merged | The iPhone app itself checked under Bold Text, its page bolder by WebKit alone; the decision says so (2026-12-07) | 2816fc1 |
+
+### E2t66s2's plan
+
+The alignment's skills rows, read 2026-12-10 at main f996563d. Docs and
+skills alone, one branch, no code; the guards (`tests/one_job.rs`: the
+skills list, no private names) run on each. Text taken from another copy
+is read and made generic first.
+
+| No | Step | Files | From |
+|---|---|---|---|
+| 1 | The e2e skill runs a lane by hash, through `ci/run.sh --lane` or the hash's `refs/notes/ci-lane` note, its verdict from `ci/lib.sh`'s `lane_lines`; `e2e/run.sh` by hand only for a probe | `.claude/skills/e2e/SKILL.md` | a sister copy's e2e skill |
+| 2 | The migration skill: a migration that rewrites or copies rows gets a test over seeded rows, migrated to just before it | `.claude/skills/migration/SKILL.md` | a sister copy's migration skill |
+| 3 | The skills list names each skill's own list (`.claude/<list>.md`, or none) in a column | `docs/skills.md`, `docs/decisions.md` | a sister copy's skills list |
+| 4 | The workarounds each with its issue, its code, its canary and the release that ends it: tower-http's `ServeDir` (its issue named), tower_governor's (`src/middleware/rate_limit.rs`) added | `.claude/deps.md` | a sister copy's deps list |
+| 5 | The review list a heading a pass, 1 to 17, a pass that doesn't apply its one line; passes 2 and 14 get theirs | `.claude/review.md` | a sister copy's review list |
+| 6 | The SQLx cache pointed at `ci/prepare.sh` | `docs/architecture.md` | `docs/development.md` |
+| 7 | A written rule keeping the copies in step with the maintainer's skills both ways: a change there copied in, a copy's generic gain sent back | `docs/skills.md`, `docs/decisions.md` | new |
+| 8 | The review's pass 6 opens with the hypermedia rule, the data answers and the full loads | `.claude/skills/review/SKILL.md` | the source skill |
+| 9 | deps-align's step "Raise theirs" and its column; the copy's "a lock entry no build reaches is not built" kept | `.claude/skills/deps-align/SKILL.md` | the source skill |
+| 10 | deps-upgrades' blocked mark and its fit check before any take-now; the copy's minimum-age note kept | `.claude/skills/deps-upgrades/SKILL.md` | the source skill |
+| 11 | utilities' and offsites' parts table first, a kind compared only where both have its part | `.claude/skills/utilities/SKILL.md`, `.claude/skills/offsites/SKILL.md` | the source skills |
+| 12 | security-audit's workflow line: with ultracode on, a workflow, each Medium and up refuted by a skeptic | `.claude/skills/security-audit/SKILL.md` | the source skill |
+| 13 | tauri-deps-check's workaround line for the opener called off Android's UI thread | `.claude/skills/tauri-deps-check/SKILL.md` | the source skill |
+
+Waiting, not in the plan: the skills list's two maintainer-only skills
+and whether they are copied (the maintainer's call 2), the no-list
+fallback's model project (call 3), and `.claude/deps.md`'s last run,
+filled at the first dependency check on the maintainer's word.

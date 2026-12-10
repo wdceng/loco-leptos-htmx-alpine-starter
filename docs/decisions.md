@@ -990,7 +990,10 @@ change of mind gets a new line, and the old one moves to
   `deps.md`, `tools.md`, `coverage.md`, `utilities.md`, `offsites.md`),
   which a new project rewrites for itself. Public and copied, so a guard keeps other projects' names,
   machines and addresses out (`tests/one_job.rs`); those stay in the
-  git-ignored `CLAUDE.local.md`.
+  git-ignored `CLAUDE.local.md`. Since 2026-12-10 `docs/skills.md` names
+  each skill's list in a column, and the copies follow the maintainer's
+  skills both ways: a change there copied in, made generic; a copy's
+  gain any project could use sent back, never kept here alone.
 - 2026-11-19: **The two helpers in `public/js/` are type-checked.**
   TypeScript (`typescript` 7.0.2) checks them in `npm run lint`, with
   JSDoc types and `jsconfig.json` (`checkJs`, `strict`); the globals they
