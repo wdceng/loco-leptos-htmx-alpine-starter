@@ -123,6 +123,22 @@ fn assert_none_outside(pattern: &str, found: &[String], row: &str) {
     );
 }
 
+/// An island lives in `src/islands.rs` or its folder, the one module both
+/// halves compile: one marked anywhere else renders but never runs
+/// (CLAUDE.md, Islands, htmx and Alpine; a guard since 2026-12-10).
+#[test]
+fn every_island_lives_in_the_islands_module() {
+    let found: Vec<String> = outside_home_by(&[], |line| line.contains("#[island"))
+        .into_iter()
+        .filter(|line| !line.starts_with("src/islands.rs:") && !line.starts_with("src/islands/"))
+        .collect();
+    assert_none_outside(
+        "#[island",
+        &found,
+        "`src/islands.rs` and `src/islands/`, the module both halves compile",
+    );
+}
+
 /// A page's title is its own name, the shell adding the app's after it:
 /// three pages wrote it themselves, two ways and once not at all, until
 /// 2026-10-21.
