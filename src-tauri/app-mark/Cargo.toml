@@ -10,6 +10,9 @@ publish = false
 license = "MIT OR Apache-2.0"
 links = "tauri-plugin-app-mark"
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["staticlib", "cdylib", "rlib"]
 

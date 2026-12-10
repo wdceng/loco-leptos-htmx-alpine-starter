@@ -139,6 +139,61 @@ fn every_island_lives_in_the_islands_module() {
     );
 }
 
+/// The compiler's rules are one list (Cargo.toml's `[workspace.lints]`):
+/// src-tauri's and e2e's workspaces cannot inherit it, so they copy it,
+/// the same, and every crate of the repo takes it, the vendored Leptos
+/// apart (2026-12-10).
+#[test]
+fn every_crate_takes_the_one_list_of_lints() {
+    fn manifests(dir: &Path, found: &mut Vec<PathBuf>) {
+        let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .collect();
+        entries.sort();
+        for path in entries {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            if path.is_dir() {
+                let skipped = ["target", "vendor", "node_modules", "gen"];
+                if !name.starts_with('.') && !skipped.contains(&name.as_ref()) {
+                    manifests(&path, found);
+                }
+            } else if name == "Cargo.toml" {
+                found.push(path);
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |manifest: &str| {
+        fs::read_to_string(root.join(manifest)).unwrap_or_else(|e| panic!("{manifest}: {e}"))
+    };
+    let lints = |manifest: &str| {
+        read(manifest)
+            .lines()
+            .skip_while(|line| *line != "[workspace.lints.rust]")
+            .take_while(|line| *line != "[lints]")
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let site = lints("Cargo.toml");
+    assert!(site.contains("unsafe_code = \"forbid\""), "{site}");
+    for workspace in ["src-tauri/Cargo.toml", "e2e/Cargo.toml"] {
+        assert_eq!(lints(workspace), site, "{workspace}'s lints");
+    }
+    let mut found = Vec::new();
+    manifests(root, &mut found);
+    for path in &found {
+        let member = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
+        assert!(
+            read(&member).contains("\n[lints]\nworkspace = true\n"),
+            "{member} does not take the workspace's lints"
+        );
+    }
+    // The site, its migrations, the app, its plugin, the browser tests.
+    assert!(found.len() >= 5, "only {found:?}");
+}
+
 /// A page's title is its own name, the shell adding the app's after it:
 /// three pages wrote it themselves, two ways and once not at all, until
 /// 2026-10-21.

@@ -8,6 +8,18 @@
 # The app's own plugin: the iOS app's mark (`app-mark/`).
 members = ["app-mark"]
 
+# The site's workspace's rules (its Cargo.toml says why).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+allow_attributes = "deny"
+
+[lints]
+workspace = true
+
 [package]
 name = "app-native"
 version = "0.1.0"

@@ -25,6 +25,10 @@
 //! removed, new folders included, and the binary and `site/` of a deploy
 //! come from the same checkout, so the hashes in the binary always match
 //! the files it serves.
+#![expect(
+    clippy::expect_used,
+    reason = "a build script stops at its first failure, cargo printing why"
+)]
 
 use std::{
     collections::BTreeMap,

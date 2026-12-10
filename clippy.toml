@@ -1,0 +1,3 @@
+# A test may unwrap: its panic is its failure (Cargo.toml's [workspace.lints]).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
