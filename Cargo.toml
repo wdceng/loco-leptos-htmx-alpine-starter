@@ -40,6 +40,21 @@ loco-rs = { version = "1.3.1", default-features = false, features = [
   "generators",
 ] }
 
+# The rules the compiler holds, every member's (`[lints] workspace = true`;
+# src-tauri's and e2e's workspaces the same): no `unsafe`; no `unwrap` or
+# `expect` but in a test (clippy.toml); a silenced warning an `#[expect]`
+# with its reason, never an `#[allow]`.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+allow_attributes = "deny"
+
+[lints]
+workspace = true
+
 [dependencies]
 # ---------------------------------------------------------------------------
 # Loco: everything the Rest API starter declared (`loco new`, "Rest API

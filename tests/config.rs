@@ -68,7 +68,6 @@ fn page_csp(env: &Environment) -> String {
 /// place of the process environment, which is never read: a `HOST`, `PORT`
 /// or `E2E_*` set in the shell changes nothing a test reads (as the sister
 /// projects read none, 2026-12-09). Same semantics as Loco's otherwise.
-#[allow(clippy::needless_pass_by_value)]
 fn get_env(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
     let name: String = kwargs.must_get("name")?;
     let placeholder = PLACEHOLDERS
@@ -119,7 +118,6 @@ fn config_path(env: &Environment) -> std::path::PathBuf {
 
 /// `get_env` answering the file's own `default` where it gives one, the
 /// placeholder otherwise: the config as it boots with nothing set.
-#[allow(clippy::needless_pass_by_value)]
 fn get_env_or_default(kwargs: Kwargs, state: &State<'_>) -> TeraResult<Value> {
     match kwargs.get::<Value>("default")? {
         Some(default) => Ok(default),

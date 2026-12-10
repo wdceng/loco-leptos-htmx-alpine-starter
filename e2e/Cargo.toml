@@ -6,6 +6,18 @@
 # these. The harness is the library (src/lib.rs), the tests are under tests/.
 [workspace]
 
+# The site's workspace's rules (its Cargo.toml says why).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+allow_attributes = "deny"
+
+[lints]
+workspace = true
+
 [package]
 name = "app-e2e"
 version = "0.1.0"

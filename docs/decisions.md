@@ -945,6 +945,15 @@ change of mind gets a new line, and the old one moves to
 
 ## Working
 
+- 2026-12-10: **The compiler holds CLAUDE.md's Rust rules** (the
+  maintainer's go): `[workspace.lints]` forbids `unsafe_code` and denies
+  clippy's `unwrap_used`, `expect_used` and `allow_attributes`, a test
+  free to unwrap (`clippy.toml`). src-tauri's and e2e's workspaces copy
+  the list, and every crate takes it (`every_crate_takes_the_one_list_of_lints`).
+  A warning silenced on purpose is an `#[expect]` with its reason
+  (`build.rs`'s; the playground's prelude). Three `#[allow]`s of
+  pedantic lints, never on here, went with nothing to replace them.
+
 - 2026-12-09: **No hot-reload check of the views** (the maintainer's
   call, every project the same): `tests/templates.rs` dropped, which
   refused a `view!` attribute comparing outside braces. No project runs

@@ -1,5 +1,8 @@
 use app::app::App;
-#[allow(unused_imports)]
+#[expect(
+    unused_imports,
+    reason = "the prelude kept for the playground's experiments, as Loco's starter has it"
+)]
 use loco_rs::{cli::playground, prelude::*};
 
 #[tokio::main]

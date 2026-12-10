@@ -47,7 +47,6 @@ async fn cut_after(limit: Duration, send: impl Future<Output = Result<()>>) -> R
         .map_err(|_| Error::Message(format!("mail not sent within {limit:?}")))?
 }
 
-#[allow(clippy::module_name_repetitions)]
 pub struct AuthMailer {}
 impl Mailer for AuthMailer {}
 impl AuthMailer {
