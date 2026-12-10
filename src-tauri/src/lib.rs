@@ -461,18 +461,29 @@ mod tests {
         );
     }
 
-    /// The webview knows when the phone is offline, so the start page says
-    /// "No internet connection" rather than "not reachable": Android's
-    /// WebView follows the network only for an app that may read its state
-    /// (Chromium's `StartupTasks`, 2026-11-30).
+    /// Android's app asks for the internet and the network's state alone,
+    /// the list pinned exactly (the maintainer's call, 2026-12-09): the
+    /// second so the webview knows when the phone is offline and the start
+    /// page says "No internet connection" rather than "not reachable", as
+    /// Android's WebView follows the network only for an app that may read
+    /// its state (Chromium's `StartupTasks`, 2026-11-30). A plugin's own are
+    /// its, merged at the build.
     #[test]
-    fn android_lets_the_webview_follow_the_network() {
+    fn androids_app_asks_for_the_internet_and_the_networks_state_alone() {
         let manifest = include_str!("../gen/android/app/src/main/AndroidManifest.xml");
-        assert!(
-            manifest.contains(
-                r#"<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />"#
-            ),
-            "{manifest}"
+        let asked: Vec<&str> = manifest
+            .split("<uses-permission")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("android:name=\""))
+            .filter_map(|(_, rest)| rest.split_once('"'))
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            asked,
+            vec![
+                "android.permission.INTERNET",
+                "android.permission.ACCESS_NETWORK_STATE"
+            ]
         );
     }
 
