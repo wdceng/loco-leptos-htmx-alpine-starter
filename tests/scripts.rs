@@ -1830,6 +1830,111 @@ fn the_runs_at_a_hash_log_a_line_each() {
     );
 }
 
+/// The app's tests run where the branch changed a file outside the app's
+/// folder that they read (ci/lib.sh's `ci_app_sources`, here production's
+/// config), and not where it changed another one: a branch from main
+/// with that file alone, then one with a file no app test reads.
+#[test]
+fn the_apps_tests_run_where_a_file_they_read_changed() {
+    let scratch = Scratch::new("ci-app-sources");
+    let lib = read("ci/lib.sh");
+    assert!(lib.contains("\nci_app_sources=''\n"));
+    ci_checkout_with(
+        &scratch,
+        &lib.replace(
+            "\nci_app_sources=''\n",
+            "\nci_app_sources='config/production.yaml'\n",
+        ),
+    );
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let upstream = scratch.path().join("upstream");
+    let branch = |name: &str, file: &str| {
+        git(&upstream, &["switch", "-q", "-c", name, "main"]);
+        scratch.write(&format!("upstream/{file}"), "changed\n");
+        git(&upstream, &["add", "."]);
+        git(&upstream, &["commit", "-q", "-m", "a change"]);
+        git(&upstream, &["rev-parse", "--short=8", "HEAD"])
+            .trim()
+            .to_string()
+    };
+    let config = branch("e9t2-config", "config/production.yaml");
+    let other = branch("e9t3-other", "README.md");
+    git(&scratch.path().join("checkout"), &["fetch", "-q", "origin"]);
+    for (hash, name) in [(&config, "e9t2-config"), (&other, "e9t3-other")] {
+        let ran = ci_launch(&scratch, &[hash, name], &path);
+        assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
+    }
+    let lines = logged(&scratch);
+    assert!(
+        lines.contains(&format!(
+            "{config} e9t2-config app M5 green: 2 passed, 0 flaky, 0 failed"
+        )),
+        "{lines:?}"
+    );
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.starts_with(&format!("{other} e9t3-other app "))),
+        "{lines:?}"
+    );
+}
+
+/// Every file outside the app's folder that the app's tests read
+/// (`include_str!` leaving src-tauri/) is in ci/lib.sh's `ci_app_sources`,
+/// and the list names nothing they do not read.
+#[test]
+fn the_apps_sources_are_what_its_tests_read() {
+    let lib = read("ci/lib.sh");
+    let listed: std::collections::BTreeSet<String> = lib
+        .split_once("\nci_app_sources='")
+        .and_then(|(_, rest)| rest.split_once('\''))
+        .map(|(list, _)| list.split_whitespace().map(str::to_owned).collect())
+        .expect("ci/lib.sh's ci_app_sources");
+    let app = fs::canonicalize("src-tauri").expect("src-tauri");
+    let root = fs::canonicalize(".").expect("the root");
+    let mut read_outside = std::collections::BTreeSet::new();
+    let mut folders = vec![app.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).expect("a folder").flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            if path.is_dir() {
+                if !matches!(
+                    name.to_str(),
+                    Some("target" | "gen" | ".tauri" | "node_modules")
+                ) {
+                    folders.push(path);
+                }
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let source = fs::read_to_string(&path).expect("Rust");
+            // Wrapped by rustfmt too: `include_str!(` and the path on the
+            // next line.
+            for rest in source.split("include_str!(").skip(1) {
+                let Some((relative, _)) = rest
+                    .trim_start()
+                    .strip_prefix('"')
+                    .and_then(|rest| rest.split_once('"'))
+                else {
+                    continue;
+                };
+                let Ok(file) = fs::canonicalize(path.parent().expect("a folder").join(relative))
+                else {
+                    continue;
+                };
+                if !file.starts_with(&app) {
+                    let inside = file.strip_prefix(&root).expect("inside the repo");
+                    read_outside.insert(inside.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    assert_eq!(listed, read_outside, "ci/lib.sh's ci_app_sources");
+}
+
 /// The verdict ci/run.sh marked on `hash` in `repo`: its mark's first line.
 fn verdict(repo: &Path, hash: &str) -> String {
     git(repo, &["notes", "--ref=ci", "show", hash])
@@ -2424,6 +2529,19 @@ fn a_merge_moves_the_main_the_run_checkout_reads() {
         "changed\n"
     );
     assert_eq!(short(&project, "main"), before, "the project's main moved");
+    assert!(
+        git(&runs, &["branch", "--list", "e9t1-words"])
+            .trim()
+            .is_empty(),
+        "the merged branch left in the runs' repo"
+    );
+    git(&checkout, &["fetch", "-q", "--prune", "origin"]);
+    assert!(
+        git(&checkout, &["branch", "-r", "--list", "origin/e9t1-words"])
+            .trim()
+            .is_empty(),
+        "the run checkout's fetch brought the merged branch back"
+    );
 }
 
 /// ci/merge.sh with `args`, from the project's repo on an M5, the run

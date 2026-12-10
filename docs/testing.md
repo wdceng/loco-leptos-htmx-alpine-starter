@@ -366,11 +366,14 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 - **The project's values,** the one block of `ci/lib.sh` another project
   changes: the Mac (`ci_run_mac`, another refused), the lane (`ci_lane`,
   chrome) and the app's folder (`ci_app`, `src-tauri`), `''` for none;
+  the files outside it its tests read (`ci_app_sources`, `''` here, held
+  to their `include_str!` by `the_apps_sources_are_what_its_tests_read`);
   `ci_main`, the branch compared with; a browser change's paths
   (`ci_browser_paths`) and the watcher on battery (`ci_battery`, `wait`);
   the merge's below.
-- **The app's tests:** run where `src-tauri/` differs from `origin/main`
-  since the branch left it (or there is none to compare with); `--app`
+- **The app's tests:** run where `src-tauri/`, or a file in
+  `ci_app_sources`, differs from `origin/main` since the branch left it
+  (or there is none to compare with); `--app`
   or `--no-app` after the branch says so instead. No app, none run, and
   `--app` is refused.
 - **The lane:** `--lane <part of a test's name>` runs a browser change's
@@ -476,8 +479,10 @@ ci/merge.sh <hash> <source-branch> main
   a repo; where it is `''` (the checkout's origin is this repo), this
   repo's own `main` fast-forwarded, in the folder that has it checked
   out if one does and is clean. One that can't move is said.
-- **Then the source branch goes:** on the remote, here, and in the run
-  Mac's checkout; the worktree removed. A step that fails is said and the
+- **Then the source branch goes:** on the remote, in `ci_run_origin`
+  where that names a repo (its next fetch would bring it back to the
+  checkout; deleted only at the merged tip), here, and in the run Mac's
+  checkout; the worktree removed. A step that fails is said and the
   rest goes on. A branch checked out here stays, said.
 - **The values,** in `ci/lib.sh`'s block: the remote (`ci_remote`), the
   main branch (`ci_main`), the run Mac's checkout (`ci_run_repo`) and

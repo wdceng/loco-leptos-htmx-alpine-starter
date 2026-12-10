@@ -19,6 +19,10 @@ ci_run_mac=M5
 ci_lane=chrome
 # shellcheck disable=SC2034 # read by ci/run.sh and ci/check.sh
 ci_app=src-tauri
+# The files outside the app's folder its tests read (`include_str!`),
+# globs, whose change runs its tests too ('' for none).
+# shellcheck disable=SC2034 # read by ci/run.sh
+ci_app_sources=''
 # The run Mac's checkout, under its home folder, where ci/run.sh marks
 # each hash's verdict; the remote ci/merge.sh merges on; the branch every
 # task's branch merges into.
