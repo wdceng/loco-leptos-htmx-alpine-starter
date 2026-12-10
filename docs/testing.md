@@ -1199,8 +1199,13 @@ bash -c 'root=. && source ci/lib.sh && echo "$(stamp) <hash8> <branch> hand <che
 ### Full build served locally
 
 ```bash
-cargo leptos build --split && cargo loco start
+cargo leptos build --split && ./target/debug/app start
 ```
+
+- **Serve it with the binary cargo-leptos built, never `cargo loco start`:**
+  that one rebuilds the server without cargo-leptos's debug
+  `--cfg erase_components`, its pages lose the hydration markers, and no
+  island wakes. Release builds don't have the flag.
 
 Then, in another terminal:
 
@@ -1414,7 +1419,7 @@ the watch loop's plain names. Then check the three refusals:
    so it must refuse with "a hashed build must be deployed together with
    its hash file".
 3. With the watch loop stopped (this one rebuilds its `target/site`), run
-   `cargo leptos build` (no `--split`), then `cargo loco start`. It must
+   `cargo leptos build` (no `--split`), then `./target/debug/app start`. It must
    refuse with "built without --split while a lazy island exists". Rebuild
    with `cargo leptos build --split`.
 

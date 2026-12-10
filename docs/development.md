@@ -56,6 +56,11 @@ Only do this on a network you trust.
 cargo loco start
 ```
 
+- **Its islands don't wake:** `cargo loco start` builds the server without
+  cargo-leptos's debug `--cfg erase_components`, so its pages lack the
+  hydration markers. For islands, the binary cargo-leptos built:
+  `./target/debug/app start`.
+
 Or restart it on every change (needs cargo-watch):
 
 ```bash
