@@ -39,7 +39,7 @@ tests/                # request/model/task tests
 ## Useful commands
 
 ```
-cargo loco start            # run the app
+cargo loco start            # the server alone, no island wakes (docs/development.md)
 cargo loco db migrate       # apply migrations
 cargo loco routes           # list routes
 cargo loco task <name>      # run a task
