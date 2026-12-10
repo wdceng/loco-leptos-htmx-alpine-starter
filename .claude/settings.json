@@ -1,0 +1,5 @@
+{
+  "env": {
+    "CARGO_TARGET_DIR": "target/claude"
+  }
+}
