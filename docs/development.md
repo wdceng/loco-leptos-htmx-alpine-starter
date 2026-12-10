@@ -323,7 +323,7 @@ All, the plain way:
 cargo test
 ```
 
-All, with each file's coverage:
+All, with each file's coverage, only on the maintainer's word:
 
 ```bash
 cargo llvm-cov nextest --summary-only
@@ -342,7 +342,7 @@ LEPTOS_HASH_FILES=true LEPTOS_SITE_ROOT=target/site-release cargo leptos build -
 Run it locally:
 
 ```bash
-LEPTOS_SITE_ROOT=target/site-release ./target/release/app start
+DATABASE_URL='sqlite://target/site-release/try.sqlite?mode=rwc' LEPTOS_SITE_ROOT=target/site-release PORT=5153 ./target/release/app start
 ```
 
 Always keep `LEPTOS_HASH_FILES=true`. It puts a hash in the file names

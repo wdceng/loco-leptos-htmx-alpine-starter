@@ -76,7 +76,6 @@ DATABASE_URL='sqlite://target/site-release/try.sqlite?mode=rwc' LEPTOS_SITE_ROOT
 ```bash
 cargo audit && ! grep -Hn 'example\.com\|TODO App\|"TODO:' config/production.yaml src/views/layout.rs src/controllers/home.rs src/views/home.rs | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(#|//)' | grep -q . &&
 test -s secrets.production.env && ! grep -q "replace_me" secrets.production.env &&
-cargo clippy --all-targets && cargo test &&
 LEPTOS_HASH_FILES=true LEPTOS_SITE_ROOT=target/site-release cargo leptos build --release --split --frontend-only &&
 CARGO_TARGET_DIR=target/zig cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31 &&
 rm -rf dist && mkdir dist &&

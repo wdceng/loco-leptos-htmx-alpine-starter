@@ -1,8 +1,13 @@
 # Tried and dropped
 
-What was tried and reverted, and why. Nothing here is suggested again
-without a new reason.
+What was tried and reverted, and why, and a changed decision's old line
+from `decisions.md`. Nothing here is suggested again without a new
+reason.
 
+- **The advisories line blocked no merge** (2026-12-09, replaced
+  2026-12-10, the maintainer's call): it was read the same day, not
+  waited on. The run's mark went red on it anyway, and `ci/merge.sh`
+  merges no red hash; now an advisory blocks the merge until it is fixed.
 - **A link with no answer loaded plainly** (2026-11-12, dropped
   2026-12-02), so the browser showed its own offline page. In the app's
   webview that page is the system's error page, and the visitor lost the
