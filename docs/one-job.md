@@ -126,6 +126,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 
 | Job | Use | Where |
 |---|---|---|
+| An island's home: the module both halves compile. Guarded | `#[island]` in `src/islands.rs` or `src/islands/` alone (`every_island_lives_in_the_islands_module`) | `src/islands.rs` |
 | Show whether islands run (example lazy island) | `IslandsCheck` | `src/islands.rs` |
 | Move between pages without a reload. Guarded (`hx-boost`, `hx-target` and `hx-push-url` in the shell and `render.rs` alone) | a plain link or form inside the shell's `#page`, which boosts it; never a hand-written `hx-get` for a page | `src/views/layout.rs` |
 | htmx's settings | `HTMX_CONFIG` | `src/views/layout.rs` |
