@@ -2,8 +2,9 @@
 //! (`Hooks::routes`), so a route added later is checked the day it is,
 //! with nobody having to remember a test for it: every account page asks
 //! for a signed-in person (`Signed`, controllers/signed.rs), every guest
-//! page sends one to the account (`Guest`, its list here), and every POST
-//! refuses another site's page (`CrossSite`, middleware/cross_site.rs).
+//! page sends one to the account (`Guest`, its list here), every page a
+//! visitor opens is a public one (`PUBLIC_PAGES`) or named here, and every
+//! POST refuses another site's page (`CrossSite`, middleware/cross_site.rs).
 //!
 //! The routes are served without the site-wide middleware but the
 //! cross-site layer, each request from a visitor of its own
@@ -13,7 +14,7 @@
 
 use app::{
     app::App,
-    controllers::{account, login, register},
+    controllers::{account, login, public_pages::PUBLIC_PAGES, register, reset, verify},
 };
 use axum::http::{Method, StatusCode};
 use loco_rs::testing::prelude::*;
@@ -114,6 +115,53 @@ async fn every_guest_page_sends_a_signed_in_person_to_their_own() {
                 "{method} {uri} signed out: not the handler's answer"
             );
         }
+    })
+    .await;
+}
+
+/// The pages a signed-out visitor is drawn that are not public ones, each
+/// with its reason: every other is in `PUBLIC_PAGES`.
+const NOT_PUBLIC: [(&str, &str); 3] = [
+    (account::DELETED, "the line after an account's deletion"),
+    (reset::PATH, "opened from a mailed link's token"),
+    (verify::PATH, "opened from a mailed link's token"),
+];
+
+/// Every page has its policy: a GET route a signed-out visitor is drawn a
+/// page at is a public page (`PUBLIC_PAGES`, the sitemap's and
+/// `/llms.txt`'s) or named in `NOT_PUBLIC` with its reason; the rest ask
+/// for a signed-in person (above) or answer no page. So a new page added
+/// without its line fails here.
+#[tokio::test]
+#[serial]
+async fn every_page_a_visitor_opens_is_public_or_named() {
+    request::<App, _, _>(|_request, ctx| async move {
+        let server = server(&ctx);
+        let public: Vec<&str> = PUBLIC_PAGES.iter().map(|page| page.path).collect();
+        let mut unlisted = Vec::new();
+        let mut drawn = 0;
+        for (uri, methods) in routes(&ctx) {
+            if !methods.contains(&Method::GET) {
+                continue;
+            }
+            let res = server.get(&uri).wants_page().await;
+            let page = res
+                .maybe_header("content-type")
+                .is_some_and(|kind| kind.to_str().is_ok_and(|kind| kind.starts_with("text/html")));
+            if res.status_code() != StatusCode::OK || !page {
+                continue;
+            }
+            drawn += 1;
+            if !public.contains(&uri.as_str()) && !NOT_PUBLIC.iter().any(|(path, _)| *path == uri) {
+                unlisted.push(uri);
+            }
+        }
+        assert!(
+            unlisted.is_empty(),
+            "pages a visitor opens, neither in PUBLIC_PAGES (src/controllers/public_pages.rs) nor in NOT_PUBLIC: {unlisted:?}"
+        );
+        // The public pages at least, not none.
+        assert!(drawn >= PUBLIC_PAGES.len(), "only {drawn} pages drawn");
     })
     .await;
 }
