@@ -260,6 +260,7 @@ what they cover in their comments. Read them and match each to its upstream
 issue. Those of the starter's app shell:
 
 - the opener's link script off (`open_js_links_on_click(false)`);
+- the opener called off Android's UI thread (`spawn_blocking`);
 - the status bar painted through `with_webview` and `jni_handle().exec`.
 
 ## Report

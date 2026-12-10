@@ -22,13 +22,38 @@ What each test covers, the lanes and their ports: [docs/testing.md](../../../doc
 - The app lanes (`apps`: `app-android-17`, then `app-ios-27`, then `app-ipad-27`, each named by its system, `app_systems` in run.sh) run one at a time, never beside another family; `app-ios-27` and `app-ipad-27` never side by side (one build folder, a lock in `target/e2e`).
 - A test machine of the maintainer's own, and how a commit reaches it, is in `CLAUDE.local.md` where there is one.
 
-## Running
+## Running a change's own tests, by hash
 
-The run started in the background (`run_in_background`), its output to a file, never waited on.
+A commit's tests run by its hash in the run checkout (named in `CLAUDE.local.md`), never the working folder: `ci/run.sh`, launched from the hash's own copy, runs the suite, then the project's lane with the tests named ([docs/testing.md](../../../docs/testing.md), The runs at a hash).
+
+- **A browser change names its tests** in the hash's note, right after the commit, so the run that picks the hash up runs them; without one the lane's line is red:
 
 ```bash
-caffeinate -dimsu zsh -lc "e2e/run.sh high > /tmp/starter-e2e-high.log 2>&1; e2e/run.sh low > /tmp/starter-e2e-low.log 2>&1; e2e/run.sh beta > /tmp/starter-e2e-beta.log 2>&1"   # the three bars, one after another
-caffeinate -dimsu zsh -lc "E2E_DEVICE_GAPS=\"5 5 5 5 5\" E2E_STAGGER=1 e2e/run.sh android moves"   # one lane, one test file, the start gaps shrunk
+git notes --ref=ci-lane add -m '<part of a test's name>' <hash>
+```
+
+- **Or by hand,** `--lane` one word, a part of a test's name (`swaps::`), never an `-E` expression, which matches none; several parts a run each:
+
+```bash
+cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run.sh && bash /tmp/<project>-run.sh <hash> <branch> --lane <part of a test's name>
+```
+
+- **The verdict is the lane's line** in the results log, written by `ci/lib.sh`'s `lane_lines` from its boot line and its `==` counts, never `run.sh`'s exit code: green is booted, `0 failed` and a test run, flaky reported beside it.
+
+## Running by hand: a probe or a full bar
+
+`e2e/run.sh` in a folder by hand only for a probe or a full bar the maintainer called for, started in the background (`run_in_background`), its output to a file, never waited on.
+
+The three bars, one after another:
+
+```bash
+caffeinate -dimsu zsh -lc "e2e/run.sh high > /tmp/starter-e2e-high.log 2>&1; e2e/run.sh low > /tmp/starter-e2e-low.log 2>&1; e2e/run.sh beta > /tmp/starter-e2e-beta.log 2>&1"
+```
+
+One lane, one test file, the start gaps shrunk:
+
+```bash
+caffeinate -dimsu zsh -lc "E2E_DEVICE_GAPS=\"5 5 5 5 5\" E2E_STAGGER=1 e2e/run.sh android moves"
 ```
 
 - **A rerun of one lane or one test shrinks the gaps** (`E2E_DEVICE_GAPS`, `E2E_STAGGER`), or minutes go to waiting.

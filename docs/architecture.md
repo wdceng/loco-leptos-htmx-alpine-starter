@@ -236,7 +236,7 @@ Both, each for its own job, on one connection pool.
 | Queries | Loco's own: the users/auth model, the test harness's reset | everything the app adds: `query!`, `query_as!`, `query_scalar!` |
 | Transactions | its own, `db.begin()` | `sql::write`: `BEGIN IMMEDIATE` |
 | Checked | Rust types, but the SQL is built at runtime | the SQL itself, at compile time, against the real schema |
-| Tools | `cargo loco db migrate`, `auto_migrate` at boot, `cargo loco generate` | `cargo sqlx prepare -- --all-targets`, the `.sqlx/` cache |
+| Tools | `cargo loco db migrate`, `auto_migrate` at boot, `cargo loco generate` | `ci/prepare.sh`, the `.sqlx/` cache |
 
 Why both:
 
@@ -262,10 +262,10 @@ Rules:
 - **One transaction, one library.** A Sea-ORM transaction and a SQLx
   transaction are never the same transaction.
 - **A new table or column:** a migration, `cargo loco db migrate`, then
-  `cargo sqlx prepare -- --all-targets` (`development.md`). Only then does
+  `ci/prepare.sh` (`development.md`), which prepares over every target
+  against a copy of the development database. Only then does
   `query!` see it. `.sqlx/` is committed, so builds without a database
-  (CI, the server build) check the queries offline. Always `-- --all-targets`: the
-  plain form drops the tests' queries from the cache. Migrate before the
+  (CI, the server build) check the queries offline. Migrate before the
   first `query!` on a new table is written: `cargo loco db migrate`
   compiles the app, and a query the cache doesn't know fails that build.
 - **SQLite reports few types for expressions.** `COUNT(*)`, `MAX(...)`,

@@ -7,7 +7,7 @@ description: Use when the maintainer asks for a security audit, a pen inspection
 
 A white-box audit: the source, the configs and the deploy docs read from the attacker's side (a visitor, a customer, a stolen staff session, another project's code on a shared box). Read-only. Not a pen test: no attack is sent at a dev-server, staging or production.
 
-Inline, one focused pass, one subagent at most (the maintainer's rules: `CLAUDE.local.md`, `~/.claude/CLAUDE.md`); a multi-agent workflow only on the maintainer's word ("ultracode", "use a workflow"), and an agent runs no cargo command.
+With ultracode on, a workflow, one agent an area, each Medium and up refuted by a skeptic of its own; with it off, inline, one focused pass, one subagent at most (the maintainer's rules: `CLAUDE.local.md`, `~/.claude/CLAUDE.md`). An agent runs no cargo command.
 
 ## The project's list first
 

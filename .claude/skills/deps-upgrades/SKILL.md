@@ -117,6 +117,12 @@ Each `pod` line against `Podfile.lock`, the newest from `pod trunk info <pod>` o
 | ⚠️ major | a major: its own commit, its own plan, one at a time; the notes' breaking changes listed |
 | 📌 held | pinned by the project's rule or by another dependency (sqlx by Sea-ORM; a framework's crate by the framework; a library by the Firebase BoM it pairs with), with what holds it |
 | ❌ not now | a mid or minor whose notes say breaking, a raised minimum the project lacks, or one that resolves only with a held one moved |
+| 🚧 blocked | it fails the fit check below: something of ours or of a plugin's cannot take it yet, named |
+
+**The fit check, before any ✅** (2026-12-08, an islands app on this stack: three of ten mobile upgrades failed on fit, not age):
+- **A Gradle library:** its Java target and its `minSdk` against the app's (`compileOptions`, `jvmTarget`, `minSdk` in `app/build.gradle.kts`).
+- **What our plugins pin:** each Tauri plugin's own `Package.swift` range and Gradle file, read in its source in `~/.cargo/registry` at the lock's version; a candidate outside a plugin's range is 🚧, the plugin named.
+- **Kotlin, AGP, Gradle:** a quick build of the Android project with the new version in a scratch copy (`git worktree`), never in the repo; a failure is 🚧 with its first error.
 
 Those that move together are judged together:
 - **Rust:** a framework's family (`leptos`, `leptos_axum`, `leptos_meta`; `tauri`, `tauri-build`, `tauri-plugin-*`; `sea-orm`, `sea-orm-migration`), a crate and its `-macros` or `-derive`.
@@ -143,12 +149,12 @@ Two tables, nothing else (the maintainer's call, 2026-12-01). One dependency a r
   - Gradle: the line's version, the wrapper's `distributionUrl`.
 - Under the table, one line: the checks the project's CLAUDE.md names for what changed, the minors and mids of one kind in one commit.
 
-**2. Coming:** every ⏳, under two weeks old, and every ⚠️ major, 📌 held and ❌ not now, each with when it can come.
+**2. Coming:** every ⏳, under two weeks old, and every ⚠️ major, 📌 held, ❌ not now and 🚧 blocked, each with when it can come.
 
 | No | Dependency | Kind | Now → To | Released | Qualifies on | Waits for |
 |---|---|---|---|---|---|---|
 
 - **Qualifies on:** the day it turns two weeks old; a major or a held one the day its blocker could clear, or "none known".
-- **Waits for:** ⏳ its two weeks; ⚠️ a plan of its own (the `*-deps-check` skill before a framework's); 📌 what holds it (Sea-ORM's sqlx, a framework's release, a BoM); ❌ the fix its notes or minimums need.
+- **Waits for:** ⏳ its two weeks; ⚠️ a plan of its own (the `*-deps-check` skill before a framework's); 📌 what holds it (Sea-ORM's sqlx, a framework's release, a BoM); ❌ the fix its notes or minimums need; 🚧 "blocked by" what failed the fit check (the plugin, the Java target, the build's first error).
 
 Nothing newer anywhere: one line, "all in line".

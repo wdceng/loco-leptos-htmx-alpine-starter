@@ -29,29 +29,43 @@ Read-only: nothing in either repo edited. Findings become tasks in this repo's `
 
 Read `.claude/utilities.md` in both repos: the kinds that do not apply, with the reason, and each difference that is the maintainer's call (dated), never reported as a gap. A repo with no list: say so, compare anyway, and propose one at the end (a new project copies the starter's).
 
+## Each project's parts first
+
+Before any row, what each project is, read from its tree, a small table of the two side by side:
+
+| Part | Found by |
+|---|---|
+| Rust code | a `Cargo.toml` |
+| Web pages | views or templates a browser opens (`src/views/`) |
+| A public site | a deploy doc with a live host (`docs/production.md`, `staging.md`) |
+| A sign-in | an account's or a session's routes |
+| Hand-written JS | `package.json`, a `.js` outside `vendor/` |
+| An iPhone app, an Android app | `src-tauri/gen/apple/`, `src-tauri/gen/android/` |
+| A test machine | its repo or results log named in `CLAUDE.md` or `CLAUDE.local.md` |
+
 ## What is compared
 
-A row a kind, each read from both trees, the files, scripts, docs and logs alone:
+A row a kind, each read from both trees, the files, scripts, docs and logs alone. **A kind is compared only where both projects have its part**; where one lacks it, its row is one line, "not compared: <project> has no <part>", never a suggestion either way.
 
-| Kind | Read from |
-|---|---|
-| The skill lists | `.claude/*.md` (`deps`, `review`, `security`, `seo`, `native`, `ux`, `coverage`, `tools`, `utilities`, `offsites`), the project's own skills in `.claude/skills/` |
-| The browser tests | `e2e/`: the lane script, its bars and lanes (its `case`), the full run's script, `vendor/`, the apps' lanes |
-| The scan | `security/`: the script, ZAP's plan or rules, Nuclei's config, signed in or not, attacking or passive |
-| The guards | the guard file (`tests/one_job.rs`), its test count; the other guard files (`templates.rs`, `scripts.rs`, `skills.rs`, `tests/js/`) |
-| The test docs | `docs/testing.md`'s headings: the results log, advisories, the scan, CI, the manual checks |
-| The tools' docs | `docs/prerequisites.md`'s headings: browsers and devices, the scan, Update |
-| CI | the test machine's repo (`Developer/<project>-ci`), the results log, the advisories' line, named in `CLAUDE.md` or `CLAUDE.local.md` |
-| The checks' commands | `package.json`'s scripts (`lint`, `test`, `format:check`), `.config/nextest.toml` |
-| The work's record | `docs/epics.md` |
+| Kind | Part it needs | Read from |
+|---|---|---|
+| The skill lists | — | `.claude/*.md` (`deps`, `review`, `security`, `seo`, `native`, `ux`, `coverage`, `tools`, `utilities`, `offsites`), the project's own skills in `.claude/skills/`; a list whose skill's subject the other lacks (`native` without an app, `seo` without a public site) not compared |
+| The browser tests | web pages | `e2e/`: the lane script, its bars and lanes (its `case`), the full run's script, `vendor/`; the apps' lanes only where both have that app |
+| The scan | web pages | `security/`: the script, ZAP's plan or rules, Nuclei's config, run against a throwaway site of its own, never a server; signed in only where both have a sign-in |
+| The guards | Rust code | the guard file (`tests/one_job.rs`), its test count; the other guard files (`templates.rs` with web pages, `scripts.rs`, `skills.rs`, `tests/js/` with hand-written JS) |
+| The test docs | — | `docs/testing.md`'s headings: the results log, advisories, CI, the manual checks; the scan's and the browser tests' headings by their parts |
+| The tools' docs | — | `docs/prerequisites.md`'s headings: Update; browsers and devices with web pages, the scan's tools with web pages |
+| CI | a test machine | the test machine's repo (`Developer/<project>-ci`), the results log, the advisories' line |
+| The checks' commands | Rust code; hand-written JS | `.config/nextest.toml`; `package.json`'s scripts (`lint`, `test`, `format:check`) |
+| The work's record | — | `docs/epics.md` |
 
-- **A gap:** a kind one side has and the other lacks, or has in an older shape (ZAP's baseline beside a signed-in plan, a bar named `all` beside `high`). Its row says which side needs it and why, one line.
-- **Not a gap:** a difference either list records as the maintainer's call, or one the projects' own sizes explain (a project with no app has no app lanes), said so in the row.
+- **A gap:** for a part both have, something one side does and the other does not, or does in an older shape (ZAP's baseline beside a signed-in plan, a bar named `all` beside `high`). Its row says which side needs it and why, one line.
+- **Not a gap:** a kind whose part one side lacks; a difference either list records as the maintainer's call, said so in the row.
 - **Who acts:** what this repo needs becomes its tasks on the go. What the other needs is handed to its session as one message (`SendMessage` where it runs, else a line for the maintainer to paste there): each session edits only its own repo.
 
 ## Report
 
-Short: tables, no essays.
+Short: tables, no essays. First the parts table (`Part | here | there`), then the rows, those not compared last.
 
 | No | Kind | Stage | Here | There | Gap | Who needs it |
 |---|---|---|---|---|---|---|
