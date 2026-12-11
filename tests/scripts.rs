@@ -2353,12 +2353,14 @@ fn the_runs_and_lanes_drop_a_callers_target_folder() {
 /// from an earlier hash a run of its own marked green, the reason in it,
 /// the advisories audited afresh, and the carry marked on the hash;
 /// refused (exit 1, no line) from a hash not marked green, itself carried
-/// or not an ancestor, or onto a hash marked red; red where the
-/// advisories are; a wrong call (exit 2) without the reason.
+/// or not an ancestor, onto a hash that changes more than docs and tests
+/// since (ci/lib.sh's ci_carry_paths) or one a run marked red; red where
+/// the advisories are; a wrong call (exit 2) without the reason.
 #[test]
 fn a_carried_line_comes_from_a_green_run_alone() {
     let scratch = Scratch::new("ci-carried");
-    let hash = ci_checkout(&scratch);
+    let app = ci_checkout(&scratch);
+    let upstream = scratch.path().join("upstream");
     let checkout = scratch.path().join("checkout");
     let npm_ran = scratch.path().join("tests-ran");
     let ran = npm_ran.display().to_string();
@@ -2376,98 +2378,84 @@ fn a_carried_line_comes_from_a_green_run_alone() {
             r#"{"vulnerabilities":{"old-package":{"via":[{"source":1,"name":"old-package","url":"https://github.com/advisories/GHSA-gggg-hhhh-iiii"}]}}}"#,
         )
     };
-    let main = git(
-        &scratch.path().join("upstream"),
-        &["rev-parse", "--short=8", "main"],
-    )
-    .trim()
-    .to_string();
-    let carry = |from: &str, path: &str| {
+    let main = short(&upstream, "main");
+    git(&upstream, &["branch", "-q", "docs-branch", "main"]);
+    one_more_commit(&scratch, "docs-branch", "docs/x.md");
+    one_more_commit(&scratch, "docs-branch", "tests/x.rs");
+    let docs = one_more_commit(&scratch, "docs-branch", "README.md");
+    let marked_red = one_more_commit(&scratch, "docs-branch", "docs/y.md");
+    // A script moved to a doc's name: its old path is a change of its own.
+    git(&upstream, &["switch", "-q", "-c", "moved-branch", "main"]);
+    git(&upstream, &["mv", "e2e/run.sh", "run.md"]);
+    git(&upstream, &["commit", "-q", "-m", "a move"]);
+    let moved = short(&upstream, "HEAD");
+    git(&upstream, &["switch", "-q", "--detach"]);
+    git(&checkout, &["fetch", "-q", "origin"]);
+    let carry = |onto: &str, from: &str, path: &str| {
         ci_launch(
             &scratch,
-            &[&hash, "e9t1-words", "--carried-from", from, "docs", "only"],
+            &[onto, "docs-branch", "--carried-from", from, "docs", "only"],
             path,
         )
     };
+    let refused = |onto: &str, from: &str, why: &str| {
+        let ran = carry(onto, from, &carry_path(&scratch));
+        assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+        assert!(stderr(&ran).contains(why), "{}", stderr(&ran));
+    };
 
-    let refused = carry(&main, &carry_path(&scratch));
-    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
-    assert!(stderr(&refused).contains("is not marked green"));
+    refused(&docs, &main, "is not marked green");
     assert!(!scratch.path().join("results.log").exists());
 
-    let green = ci_launch(
-        &scratch,
-        &[&main, "main", "--no-app"],
-        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
+    let green_path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    for (hash, branch) in [(&main, "main"), (&app, "e9t1-words")] {
+        let green = ci_launch(&scratch, &[hash, branch, "--no-app"], &green_path);
+        assert!(green.status.success(), "{}", stderr(&green));
+    }
+    refused(&app, &main, "changes more than docs and tests since");
+    refused(&moved, &main, "e2e/run.sh");
+    refused(&docs, &app, "is not an ancestor");
+    git(
+        &checkout,
+        &["notes", "--ref=ci", "add", "-m", "red: suite", &marked_red],
     );
-    assert!(green.status.success(), "{}", stderr(&green));
+    refused(&marked_red, &main, "is marked red");
+    assert_eq!(verdict(&checkout, &marked_red), "red: suite");
+    assert_eq!(logged(&scratch).len(), 6, "{:?}", logged(&scratch));
+
     let path = carry_path(&scratch);
-    let ran = carry(&main[..7], &path);
+    let ran = carry(&docs, &main[..7], &path);
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
-    let carried = format!("{hash} e9t1-words suite M5 carried: from {main}, docs only");
     let lines = logged(&scratch);
-    assert_eq!(lines.len(), 5, "{lines:?}");
-    assert_eq!(lines[3], carried);
+    assert_eq!(lines.len(), 8, "{lines:?}");
+    assert_eq!(
+        lines[6],
+        format!("{docs} docs-branch suite M5 carried: from {main}, docs only")
+    );
     assert!(
-        lines[4].starts_with(&format!("{hash} e9t1-words advisories M5 green: ")),
+        lines[7].starts_with(&format!("{docs} docs-branch advisories M5 green: ")),
         "{lines:?}"
     );
     assert!(!npm_ran.exists(), "a carry ran tests");
     assert_eq!(
-        verdict(&checkout, &hash),
+        verdict(&checkout, &docs),
         format!("green: carried from {main}, docs only")
     );
 
-    let refused = carry(&hash, &path);
-    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
-    assert!(stderr(&refused).contains("is itself carried"));
+    refused(&docs, &docs, "is itself carried");
     let wrong = ci_launch(
         &scratch,
-        &[&hash, "e9t1-words", "--carried-from", &main],
+        &[&docs, "docs-branch", "--carried-from", &main],
         &path,
     );
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
-    assert_eq!(logged(&scratch).len(), 5, "{:?}", logged(&scratch));
-
-    // From a green hash this one does not come from.
-    let note = |hash: &str, text: &str| {
-        git(
-            &checkout,
-            &["notes", "--ref=ci", "add", "-f", "-m", text, hash],
-        );
-    };
-    note(&hash, "green: suite, lint, advisories");
-    let behind = ci_launch(
-        &scratch,
-        &[&main, "main", "--carried-from", &hash, "docs", "only"],
-        &path,
-    );
-    assert_eq!(behind.status.code(), Some(1), "{}", stderr(&behind));
-    assert!(
-        stderr(&behind).contains("is not an ancestor"),
-        "{}",
-        stderr(&behind)
-    );
-    assert_eq!(verdict(&checkout, &main), "green: suite, lint, advisories");
-
-    // Onto a hash its own run marked red.
-    note(&hash, "red: suite");
-    let refused = carry(&main, &path);
-    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
-    assert!(
-        stderr(&refused).contains("is marked red"),
-        "{}",
-        stderr(&refused)
-    );
-    assert_eq!(verdict(&checkout, &hash), "red: suite");
-    assert_eq!(logged(&scratch).len(), 5, "{:?}", logged(&scratch));
+    assert_eq!(logged(&scratch).len(), 8, "{:?}", logged(&scratch));
 
     // An advisory published since: the carry red.
-    note(&hash, "green: suite, lint, advisories");
     let new_advisory = audits(
         r#"{"vulnerabilities":{"new-package":{"via":[{"source":2,"name":"new-package","url":"https://github.com/advisories/GHSA-jjjj-kkkk-llll"}]}}}"#,
     );
-    let red = carry(&main, &new_advisory);
+    let red = carry(&docs, &main, &new_advisory);
     assert_eq!(red.status.code(), Some(1), "{}", stderr(&red));
     assert!(
         logged(&scratch)
@@ -2477,7 +2465,7 @@ fn a_carried_line_comes_from_a_green_run_alone() {
         logged(&scratch)
     );
     assert_eq!(
-        verdict(&checkout, &hash),
+        verdict(&checkout, &docs),
         format!("red: advisories, carried from {main}, docs only")
     );
     assert!(!npm_ran.exists(), "a carry ran tests");
@@ -3137,8 +3125,9 @@ fn a_quiet_main_is_audited_once_a_day() {
 }
 
 /// A browser change (a path in ci/lib.sh's ci_browser_paths) is green only
-/// with its own lane run: without the hash's ci-lane note a red line that
-/// says how to name its tests; with one, the lane runs on that filter.
+/// with its own lane run: without the hash's ci-lane note, or with one that
+/// says `none`, a red line that says how to name its tests; with a filter,
+/// the lane runs on it and the red line goes.
 #[test]
 fn a_browser_change_is_green_only_with_its_lane() {
     let scratch = Scratch::new("ci-browser");
@@ -3174,7 +3163,30 @@ fn a_browser_change_is_green_only_with_its_lane() {
 
     git(
         &upstream,
-        &["notes", "--ref=ci-lane", "add", "-m", "swaps::", &hash],
+        &["notes", "--ref=ci-lane", "add", "-m", "none", &hash],
+    );
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
+    assert_eq!(ran.status.code(), Some(1), "{}", stderr(&ran));
+    assert!(
+        logged(&scratch)
+            .last()
+            .is_some_and(|line| line.contains("chrome M5 red: a browser change, its lane not run")),
+        "a `none` note turned a browser change green: {:?}",
+        logged(&scratch)
+    );
+    assert!(!asked.exists(), "a lane ran on a `none` note");
+
+    git(
+        &upstream,
+        &[
+            "notes",
+            "--ref=ci-lane",
+            "add",
+            "-f",
+            "-m",
+            "swaps::",
+            &hash,
+        ],
     );
     fs::remove_file(scratch.path().join("results.log")).expect("the first run's log");
     let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
@@ -3191,6 +3203,91 @@ fn a_browser_change_is_green_only_with_its_lane() {
         "chrome swaps::"
     );
     assert!(verdict(&checkout, &hash).starts_with("green: "));
+}
+
+/// A hash's mark keeps every run's lines, a rerun of a part and filter in
+/// place of its earlier line: a run by hand of another filter leaves a
+/// browser change waiting for its lane note's filter, which the watcher
+/// then runs (the app's tests too, its folder changed on this branch); a
+/// red filter stays red under a later green one until it runs green
+/// itself.
+#[test]
+fn a_hash_s_mark_keeps_every_run_s_lines() {
+    let scratch = Scratch::new("ci-marks");
+    ci_checkout(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    // Main's daily audit done today: the watcher runs the task alone.
+    scratch.write("checkout/target/ci/advisories-day.txt", &today());
+    let hash = one_more_commit(&scratch, "e9t1-words", "style/site.css");
+    git(
+        &upstream,
+        &["notes", "--ref=ci-lane", "add", "-m", "alpha", &hash],
+    );
+    git(&checkout, &["fetch", "-q", "origin"]);
+    let failing = scratch.path().join("failing");
+    stand_ins(
+        &scratch,
+        &[(
+            "e2e-run",
+            &format!(
+                "mkdir -p target/e2e/chrome\necho 'booted chrome in 3 s' > target/e2e/chrome/boot.txt\nif grep -qx \"$2\" '{}' 2>/dev/null; then echo '== chrome: 0 passed, 0 flaky, 1 failed, 0 skipped'; else echo '== chrome: 1 passed, 0 flaky, 0 failed, 0 skipped'; fi",
+                failing.display()
+            ),
+        )],
+    );
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    let run = |filter: &str| {
+        ci_launch(
+            &scratch,
+            &[&hash, "e9t1-words", "--no-app", "--lane", filter],
+            &path,
+        )
+    };
+
+    let ran = run("beta");
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        verdict(&checkout, &hash),
+        "waiting: suite, lint, advisories, chrome (beta); the lane note's filter alpha not run"
+    );
+
+    fs::write(&failing, "alpha\n").expect("alpha set to fail");
+    let ran = watch_sh(&scratch, &path, "Now drawing from 'AC Power'");
+    assert!(
+        stdout(&ran).contains(&format!("{hash} e9t1-words: run ended, exit 1")),
+        "the waiting hash not run: {}{}",
+        stdout(&ran),
+        stderr(&ran)
+    );
+    assert_eq!(
+        verdict(&checkout, &hash),
+        "red: suite, lint, advisories, chrome (beta), app, chrome (alpha)"
+    );
+
+    let ran = run("beta");
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert!(
+        verdict(&checkout, &hash).starts_with("red: "),
+        "a later green filter hid alpha's failure: {}",
+        verdict(&checkout, &hash)
+    );
+
+    fs::remove_file(&failing).expect("alpha set to pass");
+    let ran = run("alpha");
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        verdict(&checkout, &hash),
+        "green: suite, lint, advisories, chrome (beta), app, chrome (alpha)"
+    );
+    let mark = git(&checkout, &["notes", "--ref=ci", "show", &hash]);
+    assert_eq!(
+        mark.lines()
+            .filter(|line| line.contains(" chrome M5 "))
+            .count(),
+        2,
+        "one line a filter: {mark}"
+    );
 }
 
 /// The watcher's launchd job runs main's copy, in the checkout ci/lib.sh
