@@ -461,6 +461,49 @@ fn the_hex_colours_are_the_stylesheets() {
     }
 }
 
+/// The app's start page (src-tauri/offline/index.html) copies four role
+/// colours as hex, since it loads no stylesheet of the site's: each is its
+/// constant's, or its stylesheet line's Tailwind hex, so a new colour can't
+/// leave the start page, and the launch tested against its `--surface`,
+/// behind (2026-12-11).
+#[test]
+fn the_start_pages_colours_are_the_sites() {
+    use app::views::layout::{BRAND_HEX, SURFACE_HEX};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |path: &str| {
+        let path = root.join(path);
+        fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    let page = read("src-tauri/offline/index.html");
+    let css = read("style/tailwind.css");
+    for (role, hex, line) in [
+        ("--surface", SURFACE_HEX, None),
+        ("--primary", BRAND_HEX, None),
+        (
+            "--ink",
+            "#101828",
+            Some("--color-ink: var(--color-gray-900);"),
+        ),
+        (
+            "--ink-muted",
+            "#4a5565",
+            Some("--color-ink-muted: var(--color-gray-600);"),
+        ),
+    ] {
+        let wanted = format!("{role}: {hex};");
+        assert!(
+            page.contains(&wanted),
+            "src-tauri/offline/index.html: `{wanted}`, the site's colour"
+        );
+        if let Some(line) = line {
+            assert!(
+                css.contains(line),
+                "style/tailwind.css no longer holds `{line}`: give its new hex to the start page and here"
+            );
+        }
+    }
+}
+
 /// The names in `list`'s brackets (`[hx-get], [hx-post]`), sorted.
 fn bracketed(list: &str) -> Vec<String> {
     let mut names: Vec<String> = list
@@ -1192,6 +1235,19 @@ fn tracked_lines(under: &str, holds: impl Fn(&str) -> bool) -> Vec<String> {
         }
     }
     found
+}
+
+/// A script's command given its seconds is `in_time`, in
+/// `e2e/lib/in_time.sh` alone, sourced by the lanes and the device
+/// scripts; the device scripts had none, and a Simulator that never booted
+/// hung them (2026-12-11).
+#[test]
+fn a_scripts_time_limit_has_one_home() {
+    let found: Vec<String> = tracked_lines("", |line| line.trim_start().starts_with("in_time() {"))
+        .into_iter()
+        .filter(|line| !line.starts_with("e2e/lib/in_time.sh:"))
+        .collect();
+    assert_none_outside("in_time() {", &found, "`in_time` (`e2e/lib/in_time.sh`)");
 }
 
 /// The address check: a box's address found, the loopback and a version

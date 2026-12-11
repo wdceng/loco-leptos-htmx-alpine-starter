@@ -32,9 +32,11 @@ docker build --platform "$platform" -t "$image" "$here/linux"
 # crate compiled a moment before, 2026-10-29); the AppImage copied out at
 # the end. Root inside the box: the bundler keeps its downloaded tools
 # under root's cache, where the box's unpacked AppImage plugin goes first
-# under the name the bundler looks for (linux/Dockerfile).
+# under the name the bundler looks for (linux/Dockerfile). Ctrl-C stops the
+# build: tini as the box's first process hands it to the whole group, sh,
+# cargo and rustc (the shell alone holds it until cargo ends).
 echo "== building the Linux app, $arch"
-docker run --rm --platform "$platform" \
+docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1 --platform "$platform" \
   -v "$here:/app" \
   -v "app-native-cargo-$arch:/usr/local/cargo/registry" \
   -v "app-native-target-$arch:/target" \

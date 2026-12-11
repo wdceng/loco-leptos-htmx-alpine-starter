@@ -13,6 +13,9 @@ const UP = SITE + "/up";
 // How long one check may take, and the wait before the next one.
 const TIMEOUT_MS = 5000;
 const RETRY_MS = 5000;
+// How long the hand-over to the site may take before the page, still
+// here, says the site isn't reachable: past a slow load.
+const HANDOVER_MS = 30000;
 // The phone apps' word in the user agent, the site's `APP_AGENT`
 // (src/views/layout.rs; tests/one_job.rs holds the copies the same), and
 // how long the hand-over waits for it, a look at a time.
@@ -22,11 +25,17 @@ const NAMED_LOOK_MS = 50;
 
 // The word in the user agent before the site is opened: the iOS app's
 // comes a moment after this page starts (AppMarkPlugin.swift reads the
-// webview's own and adds it), Android's is there at once. On a touch
-// screen alone, a second at most: a desktop app has none, and a phone
+// webview's own and adds it), Android's is there at once. On a phone or a
+// tablet alone (its user agent names Android, an iPhone or an iPad, or a
+// Mac with touch points, an iPad asking for the desktop site), a second at
+// most: a desktop app has none, a touch screen PC included, and a phone
 // whose word never comes still opens the site.
 async function named() {
-  if (!navigator.maxTouchPoints) return;
+  const agent = navigator.userAgent;
+  const phone =
+    /Android|iPhone|iPad/.test(agent) ||
+    (agent.includes("Macintosh") && navigator.maxTouchPoints > 0);
+  if (!phone) return;
   for (let waited = 0; waited < NAMED_WITHIN_MS; waited += NAMED_LOOK_MS) {
     if (navigator.userAgent.includes(APP_AGENT)) return;
     await new Promise((done) => setTimeout(done, NAMED_LOOK_MS));
@@ -93,25 +102,35 @@ async function check(quiet) {
     await named();
     // Replaced, not followed: the start page leaves no step to go back to.
     location.replace(SITE);
+    // Apple's webviews keep this page where the load fails (no error page
+    // of their own), and so does every platform where the app calls the
+    // load off: still here after a slow load's time, it says so and tries
+    // again, never sooner, which would start a slow load over.
+    timer = setTimeout(failed, HANDOVER_MS);
   } catch {
-    // `onLine` false is certain; true only means some network is there.
-    const [title, text] = navigator.onLine
-      ? MESSAGES.unreachable
-      : MESSAGES.offline;
-    // Unchanged text stays as it is, so a screen reader is not told again.
-    if (problemTitle.textContent !== title) problemTitle.textContent = title;
-    if (problemText.textContent !== text) problemText.textContent = text;
-    connecting.hidden = true;
-    problem.hidden = false;
-    if (refocus) {
-      refocus = false;
-      retry.focus();
-    }
-    timer = setTimeout(check, RETRY_MS, true);
+    failed();
   } finally {
     clearTimeout(stop);
     checking = false;
   }
+}
+
+// The site not opened: why, "Try again", and the quiet retries.
+function failed() {
+  // `onLine` false is certain; true only means some network is there.
+  const [title, text] = navigator.onLine
+    ? MESSAGES.unreachable
+    : MESSAGES.offline;
+  // Unchanged text stays as it is, so a screen reader is not told again.
+  if (problemTitle.textContent !== title) problemTitle.textContent = title;
+  if (problemText.textContent !== text) problemText.textContent = text;
+  connecting.hidden = true;
+  problem.hidden = false;
+  if (refocus) {
+    refocus = false;
+    retry.focus();
+  }
+  timer = setTimeout(check, RETRY_MS, true);
 }
 
 // A tap sets it itself: WebKit leaves the focus on the page's body after a

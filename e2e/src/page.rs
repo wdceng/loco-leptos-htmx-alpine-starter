@@ -312,6 +312,9 @@ impl Page {
             | Browser::IphoneApp
             | Browser::IpadApp => {
                 self.still().await?;
+                // Waited for, as the other browsers' press waits in `hold`:
+                // an element a swap brings a moment later is there.
+                self.centre(css).await?;
                 let pointer = if self.browser.is_simulator() {
                     "touch"
                 } else {

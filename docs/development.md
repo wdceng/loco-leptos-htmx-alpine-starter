@@ -992,7 +992,7 @@ names.
 | The domain | `host:` under `server:` in `config/production.yaml`; production won't boot on `example.com` |
 | The tagline, under the home page's heading and before the app's name in its title | `TAGLINE` in `src/views/home.rs` |
 | Favicon and the apps' icons | `public/favicon/`, `src-tauri/icons/`, the phones' in `gen/`: four drawings of one logo ("The app", Icons), never the site's icon run through `cargo tauri icon` |
-| Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger`; `surface` and `primary` as hex too, in `SURFACE_HEX` and `BRAND_HEX` (`src/views/layout.rs`) and their pairs in `tests/one_job.rs` |
+| Colours | `style/tailwind.css`: `primary`, `surface`, `ink`, `ink-muted`, `danger`; `surface` and `primary` as hex too, in `SURFACE_HEX` and `BRAND_HEX` (`src/views/layout.rs`) and their pairs in `tests/one_job.rs`; all four but `danger` as hex in the app's start page, `src-tauri/offline/index.html`, held by `the_start_pages_colours_are_the_sites` |
 | The app's name, id and address | `src-tauri/tauri.conf.json` (`productName`, `mainBinaryName`, `title`, `identifier`, `connect-src`; the identifier letters, digits and dots only, not ending in `.app`); `<title>` in `src-tauri/offline/index.html` and `SITE` in its `start.js`; then the phones' projects again ("The app") |
 
 The template's own text, which reads no `TODO`:

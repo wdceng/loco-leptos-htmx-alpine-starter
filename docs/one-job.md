@@ -207,3 +207,4 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A browser change's own lane tests, named for its run | `git notes --ref=ci-lane`, or `--lane` by hand | `ci/run.sh` |
 | A path list matched against a change | `any_matches` | `ci/lib.sh` |
 | The SQLx cache refreshed, from a copy of the development database | `ci/prepare.sh` | `ci/prepare.sh` |
+| A script's command given its seconds (a lane, a device step) | `in_time`, sourced | `e2e/lib/in_time.sh` |

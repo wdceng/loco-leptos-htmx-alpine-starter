@@ -12,6 +12,9 @@
 # needs a real tap no Simulator takes from here: by hand (docs/testing.md,
 # The app on the phones). Exits 1 if any link failed.
 set -euo pipefail
+# The app's builds in src-tauri's own target/, never a folder the caller's
+# settings name.
+unset CARGO_TARGET_DIR
 
 usage="usage: src-tauri/links.sh [--http(s)://address]"
 site=

@@ -158,7 +158,11 @@ test("the site's own ok opens the site", async () => {
 });
 
 test("on a phone the site waits for the app's word in the user agent", async () => {
-  const page = await start({ answers: ["ok"], touch: true, agent: "WebKit" });
+  const page = await start({
+    answers: ["ok"],
+    touch: true,
+    agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit",
+  });
   assert.deepEqual(page.replaced, [], "opened before the word came");
   page.navigator.userAgent += " oxisle-app";
   const look = [...page.timers].reverse().find((timer) => !timer.quiet);
@@ -174,6 +178,43 @@ test("on a phone the site waits for the app's word in the user agent", async () 
     named.replaced,
     [SITE],
     "a word there at once waits for nothing"
+  );
+});
+
+test("a desktop with a touch screen opens the site at once", async () => {
+  const page = await start({
+    answers: ["ok"],
+    touch: true,
+    agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/140.0",
+  });
+  assert.deepEqual(page.replaced, [SITE], "waited for a word no desktop adds");
+  const ipad = await start({
+    answers: ["ok"],
+    touch: true,
+    agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit",
+  });
+  assert.deepEqual(
+    ipad.replaced,
+    [],
+    "an iPad asking for the desktop site waits"
+  );
+});
+
+test("a hand-over that never leaves says so and tries again", async () => {
+  const page = await start({ answers: ["ok", "ok"] });
+  assert.deepEqual(page.replaced, [SITE]);
+  assert.equal(page.parts.problem.hidden, true, "nothing said while it loads");
+  const handover = [...page.timers].reverse().find((timer) => !timer.quiet);
+  handover?.again();
+  await page.settle();
+  assert.equal(page.parts["problem-title"].textContent, UNREACHABLE);
+  assert.equal(page.parts.problem.hidden, false);
+  assert.deepEqual(page.replaced, [SITE], "no second load started early");
+  await page.retryLater();
+  assert.deepEqual(
+    page.replaced,
+    [SITE, SITE],
+    "the quiet retry hands over again"
   );
 });
 
