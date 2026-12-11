@@ -35,7 +35,10 @@ use image::{
 };
 use loco_rs::{Error, Result};
 use sha2::{Digest, Sha256};
-use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
+use tokio::{
+    io::AsyncWriteExt,
+    sync::{Mutex, Semaphore, SemaphorePermit},
+};
 
 use crate::{after, settings::UploadsSettings};
 
@@ -252,9 +255,10 @@ pub fn is_name(name: &str) -> bool {
 }
 
 /// `avatar` kept in `folder` by its name, unless it is there already.
-/// Written under a name of its own first, then renamed, so a file by
-/// its hash is always whole: one cut short by a full disk or a crash would
-/// otherwise stay, found there the next time, and be cached for a year.
+/// Written under a name of its own first, on the disk, then renamed
+/// ([`write_whole`]), so a file by its hash is always whole: one cut short
+/// by a full disk or a power cut would otherwise stay, found there the
+/// next time, and be cached for a year.
 /// Each write's own name ([`PARTS`]), so two sending the same picture at
 /// once never write into one file. Called in [`in_turn`].
 ///
@@ -266,10 +270,45 @@ pub async fn keep(folder: &Path, avatar: &Avatar) -> std::io::Result<()> {
     if !tokio::fs::try_exists(&path).await? {
         let number = PARTS.fetch_add(1, Ordering::Relaxed);
         let part = folder.join(format!(".{name}.{number}.part"));
-        tokio::fs::write(&part, &avatar.jpeg).await?;
-        tokio::fs::rename(&part, &path).await?;
+        write_whole(&part, &path, &avatar.jpeg).await?;
     }
     Ok(())
+}
+
+/// `bytes` written to `part`, on the disk, then renamed to `path`: a
+/// rename can reach the disk before the bytes it names, so without the
+/// sync a power cut could leave `path` short. A failure takes the part
+/// away. `flush` first, since tokio's `sync_all` drops a failed write's
+/// error.
+async fn write_whole(part: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let written = async {
+        let mut file = tokio::fs::File::create(part).await?;
+        file.write_all(bytes).await?;
+        file.flush().await?;
+        file.sync_all().await?;
+        tokio::fs::rename(part, path).await
+    }
+    .await;
+    if written.is_err()
+        && let Err(e) = tokio::fs::remove_file(part).await
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(error = %e, part = %part.display(), "uploads: a failed write's part left");
+    }
+    // The rename on the disk too, before a row names the file; the file is
+    // whole already, so a folder that can't be synced fails no save.
+    if written.is_ok()
+        && let Some(folder) = path.parent()
+        && let Err(e) = sync_folder(folder).await
+    {
+        tracing::warn!(error = %e, folder = %folder.display(), "uploads: the folder not synced");
+    }
+    written
+}
+
+/// `folder`'s entries on the disk: a rename in it kept through a power cut.
+async fn sync_folder(folder: &Path) -> std::io::Result<()> {
+    tokio::fs::File::open(folder).await?.sync_all().await
 }
 
 /// The file `name` taken away from `folder`, gone already or not.
@@ -408,6 +447,20 @@ mod tests {
         let made = make_avatar(place, png(10, 10)).await.expect("the task");
         assert!(made.is_ok(), "{made:?}");
         assert_eq!(PLACES.available_permits(), AT_ONCE);
+    }
+
+    /// A write that fails leaves nothing in the folder: here its rename,
+    /// into a folder that isn't there, after the part was written.
+    #[tokio::test]
+    async fn a_failed_write_leaves_no_part() {
+        let folder = std::env::temp_dir().join(format!("uploads-part-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let part = folder.join(".x.jpg.0.part");
+        let written = write_whole(&part, &folder.join("missing/x.jpg"), b"jpeg").await;
+        let left = part.exists();
+        std::fs::remove_dir_all(&folder).expect("the folder taken away");
+        assert!(written.is_err(), "the rename refused");
+        assert!(!left, "the part left behind");
     }
 
     /// Saves take turns, and one runs to its end once the request waiting

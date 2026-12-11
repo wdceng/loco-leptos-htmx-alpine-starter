@@ -68,6 +68,10 @@ pub enum Checked {
     Spent {
         tell: bool,
     },
+    /// Closed since the request read it (its right code posted before, the
+    /// account page's "sign out every other browser"): nothing checked, no
+    /// try counted, the password again.
+    Gone,
 }
 
 impl SignIn {
@@ -151,10 +155,12 @@ impl SignIn {
 
     /// The mailed `code`, typed for the sign-in whose cookie holds `secret`,
     /// checked in one write (`BEGIN IMMEDIATE`, src/sql.rs): the account's
-    /// wait read, a try counted, the digests compared, and a wrong one
-    /// recorded for the account (src/models/auth_events.rs). Codes posted
-    /// together go one after another, so each sees the ones before it: none
-    /// slips past the wait, and the [`FREE_TRIES`]th is told once.
+    /// wait read, a try counted, the digests compared, a right one closing
+    /// the sign-in and a wrong one recorded for the account
+    /// (src/models/auth_events.rs). Codes posted together go one after
+    /// another, so each sees the ones before it: none slips past the wait,
+    /// the [`FREE_TRIES`]th is told once, and one right code opens one
+    /// session, a second post of it finding the sign-in [`Checked::Gone`].
     ///
     /// # Errors
     /// The database refused the write.
@@ -186,11 +192,24 @@ impl SignIn {
                 if typed.len() == DIGITS
                     && secret::same(&code_digest(secret, &typed), &counted.code_hash) =>
             {
+                self.close(&mut *tx).await?;
                 tx.commit().await?;
                 return Ok(Checked::Right);
             }
             Some(counted) => CODE_TRIES - counted.tries,
-            None => 0,
+            None => {
+                // Spent or run out, or closed since the request read it.
+                let open = sqlx::query_scalar!(
+                    r#"SELECT EXISTS(SELECT 1 FROM sign_ins WHERE id = ?) AS "open!: bool""#,
+                    self.id
+                )
+                .fetch_one(&mut *tx)
+                .await?;
+                if !open {
+                    return Ok(Checked::Gone);
+                }
+                0
+            }
         };
         let event = if left > 0 {
             Event::CodeWrong
@@ -262,7 +281,7 @@ impl SignIn {
     ///
     /// # Errors
     /// The database refused the write.
-    pub async fn close<'e>(&self, db: impl sqlx::SqliteExecutor<'e>) -> sqlx::Result<()> {
+    async fn close<'e>(&self, db: impl sqlx::SqliteExecutor<'e>) -> sqlx::Result<()> {
         sqlx::query!("DELETE FROM sign_ins WHERE id = ?", self.id)
             .execute(db)
             .await?;

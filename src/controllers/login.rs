@@ -298,9 +298,9 @@ async fn user_of(ctx: &AppContext, sign_in: &SignIn) -> Result<users::Model> {
 }
 
 /// `POST /login/code`: within the account's wait, nothing checked; the code
-/// right, the session opened and the sign-in closed; wrong, the form again
-/// with the tries left; spent, the password again. A wrong or spent one
-/// counts toward the account's wait.
+/// right, the session opened (the sign-in closed by its check); wrong, the
+/// form again with the tries left; spent, or closed since it was read, the
+/// password again. A wrong or spent one counts toward the account's wait.
 async fn code_submit(
     State(ctx): State<AppContext>,
     parts: Parts,
@@ -324,7 +324,6 @@ async fn code_submit(
             show_code(&ctx, req, StatusCode::BAD_REQUEST, problem, None, mailed).await
         }
         Checked::Right => {
-            sign_in.close(pool).await.map_err(Error::wrap)?;
             let mut res = open_session(&ctx, &user, &parts.headers).await?;
             cookies::store(&mut res, &SignIn::cookie_deleted(cookies::secure(&ctx)))?;
             Ok(res)
@@ -346,6 +345,10 @@ async fn code_submit(
                 tell_of_failures(&ctx, &user, &parts.headers).await?;
             }
             tracing::info!("sign-in code tries spent");
+            to_password(&ctx)
+        }
+        Checked::Gone => {
+            tracing::info!("sign-in closed before its code was checked");
             to_password(&ctx)
         }
     }
