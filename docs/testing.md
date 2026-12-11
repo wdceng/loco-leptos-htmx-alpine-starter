@@ -155,6 +155,8 @@ so the suite runs in about a second.
 - `tests/models/sessions.rs`: a session found by its secret alone, the
   row holding its SHA-256 and never the secret, a run-out one not found and
   swept, closing one or all of a user's.
+- `tests/models/sign_ins.rs`: a right code closes its sign-in, so a second
+  post of it opens nothing; a sign-in closed meanwhile counts no wrong try.
 - `tests/requests/home.rs`: a 200 with an HTML content type, a real document
   (doctype, `lang="en"`), the app name (`APP_NAME`), exactly one `<h1>`, the
   skip link and its target, the islands loader script, the wasm file it

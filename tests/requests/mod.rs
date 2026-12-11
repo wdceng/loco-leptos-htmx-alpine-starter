@@ -12,7 +12,7 @@ mod llms;
 mod login;
 mod mails;
 mod not_found;
-mod prepare_data;
+pub mod prepare_data;
 mod races;
 mod rate_limit;
 mod register;
