@@ -241,13 +241,14 @@ async fn a_picture_the_shrink_cant_better_goes_as_it_was_and_the_last_chosen_goe
             "window.__held = 0; window.__freed = 0;
              const button = document.querySelector(\"form[action='/account/avatar'] button[type=submit]\");
              // A change of state, not of the attribute: a second picture
-             // sets `disabled` again on a button already out of use.
-             let held = button.disabled;
+             // sets `aria-disabled` again on a button already out of use.
+             const out = () => button.getAttribute('aria-disabled') === 'true';
+             let held = out();
              new MutationObserver(() => {
-                 if (button.disabled === held) return;
-                 held = button.disabled;
+                 if (out() === held) return;
+                 held = out();
                  if (held) window.__held++; else window.__freed++;
-             }).observe(button, { attributes: true, attributeFilter: ['disabled'] });
+             }).observe(button, { attributes: true, attributeFilter: ['aria-disabled'] });
              window.__choose = (...files) => {
                  const field = document.getElementById('avatar');
                  for (const file of files) {
@@ -276,7 +277,8 @@ async fn a_picture_the_shrink_cant_better_goes_as_it_was_and_the_last_chosen_goe
         // busy look with it (style/tailwind.css).
         let done = |freed: u32| {
             format!(
-                "return window.__held === {freed} && window.__freed === {freed} && !{button}.disabled
+                "return window.__held === {freed} && window.__freed === {freed}
+                    && !{button}.hasAttribute('aria-disabled')
                     && !{button}.form.hasAttribute('data-shrinking')"
             )
         };
@@ -383,7 +385,7 @@ async fn two_forms_shrink_and_are_released_apart() {
                          choose(avatar, new File([small], 'small.jpg', { type: 'image/jpeg' }));
                          const marks = [form, avatar.form].map((held) => held.getAttribute('data-shrinking'));
                          return { marks, disabled: [button, avatar.form.querySelector('button[type=submit]')]
-                             .map((button) => button.disabled) };
+                             .map((button) => button.getAttribute('aria-disabled') === 'true') };
                      })",
             )
             .await?;
@@ -394,8 +396,8 @@ async fn two_forms_shrink_and_are_released_apart() {
              const large = second.querySelector('input').files[0];
              const small = avatar.files[0];
              return !second.hasAttribute('data-shrinking') && !avatar.form.hasAttribute('data-shrinking')
-                 && !second.querySelector('button').disabled
-                 && !avatar.form.querySelector('button[type=submit]').disabled
+                 && !second.querySelector('button').hasAttribute('aria-disabled')
+                 && !avatar.form.querySelector('button[type=submit]').hasAttribute('aria-disabled')
                  && !!large && large.name === 'large.jpg' && large.type === 'image/jpeg'
                  && !!small && small.name === 'small.jpg' && small.size === window.__small",
         )

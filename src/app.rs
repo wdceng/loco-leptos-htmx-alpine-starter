@@ -133,6 +133,7 @@ impl Hooks for App {
         ctx.shared_store.insert(rate_limit::AuthLimit(limit));
         let limit = rate_limit::code_bucket(&ctx)?;
         ctx.shared_store.insert(rate_limit::CodeLimit(limit));
+        ctx.shared_store.insert(rate_limit::mail_bucket(&ctx)?);
         // The login's dummy hash, built now so the first sign-in with an
         // unknown email doesn't take longer than the rest (src/hashing.rs).
         hashing::prepare();
@@ -171,8 +172,9 @@ impl Hooks for App {
     /// stack is applied in order and each middleware wraps what the router
     /// holds by then, fallback included, so files and misses get the
     /// security headers, request id, request log, timeout and panic
-    /// catching like routes. And `rate_limit`, inserted just outside
-    /// `remote_ip`. Later in the list is further out on the request path,
+    /// catching like routes. And `cross_site`, then `rate_limit`, inserted
+    /// just outside `remote_ip`. Later in the list is further out on the
+    /// request path,
     /// so the limiter runs inside `logger`, `request_id` and
     /// `secure_headers` (a 429 is logged with its request id and carries
     /// the security headers, which `tests/requests/rate_limit.rs` checks)
@@ -180,9 +182,9 @@ impl Hooks for App {
     /// request never has its body read; nothing of ours there can panic).
     /// Loco's `etag` only answers `If-None-Match` for a response that
     /// already carries an ETag: the files' own, which `ServeDir` sets and
-    /// answers itself. And `cross_site`, just inside `error_page`, so a
-    /// post another site's page sent gets the site's 403 page
-    /// (middleware/cross_site.rs).
+    /// answers itself. `cross_site` is inside the limiter, so a post another
+    /// site's page sent spends a token, and inside `error_page`, so it gets
+    /// the site's 403 page (middleware/cross_site.rs).
     fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
         let mut stack = default_middleware_stack(ctx);
         // Loco's `static` is replaced (its `static:` block in the config
@@ -195,13 +197,15 @@ impl Hooks for App {
         // Loco's time limit, with an upload's own (middleware/timeout.rs).
         stack.replace("timeout_request", Box::new(TimeLimit::from_context(ctx)));
         stack.insert(0, Box::new(controllers::not_found::Site::from_context(ctx)));
-        stack.insert_after("remote_ip", Box::new(RateLimit::from_context(ctx)));
+        // Both route layers: the limiter after the cross-site check, so
+        // outside it, and a refused cross-site post spends a token too.
+        stack.insert_after("remote_ip", Box::new(CrossSite));
+        stack.insert_after("cross_site", Box::new(RateLimit::from_context(ctx)));
         // After the timeout, so a 408 gets the page too; before
         // secure_headers and the logger, so the page gets their headers and
-        // its own log line (middleware/error_page.rs).
+        // its own log line (middleware/error_page.rs). Outside `cross_site`,
+        // so its 403 is the site's page.
         stack.insert_after("timeout_request", Box::new(ErrorPages::from_context(ctx)));
-        // Between the two: inside `error_page`, so its 403 is the site's page.
-        stack.insert_after("timeout_request", Box::new(CrossSite));
         stack
     }
 

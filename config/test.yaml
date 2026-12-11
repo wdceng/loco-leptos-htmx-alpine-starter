@@ -78,6 +78,10 @@ settings:
     second_step:
       per_second: 60
       burst: 10
+    # The site's mail bucket, production's numbers.
+    mail:
+      per_second: 60
+      burst: 100
   # The static files: off, the test environment serves none.
   file_rate_limit:
     enable: false

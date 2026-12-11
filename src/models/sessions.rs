@@ -43,7 +43,9 @@ pub enum NewPassword<'a> {
     /// Through the mailed link (`/reset`), its `token` as the link carries
     /// it, used up in the same write: every session ends.
     Set { token: &'a str },
-    /// On the account page, in session `kept`, which stays and is proven.
+    /// On the account page, in session `kept`, which stays and is proven;
+    /// set only while `kept` is open, so a reset or another browser's
+    /// change meanwhile, which closed it, wins.
     Changed { kept: i64 },
 }
 
@@ -91,8 +93,10 @@ impl Session {
     /// secret, for the cookie, and its row, proven and seen now. None when
     /// the account's password is no longer the one `user` was read with: a
     /// new password since the check ended every session, and this one must
-    /// not open after it. Sessions that ran out are swept on the way, so the
-    /// table never grows past what is live.
+    /// not open after it. The sign-in recorded in the same write
+    /// (`Event::SignedIn`, which starts the count of wrong tries again).
+    /// Sessions that ran out are swept on the way, so the table never grows
+    /// past what is live.
     ///
     /// # Errors
     /// The database refused the write.
@@ -125,8 +129,12 @@ impl Session {
         )
         .fetch_optional(&mut *tx)
         .await?;
+        let Some(session) = session else {
+            return Ok(None);
+        };
+        auth_events::record(&mut *tx, user.id, Event::SignedIn).await?;
         tx.commit().await?;
-        Ok(session.map(|session| (secret, session)))
+        Ok(Some((secret, session)))
     }
 
     /// The live session whose secret is `secret`; none for a secret without
@@ -318,12 +326,33 @@ impl Session {
         tx.commit().await
     }
 
+    /// The user's account deleted from session `kept`, only while it is
+    /// open: a reset or a new password meanwhile, which closed it, wins.
+    /// Its sessions, sign-ins and events go with the row (`ON DELETE
+    /// CASCADE`). False when nothing was deleted.
+    ///
+    /// # Errors
+    /// The database refused the write.
+    pub async fn delete_account(pool: &SqlitePool, user_id: i64, kept: i64) -> sqlx::Result<bool> {
+        let deleted = sqlx::query!(
+            "DELETE FROM users WHERE id = ?
+               AND EXISTS (SELECT 1 FROM sessions WHERE id = ? AND user_id = users.id)",
+            user_id,
+            kept,
+        )
+        .execute(pool)
+        .await?
+        .rows_affected();
+        Ok(deleted > 0)
+    }
+
     /// `password` as the user's new one, hashed first, then in one write
     /// with what it ends: any reset or magic link pending, every session
     /// whoever knew the old one had and every sign-in waiting for its code;
     /// the count of wrong codes starts again (src/models/auth_events.rs).
-    /// False when nothing was set: the link's token was used up meanwhile.
-    /// The one way a password is set, on every path.
+    /// False when nothing was set: the link's token was used up meanwhile,
+    /// or the kept session was closed meanwhile. The one way a password is
+    /// set, on every path.
     ///
     /// # Errors
     /// The hash failed, or the database refused the write.
@@ -348,19 +377,22 @@ impl Session {
         how: NewPassword<'_>,
     ) -> sqlx::Result<bool> {
         // The column keeps the token's digest (src/models/users.rs).
-        let token = match how {
-            NewPassword::Set { token } => Some(secret::digest(token)),
-            NewPassword::Changed { .. } => None,
+        let (token, kept) = match how {
+            NewPassword::Set { token } => (Some(secret::digest(token)), None),
+            NewPassword::Changed { kept } => (None, Some(kept)),
         };
         let mut tx = sql::write(pool).await?;
         let set = sqlx::query!(
             "UPDATE users SET password = ?, reset_token = NULL, reset_sent_at = NULL,
                magic_link_token = NULL, magic_link_expiration = NULL
-             WHERE id = ? AND (? IS NULL OR reset_token = ?)",
+             WHERE id = ? AND (? IS NULL OR reset_token = ?)
+               AND (? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE id = ? AND user_id = users.id))",
             hash,
             user_id,
             token,
             token,
+            kept,
+            kept,
         )
         .execute(&mut *tx)
         .await?
@@ -368,9 +400,9 @@ impl Session {
         if set == 0 {
             return Ok(false);
         }
-        let (kept, event) = match how {
-            NewPassword::Set { .. } => (None, Event::PasswordSet),
-            NewPassword::Changed { kept } => (Some(kept), Event::PasswordChanged),
+        let event = match how {
+            NewPassword::Set { .. } => Event::PasswordSet,
+            NewPassword::Changed { .. } => Event::PasswordChanged,
         };
         Self::close_ways_in(&mut tx, user_id, kept).await?;
         if let Some(kept) = kept {

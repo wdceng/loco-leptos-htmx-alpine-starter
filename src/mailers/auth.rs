@@ -2,9 +2,10 @@
 //
 // Loco's starter rendered these mails from Tera templates. Here the HTML part
 // is a Leptos component (views/mail.rs), checked at compile time and escaped
-// by Leptos; the subject and the text part are plain `format!`. Loco's
-// `deliver_now` sends the finished parts, after the answer in a task a stop
-// waits for (src/after.rs) where the workers run in the background.
+// by Leptos; the subject and the text part are plain `format!`. `send_now`
+// sends the finished parts through Loco's sender, after the answer in a task
+// a stop waits for (`after::answer_first`) where the workers run in the
+// background.
 
 use std::{future::Future, time::Duration};
 
@@ -47,6 +48,39 @@ async fn cut_after(limit: Duration, send: impl Future<Output = Result<()>>) -> R
         .map_err(|_| Error::Message(format!("mail not sent within {limit:?}")))?
 }
 
+/// `email` sent through the configured sender, its failure told by its kind
+/// and code alone: the SMTP server's answer in lettre's text can name the
+/// recipient. Not Loco's `deliver_now`, which logs that text itself.
+async fn send_now(ctx: &AppContext, email: &mailer::Email) -> Result<()> {
+    let Some(sender) = &ctx.mailer else {
+        return Err(Error::Message("no mail sender configured".to_string()));
+    };
+    sender.mail(email).await.map_err(scrubbed)
+}
+
+/// A send's error with no address in it ([`send_now`]).
+fn scrubbed(e: Error) -> Error {
+    match e {
+        Error::Smtp(e) => {
+            let kind = if e.is_permanent() {
+                "permanent"
+            } else if e.is_transient() {
+                "transient"
+            } else if e.is_timeout() {
+                "timeout"
+            } else {
+                "connection"
+            };
+            let code = e
+                .status()
+                .map_or_else(|| "none".to_string(), |c| c.to_string());
+            Error::Message(format!("smtp: {kind}, code {code}"))
+        }
+        Error::EmailSender(_) => Error::Message("the mail could not be built".to_string()),
+        other => other,
+    }
+}
+
 pub struct AuthMailer {}
 impl Mailer for AuthMailer {}
 impl AuthMailer {
@@ -85,19 +119,14 @@ impl AuthMailer {
             html: mail::document(body),
             ..Default::default()
         };
-        match ctx.config.workers.mode {
-            WorkerMode::ForegroundBlocking => within(Self::deliver_now(ctx, &email)).await,
-            WorkerMode::BackgroundAsync => {
-                let ctx = ctx.clone();
-                after::spawn(async move {
-                    if let Err(e) = within(Self::deliver_now(&ctx, &email)).await {
-                        tracing::warn!(error = %e, "auth mailer: a mail was not sent");
-                    }
-                });
-                Ok(())
-            }
-            WorkerMode::BackgroundQueue => Self::mail(ctx, &email).await,
+        if matches!(ctx.config.workers.mode, WorkerMode::BackgroundQueue) {
+            return Self::mail(ctx, &email).await;
         }
+        let owned = ctx.clone();
+        after::answer_first(ctx, "auth mailer: a mail was not sent", async move {
+            within(send_now(&owned, &email)).await
+        })
+        .await
     }
 
     /// Sending welcome email the the given user, with the verification
@@ -117,14 +146,13 @@ impl AuthMailer {
         Self::send(
             ctx,
             user,
-            // Never the name: whoever registers types it, the mail goes to
-            // any address they give, and a subject is what an inbox shows.
+            // Never the name: whoever registers types it, and the mail goes
+            // to any address they give.
             format!("Welcome to {APP_NAME}"),
             format!(
-                "Welcome {}. Verify your address with the link below, then sign in:\n\n{link}\n\nIf you didn't sign up, please ignore this email.\n",
-                user.name
+                "Welcome. Verify your address with the link below, then sign in:\n\n{link}\n\nIf you didn't sign up, please ignore this email.\n"
             ),
-            view! { <WelcomeMail name=user.name.clone() verify_link=link.clone() /> },
+            view! { <WelcomeMail verify_link=link.clone() /> },
         )
         .await
     }
@@ -156,7 +184,7 @@ impl AuthMailer {
             user,
             "Your reset password link".to_string(),
             format!("Reset your password with this link:\n\n{link}\n"),
-            view! { <ForgotPasswordMail name=user.name.clone() reset_link=link.clone() /> },
+            view! { <ForgotPasswordMail reset_link=link.clone() /> },
         )
         .await
     }

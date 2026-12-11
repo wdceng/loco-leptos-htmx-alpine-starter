@@ -438,9 +438,10 @@ main `.js`/`.wasm` kept their old names after the loader's name was
 written into them ([#690](https://github.com/leptos-rs/cargo-leptos/issues/690)),
 and the loader's imports came out in random order, new names on every
 build ([wasm-split #79](https://github.com/WorldSEnder/wasm-split-prototype/issues/79)).
-The watch loop doesn't hash, so they showed only in release builds. CI
-checks that two hashed builds give the same names and that the main
-script names a loader that exists.
+The watch loop doesn't hash, so they showed only in release builds.
+`.github/workflows/ci.yaml` checks that two hashed builds give the same
+names and that the main script names a loader that exists; GitHub
+Actions is off here, so nothing runs that check today.
 
 ## Environments
 

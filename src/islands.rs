@@ -327,6 +327,11 @@ pub fn Navigation() -> impl IntoView {
     // move pushes the next one; not while a page is being brought back.
     // A failed move's line goes as the next one starts.
     let leaving = window_event_listener_untyped("htmx:before:request", |ev| {
+        // A form whose picture still shrinks sends nothing (shrink.rs).
+        if shrink::holds(&htmx_ctx(&ev)) {
+            ev.prevent_default();
+            return;
+        }
         waiting::asked(&htmx_ctx(&ev));
         if RESTORING.with_borrow(Option::is_none) {
             keep_scroll();
@@ -334,6 +339,11 @@ pub fn Navigation() -> impl IntoView {
     });
     let scrolled = window_event_listener_untyped("scroll", |_| {
         with_jobs(|jobs| jobs.rest.after(SCROLL_REST));
+    });
+    // Back or Forward has made another entry the current one: the page
+    // left's scroll, still waiting to be kept, would be written into it.
+    let traversed = window_event_listener_untyped("popstate", |_| {
+        with_jobs(|jobs| jobs.rest.cancel());
     });
     // Only the app's own page goes into the region: an answer from in
     // front of the app (a gateway's page) names no build and has no
@@ -400,6 +410,7 @@ pub fn Navigation() -> impl IntoView {
         restoring.remove();
         leaving.remove();
         scrolled.remove();
+        traversed.remove();
         unfocused.remove();
         started.remove();
         ended.remove();

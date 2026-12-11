@@ -15,10 +15,11 @@
 //! it.
 //!
 //! While it works the form is marked `data-shrinking` with its run's
-//! number and its buttons are out of use, so neither a click nor a key can
-//! send the large one; they show the one busy look (`busy:`,
-//! style/tailwind.css), never a look of their own. `disabled` drops a
-//! button's name from a post, but nothing is posted while the mark stands.
+//! number and its buttons are `aria-disabled`, kept in the Tab order (a
+//! `disabled` one drops out, and a Tab skipped to the next form's "Sign
+//! out"); htmx's request from the marked form is called off (`holds`), so
+//! neither a click nor a key can send the large one. They show the one
+//! busy look (`busy:`, style/tailwind.css), never a look of their own.
 //! The latest run on a form releases it; an earlier one, or one on a form a
 //! move took off the page, touches no other form. As an islands app on this
 //! stack shrinks its photos, its crop left out.
@@ -33,11 +34,17 @@ const QUALITIES: [f64; 4] = [0.9, 0.85, 0.8, 0.75];
 const MARK: &str = "data-shrinking";
 
 #[cfg(feature = "hydrate")]
-pub(super) use browser::chosen;
+pub(super) use browser::{chosen, holds};
 
 /// The server compiles the island too, but never runs a browser's change.
 #[cfg(not(feature = "hydrate"))]
 pub(super) fn chosen(_field: web_sys::HtmlInputElement) {}
+
+/// As [`chosen`]: no request is ever held on the server.
+#[cfg(not(feature = "hydrate"))]
+pub(super) fn holds(_ctx: &leptos::wasm_bindgen::JsValue) -> bool {
+    false
+}
 
 #[cfg(feature = "hydrate")]
 mod browser {
@@ -49,7 +56,7 @@ mod browser {
         wasm_bindgen::{JsCast, JsValue},
     };
     use wasm_bindgen_futures::JsFuture;
-    use web_sys::js_sys::{Array, Promise};
+    use web_sys::js_sys::{Array, Promise, Reflect};
 
     use super::{MARK, QUALITIES, fit, jpeg_name};
 
@@ -88,8 +95,8 @@ mod browser {
         });
     }
 
-    /// `form` held by run `turn`: marked, its buttons out of use; or, with
-    /// none, released.
+    /// `form` held by run `turn`: marked, its buttons `aria-disabled`; or,
+    /// with none, released.
     fn hold(form: &web_sys::HtmlFormElement, turn: Option<&str>) {
         let _ = match turn {
             Some(turn) => form.set_attribute(MARK, turn),
@@ -101,11 +108,24 @@ mod browser {
         for at in 0..buttons.length() {
             if let Some(button) = buttons
                 .item(at)
-                .and_then(|node| node.dyn_into::<web_sys::HtmlButtonElement>().ok())
+                .and_then(|node| node.dyn_into::<web_sys::Element>().ok())
             {
-                button.set_disabled(turn.is_some());
+                let _ = match turn {
+                    Some(_) => button.set_attribute("aria-disabled", "true"),
+                    None => button.remove_attribute("aria-disabled"),
+                };
             }
         }
+    }
+
+    /// Whether htmx's request `ctx` comes from a form a picture of which
+    /// still shrinks: then it is called off.
+    pub fn holds(ctx: &JsValue) -> bool {
+        Reflect::get(ctx, &JsValue::from_str("sourceElement"))
+            .ok()
+            .and_then(|source| source.dyn_into::<web_sys::Element>().ok())
+            .and_then(|source| source.closest(&format!("form[{MARK}]")).ok().flatten())
+            .is_some()
     }
 
     /// What to send in `file`'s place: the picture at most `side` long

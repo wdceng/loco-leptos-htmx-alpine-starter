@@ -23,7 +23,8 @@
 //! the auth forms' stricter one (`settings.rate_limit.auth`), built in
 //! `after_context` and attached to each auth form's POST alone
 //! ([`auth_limited`]); the second step's code has its own,
-//! [`code_bucket`] ([`code_limited`]).
+//! [`code_bucket`] ([`code_limited`]). The mails to unverified addresses
+//! have one bucket for the whole site, [`MailLimit`] ([`mail_allowed`]).
 //!
 //! An answer let through carries no `x-ratelimit-*` header: a bot would
 //! read its tries left from it and pace itself just under the limit (the
@@ -32,6 +33,7 @@
 
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    num::NonZeroU32,
     sync::Arc,
     time::Duration,
 };
@@ -44,7 +46,7 @@ use axum::{
     response::{Html, IntoResponse},
     routing::MethodRouter,
 };
-use governor::middleware::NoOpMiddleware;
+use governor::{DefaultDirectRateLimiter, Quota, RateLimiter, middleware::NoOpMiddleware};
 use loco_rs::{
     Error, Result,
     app::AppContext,
@@ -338,6 +340,51 @@ pub struct AuthLimit(pub Option<Bucket>);
 /// [`AuthLimit`].
 #[derive(Clone)]
 pub struct CodeLimit(pub Option<Bucket>);
+
+/// The site's one mail bucket (`settings.rate_limit.mail`), not a
+/// visitor's: built in `after_context`, parked in the shared store, spent
+/// by [`mail_allowed`]. `None` when the limiter is off.
+#[derive(Clone)]
+pub struct MailLimit(pub Option<Arc<DefaultDirectRateLimiter>>);
+
+/// [`MailLimit`] from the settings.
+///
+/// # Errors
+/// The settings are missing from the shared store, or the numbers are 0.
+pub fn mail_bucket(ctx: &AppContext) -> Result<MailLimit> {
+    let limits = stored::<Settings>(ctx)?.rate_limit;
+    if !limits.enable {
+        return Ok(MailLimit(None));
+    }
+    let burst = NonZeroU32::new(limits.mail.burst)
+        .ok_or_else(|| Error::Message("rate_limit.mail: the burst must be above 0".into()))?;
+    let quota = Quota::with_period(Duration::from_secs(limits.mail.per_second))
+        .ok_or_else(|| Error::Message("rate_limit.mail: the interval must be above 0".into()))?
+        .allow_burst(burst);
+    Ok(MailLimit(Some(Arc::new(RateLimiter::direct(quota)))))
+}
+
+/// Whether a mail to an address nobody verified may go now: a token spent
+/// from the site's mail bucket ([`MailLimit`]). Past it, false and logged;
+/// the limiter off, true. The bucket missing from the store cannot happen
+/// after `after_context`; the branch that says so lets the mail go.
+#[must_use]
+pub fn mail_allowed(ctx: &AppContext) -> bool {
+    match stored::<MailLimit>(ctx) {
+        Ok(MailLimit(Some(bucket))) => {
+            let allowed = bucket.check().is_ok();
+            if !allowed {
+                tracing::warn!("rate limit: the site's mail bucket is empty, a mail not sent");
+            }
+            allowed
+        }
+        Ok(MailLimit(None)) => true,
+        Err(e) => {
+            tracing::error!(error = %e, "rate limit: no mail bucket, a mail let through");
+            true
+        }
+    }
+}
 
 /// A code's post under the code's bucket ([`CodeLimit`]), when the limiter
 /// is on: the code typed and a new code asked for. As [`auth_limited`].

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE users SET reset_token = ?, reset_sent_at = ?\n                 WHERE id = ? AND (reset_sent_at IS NULL\n                   OR unixepoch(reset_sent_at, 'subsec') <= unixepoch(?, 'subsec'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "efb9e5fcb428248e35f9ef22a81a2d93fafd87147b145e5f2d82a9b3eb0303ec"
+}

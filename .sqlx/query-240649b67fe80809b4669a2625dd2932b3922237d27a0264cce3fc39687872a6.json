@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE users SET email_verification_token = ?, email_verification_sent_at = ?\n                 WHERE id = ? AND (email_verification_sent_at IS NULL\n                   OR unixepoch(email_verification_sent_at, 'subsec') <= unixepoch(?, 'subsec'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "240649b67fe80809b4669a2625dd2932b3922237d27a0264cce3fc39687872a6"
+}

@@ -8,7 +8,7 @@ use serial_test::serial;
 
 use super::{
     html::assert_field_refused,
-    mails::{assert_from_the_configured_sender, html_part, mailed_token, subject},
+    mails::{assert_from_the_configured_sender, html_part, mailed_token, subject, unfolded},
     prepare_data::{CSP, signs_in, without_nonce},
 };
 
@@ -284,13 +284,13 @@ async fn a_decomposed_name_and_address_are_stored_composed() {
 }
 
 /// The name is typed by whoever signs up, and the welcome mail goes to any
-/// address they give: markup in it arrives as text, and the subject is the
-/// app's, never the name.
+/// address they give, verified by nobody yet: the name is in no part of it,
+/// and the subject is the app's.
 #[tokio::test]
 #[serial]
-async fn the_welcome_mail_shows_the_name_as_text_and_leaves_it_out_of_the_subject() {
+async fn the_welcome_mail_leaves_the_typed_name_out() {
     request::<App, _, _>(|request, ctx| async move {
-        let name = "<b>Ana</b> <a href=\"https://evil.example\">click</a>";
+        let name = "Ana Visit-evil-example";
         let res = request
             .post("/register")
             .form(&sign_up(name, "ana@example.com", "12341234"))
@@ -303,13 +303,11 @@ async fn the_welcome_mail_shows_the_name_as_text_and_leaves_it_out_of_the_subjec
             subject(&mails[0]),
             format!("Subject: Welcome to {APP_NAME}")
         );
-        let html = html_part(&mails[0]);
-        assert!(
-            html.contains("&lt;b&gt;Ana&lt;&#x2F;b&gt;") || html.contains("&lt;b&gt;Ana&lt;/b&gt;"),
-            "the markup is shown as text:\n{html}"
-        );
-        for raw in ["<b>Ana", "<a href=\"https://evil.example\""] {
-            assert!(!html.contains(raw), "raw `{raw}` in the HTML part:\n{html}");
+        for part in [unfolded(&mails[0]), html_part(&mails[0])] {
+            assert!(
+                !part.contains("Visit-evil-example"),
+                "the name in the mail:\n{part}"
+            );
         }
     })
     .await;

@@ -20,6 +20,7 @@ use chrono::Utc;
 use loco_rs::prelude::*;
 
 use crate::{
+    after,
     controllers::{account, login},
     cookies,
     hashing::Password,
@@ -73,44 +74,66 @@ impl Signed {
     /// computer guesses no faster, and at the
     /// [`auth_events::FREE_TRIES`]th wrong try in a row the person is
     /// mailed, the browser named. Right, the session is proven from now
-    /// (`Session::prove`).
+    /// (`Session::prove`). The try, the check and what it decides run in a
+    /// task of their own (src/after.rs): a request dropped mid-check never
+    /// leaves a right password counted wrong.
     ///
     /// # Errors
-    /// The database refused the write, or the mail could not be sent.
+    /// The database refused the write, the mail could not be sent, or the
+    /// task was lost.
     pub async fn confirm_password(
         &mut self,
         ctx: &AppContext,
         headers: &HeaderMap,
-        typed: &Password,
+        typed: Password,
     ) -> Result<Confirmed> {
-        let pool = sql::pool(ctx);
-        let (id, failures) = match auth_events::password_try(pool, self.user.id)
-            .await
-            .map_err(Error::wrap)?
-        {
-            PasswordTry::Waiting(seconds) => return Ok(Confirmed::Waiting(seconds)),
-            PasswordTry::Counted { id, failures } => (id, failures),
-        };
-        if self.user.verify_password(typed).await {
-            auth_events::password_right(pool, id)
+        let (ctx, user) = (ctx.clone(), self.user.clone());
+        let (session, browser) = (self.session.id, label_of(headers));
+        let confirmed =
+            after::spawn(async move { check(&ctx, &user, session, &typed, &browser).await })
                 .await
-                .map_err(Error::wrap)?;
-            Session::prove(pool, self.session.id)
-                .await
-                .map_err(Error::wrap)?;
+                .map_err(|e| Error::Message(format!("signed: a password check was lost: {e}")))??;
+        if confirmed == Confirmed::Right {
             self.session.proven_at = Utc::now();
-            return Ok(Confirmed::Right);
         }
-        if failures == auth_events::FREE_TRIES {
-            tracing::info!(
-                pid = self.user.pid.to_string(),
-                failures,
-                "wrong passwords asked again, the person told"
-            );
-            AuthMailer::password_failures(ctx, &self.user, failures, &label_of(headers)).await?;
-        }
-        Ok(Confirmed::Wrong)
+        Ok(confirmed)
     }
+}
+
+/// [`Signed::confirm_password`]'s work: the try counted, the password
+/// checked, then the try taken back and the session proven, or the person
+/// mailed at the [`auth_events::FREE_TRIES`]th wrong one.
+async fn check(
+    ctx: &AppContext,
+    user: &users::Model,
+    session: i64,
+    typed: &Password,
+    browser: &str,
+) -> Result<Confirmed> {
+    let pool = sql::pool(ctx);
+    let (id, failures) = match auth_events::password_try(pool, user.id)
+        .await
+        .map_err(Error::wrap)?
+    {
+        PasswordTry::Waiting(seconds) => return Ok(Confirmed::Waiting(seconds)),
+        PasswordTry::Counted { id, failures } => (id, failures),
+    };
+    if user.verify_password(typed).await {
+        auth_events::password_right(pool, id)
+            .await
+            .map_err(Error::wrap)?;
+        Session::prove(pool, session).await.map_err(Error::wrap)?;
+        return Ok(Confirmed::Right);
+    }
+    if failures == auth_events::FREE_TRIES {
+        tracing::info!(
+            pid = user.pid.to_string(),
+            failures,
+            "wrong passwords asked again, the person told"
+        );
+        AuthMailer::password_failures(ctx, user, failures, browser).await?;
+    }
+    Ok(Confirmed::Wrong)
 }
 
 /// The user `headers`' cookie signs in, if any: a live session
