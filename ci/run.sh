@@ -15,9 +15,12 @@
 #                               branch changed a browser path (red where
 #                               it has none), else none
 #   --carried-from <hash> <why> no tests run: the suite's line carried
-#                               from an ancestor marked green by a run of
-#                               its own (never a carry), and why; the
-#                               advisories audited
+#                               from an earlier hash marked green by a run
+#                               of its own (never a carry), its ancestor,
+#                               with only docs and tests changed since
+#                               (ci/lib.sh's ci_carry_paths), onto a hash
+#                               no run marked red, and why; the advisories
+#                               audited
 #
 # The lane and the app's folder are ci/lib.sh's values; a project with
 # neither refuses its flag. One run a checkout at a time, the next waiting
@@ -27,7 +30,10 @@
 # whatever the one before found,
 # its output kept in target/ci/<hash>/ and its line in the results log
 # (ci/lib.sh). A run, or a carry, marks the hash's verdict on it last
-# (`git notes --ref=ci`), which ci/merge.sh reads. Every start that fails
+# (`git notes --ref=ci`), which ci/merge.sh reads: the lines of every run
+# at the hash, a rerun of a part and filter in place of its earlier line;
+# red while one is red, waiting while a browser change's lane note's
+# filter has not run. Every start that fails
 # (the wrong Mac, a tool missing, the lock, the checkout with changes, the
 # fetch or the checkout, npm ci) is one red `run` line, no mark, and
 # nothing after it. CI_LOCK_POLL is the seconds between two looks at the
@@ -99,19 +105,31 @@ refused() {
 
 on_run_mac || refused "on $where, the runs are on $ci_run_mac (ci/lib.sh)"
 
-# The hash's verdict marked on it, `<verdict>: <what>` then the run's
-# lines; a later run's mark takes its place.
+# The run lines the hash's mark keeps: an earlier run's, this run's taking
+# the place of one of the same part and filter (`latest_lines`), so a
+# later run of another filter never hides an earlier one's failure; an
+# earlier "its lane not run" gone once this run ran a lane.
+lane_not_run='a browser change, its lane not run'
+kept_lines() {
+  {
+    git notes --ref=ci show "$hash" 2>/dev/null | sed '1,/^$/d' |
+      awk -v lane="$lane" -v gone=" red: $lane_not_run" 'lane == "none" || !index($0, gone)' || true
+    printf '%s' "$ci_said"
+  } | latest_lines
+}
+
+# The hash's verdict marked on it, `<verdict>: <what>` then the lines
+# that gave it.
 mark() {
-  if ! printf '%s\n\n%s' "$1" "$ci_said" |
+  if ! printf '%s\n\n%s\n' "$1" "$2" |
     git -c user.name=ci/run.sh -c user.email=ci@localhost notes --ref=ci add -f -F - "$hash" >/dev/null 2>&1; then
     echo "ci/run.sh: the verdict not marked on $hash" >&2
     exit 1
   fi
 }
 
-# A carried line: only from a hash a run of its own marked green, never
-# over a red mark; its ancestry and the advisories checked once the hash
-# is checked out (below).
+# A carried line: only from a hash a run of its own marked green; the
+# line and the advisories once the hash is checked out (below).
 if [[ -n $from ]]; then
   if ! carried=$(git rev-parse -q --verify --short=8 "$from^{commit}"); then
     echo "ci/run.sh: $from is not in $root" >&2
@@ -128,12 +146,27 @@ if [[ -n $from ]]; then
       exit 1
       ;;
   esac
+  # Only to a later commit, never over a run's own failure, and only
+  # where nothing but docs and tests changed since (ci/lib.sh's
+  # ci_carry_paths).
+  if ! git merge-base --is-ancestor "$carried" "$hash"; then
+    echo "ci/run.sh: $carried is not an ancestor of $hash: nothing to carry" >&2
+    exit 1
+  fi
   case $(verdict_of "$hash") in
     red:*)
       echo "ci/run.sh: $hash is marked red: a carry never covers it" >&2
       exit 1
       ;;
   esac
+  # The globs read as words, never matched against this folder's files.
+  read -r -a carry_globs <<<"$ci_carry_paths"
+  # Both sides of a rename: a file moved into docs/ leaves its old path.
+  outside=$(git diff --no-renames --name-only "$carried" "$hash" | not_matching "${carry_globs[@]}" | paste -sd' ' -)
+  if [[ -n $outside ]]; then
+    echo "ci/run.sh: $hash changes more than docs and tests since $carried: $outside" >&2
+    exit 1
+  fi
 fi
 
 missing=()
@@ -197,19 +230,15 @@ kept() {
   echo "$out_dir/$1.txt"
 }
 
-# A carry: the suite's line from a hash this one comes from, the
-# advisories audited afresh here, as at every hash.
+# A carry: the suite's line from the hash checked above, the advisories
+# audited afresh here, as at every hash.
 if [[ -n $from ]]; then
-  if ! git merge-base --is-ancestor "$carried" "$hash"; then
-    echo "ci/run.sh: $carried is not an ancestor of $hash: nothing to carry" >&2
-    exit 1
-  fi
   line suite carried "from $carried, $why"
   advisories "$(kept advisories)"
   if ((red)); then
-    mark "red: advisories, carried from $carried, $why"
+    mark "red: advisories, carried from $carried, $why" "$(kept_lines)"
   else
-    mark "green: carried from $carried, $why"
+    mark "green: carried from $carried, $why" "$(kept_lines)"
   fi
   exit "$red"
 fi
@@ -302,9 +331,9 @@ advisories "$(kept advisories)"
 if [[ $lane == none ]] && browser_changed; then
   git fetch -q origin "+refs/notes/ci-lane:refs/notes/ci-lane" 2>/dev/null || true
   lane=$(git notes --ref=ci-lane show "$hash" 2>/dev/null | head -1 || true)
-  if [[ -z $lane ]]; then
+  if [[ -z $lane || $lane == none ]]; then
     lane=none
-    line "$ci_lane" red "a browser change, its lane not run: name its tests, git notes --ref=ci-lane add -m '<part of a test's name>' $hash"
+    line "$ci_lane" red "$lane_not_run: name its tests, git notes --ref=ci-lane add -m '<part of a test's name>' $hash"
   fi
 fi
 
@@ -330,7 +359,35 @@ if [[ $lane != none ]]; then
   done <<<"$lanes"
 fi
 
-# The verdict, and the runs that gave it, marked on the hash.
-ran=$(awk 'NF { print $5 }' <<<"$ci_said" | paste -sd, - | sed 's/,/, /g')
-if ((red)); then mark "red: $ran"; else mark "green: $ran"; fi
+# The filter a browser change's lane note names, where no kept line ran
+# it yet (a run by hand of another filter came first); nothing otherwise.
+waiting_for() {
+  local wanted
+  browser_changed || return 0
+  git fetch -q origin "+refs/notes/ci-lane:refs/notes/ci-lane" 2>/dev/null || true
+  wanted=$(git notes --ref=ci-lane show "$hash" 2>/dev/null | head -1 || true)
+  [[ -n $wanted && $wanted != none ]] || return 0
+  awk -v want="$wanted" "$ci_filter_of"' NF {
+      filter = filter_of($0)
+      if (want == "all" && filter == "" && $5 !~ /^(suite|lint|app|advisories)$/) found = 1
+      if (want != "all" && filter == want) found = 1
+    }
+    END { exit !found }' <<<"$1" || echo "$wanted"
+}
+
+# The verdict, and the runs that gave it, marked on the hash: red while a
+# kept line is red, waiting while the lane note's filter has not run.
+lines=$(kept_lines)
+ran=$(awk "$ci_filter_of"' NF {
+    filter = filter_of($0)
+    print $5 (filter == "" ? "" : " (" filter ")")
+  }' <<<"$lines" | paste -sd, - | sed 's/,/, /g')
+pending=$(waiting_for "$lines")
+if awk '$7 == "red:" { found = 1 } END { exit !found }' <<<"$lines"; then
+  mark "red: $ran" "$lines"
+elif [[ -n $pending ]]; then
+  mark "waiting: $ran; the lane note's filter $pending not run" "$lines"
+else
+  mark "green: $ran" "$lines"
+fi
 exit "$red"

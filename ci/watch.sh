@@ -7,7 +7,9 @@
 #
 # Each pass fetches origin and starts ci/run.sh, from the hash's own copy,
 # on the oldest tip of a task's branch (e<N>t<M>…) or the instruction
-# files' (claude-…) that has no verdict, that main does not hold, and that
+# files' (claude-…) that has no verdict, or one waiting for its lane
+# note's filter (a run by hand of another filter came first), that main
+# does not hold, and that
 # this watcher never started (target/ci/watch-tried.txt, so a start that
 # fails is not tried again every pass). One run a pass, its output in
 # target/ci/watch-<hash>.txt; none while a run holds the checkout's lock,
@@ -61,7 +63,10 @@ while read -r full ref; do
   branch=${ref#refs/remotes/origin/}
   [[ $branch =~ ^e[0-9]+t[0-9]+ || $branch =~ ^claude- ]] || continue
   hash=$(git rev-parse --short=8 "$full")
-  [[ -z $(verdict_of "$hash") ]] || continue
+  case $(verdict_of "$hash") in
+    "" | waiting:*) ;;
+    *) continue ;;
+  esac
   ! git merge-base --is-ancestor "$full" "origin/$ci_main" || continue
   ! grep -qx "$hash" "$tried" || continue
   echo "$hash" >>"$tried"

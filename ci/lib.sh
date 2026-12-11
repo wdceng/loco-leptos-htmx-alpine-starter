@@ -68,6 +68,10 @@ ci_migrations=migration/src
 ci_browser_paths='src/islands.rs src/islands/* src/views/* src/render.rs public/* style/* e2e/*'
 # shellcheck disable=SC2034 # read by ci/watch.sh
 ci_battery=wait
+# What a commit may change and still carry an earlier run's verdict
+# (`--carried-from`): docs and tests, globs.
+# shellcheck disable=SC2034 # read by ci/run.sh
+ci_carry_paths='*.md docs/* tests/* e2e/tests/* .claude/*'
 
 # The date and time a line opens with.
 stamp() {
@@ -162,8 +166,34 @@ any_matches() {
   return 1
 }
 
+# The paths from stdin, one a line, that match none of the globs given.
+not_matching() {
+  local file
+  while read -r file; do
+    [[ -z $file ]] || any_matches "$@" <<<"$file" || echo "$file"
+  done
+}
+
+# The awk function that reads a run line's lane filter (`; filter <word>`,
+# ci/run.sh's lane line), "" where it names none: the one parse of it.
+ci_filter_of='function filter_of(line) { return match(line, /; filter [^ ;]+/) ? substr(line, RSTART + 9, RLENGTH - 9) : "" }'
+
+# A mark's run lines from stdin, an earlier run's first, each run kept by
+# its part and its filter (`; filter <words>`): a later line of the same
+# part and filter takes the earlier one's place, another filter's stays;
+# in the order each part and filter first ran.
+latest_lines() {
+  awk "$ci_filter_of"' NF {
+      key = $5 " " filter_of($0)
+      if (!(key in text)) order[++n] = key
+      text[key] = $0
+    }
+    END { for (i = 1; i <= n; i++) print text[order[i]] }'
+}
+
 # A hash's verdict, the first line of its mark (`git notes --ref=ci`, by
-# ci/run.sh): `green: …` or `red: …`; nothing where it has none.
+# ci/run.sh): `green: …`, `red: …`, or `waiting: …` where its lane note's
+# filter has not run; nothing where it has none.
 verdict_of() {
   git -C "$root" notes --ref=ci show "$1" 2>/dev/null | head -1 || true
 }

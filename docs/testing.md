@@ -360,7 +360,8 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 
 A commit of docs or tests alone after a run, its suite's line carried
 from that run's hash, its advisories audited, refused unless that run
-marked it green and the commit comes from it:
+marked it green and the commit comes from it, with docs and tests alone
+changed since:
 
 ```bash
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --carried-from <earlier hash> <why>
@@ -413,15 +414,21 @@ git notes --ref=ci-lane add -m 'swaps::' <hash>
   `boot.txt` is read from there, so judged anywhere else every lane
   reads "did not boot".
 - **The verdict is a mark on the hash,** a git note in the checkout
-  (`refs/notes/ci`): its first line `green: <runs>` or `red: <runs>`,
-  then the run's lines. A later run of the hash replaces it.
-  `ci/merge.sh` reads it, never the log.
-- **A commit that needs no run** (docs or the test scripts alone):
-  `--carried-from <hash> <why>` writes its `suite … carried:` line from
-  the earlier hash and marks the commit `green: carried from <hash>,
-  <why>`, its advisories audited afresh (red where they are); refused
-  unless that hash's own run marked it green and the commit comes from
-  it, never over a red mark (a carry of a carry is refused).
+  (`refs/notes/ci`): its first line `green: <runs>`, `red: <runs>` or
+  `waiting: <runs>; …`, then the lines of every run at the hash. A
+  rerun of a part and filter takes its earlier line's place; another
+  filter's line stays, so a later green run never hides a red one.
+  `waiting` is a browser change whose lane note's filter has not run
+  yet (a run by hand of another filter came first): the watcher runs it.
+  `ci/merge.sh` reads it, never the log, and merges `green` alone.
+- **A commit that needs no run** (docs or tests alone, `ci/lib.sh`'s
+  `ci_carry_paths`): `--carried-from <hash> <why>` writes its
+  `suite … carried:` line from the earlier hash and marks the commit
+  `green: carried from <hash>, <why>`, its advisories audited afresh
+  (red where they are). Refused unless that hash's own run marked it
+  green (a carry of a carry is refused), it is the commit's ancestor,
+  nothing outside `ci_carry_paths` changed since, and no run marked the
+  commit red.
 - **A TERM or Ctrl-C stops the run's step first,** then the lock goes;
   the hash is left unmarked (exit 130).
 - **A failed start is one red `run` line,** `did not run:` and why, no
@@ -434,8 +441,9 @@ git notes --ref=ci-lane add -m 'swaps::' <hash>
 A push starts its run: `ci/watch.sh`, main's copy, every 2 minutes
 under launchd on the run Mac (`ci/watch.plist`). Each pass fetches
 origin in the checkout and starts `ci/run.sh`, the hash's own copy, on
-the oldest task tip (`e<N>t<M>…`, `claude-<words>`) with no mark that
-`main` doesn't hold, then ends. It never merges.
+the oldest task tip (`e<N>t<M>…`, `claude-<words>`) with no mark, or one
+`waiting` for its lane note's filter, that `main` doesn't hold, then
+ends. It never merges.
 
 Install it on the run Mac, from the project's repo:
 
@@ -632,8 +640,9 @@ view whose Alpine no page there renders fails it too. It needs `npm ci`.
 `tests/scripts.rs`, in the suite: `e2e/run.sh`'s refusal of a lane it
 doesn't know, a full run's two halves each bar whole, a lane's summary,
 an emulator's crash, `e2e/full.sh`'s lines to the results log, and
-`ci/run.sh`'s runs at a hash, green and red, their marks, its failed
-starts, its lock, its flags, a carried line and a browser change's lane,
+`ci/run.sh`'s runs at a hash, green and red, their marks kept across
+runs and `waiting`, its failed starts, its lock, its flags, a carried
+line and its refusals, and a browser change's lane,
 with cargo and npm stand-ins, `ci/watch.sh`'s passes and its launchd
 job, `ci/merge.sh`'s refusals and merges in scratch repos,
 `ci/prepare.sh`'s copy of a database with its WAL,
