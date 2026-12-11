@@ -359,7 +359,8 @@ cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:c
 ```
 
 A commit of docs or tests alone after a run, its suite's line carried
-from that run's hash, refused unless that run marked it green:
+from that run's hash, its advisories audited, refused unless that run
+marked it green and the commit comes from it:
 
 ```bash
 cd ~/Developer/<project>-ci && git fetch -q origin <branch> && git show <hash>:ci/run.sh > /tmp/<project>-run-<hash>.sh && bash /tmp/<project>-run-<hash>.sh <hash> <branch> --carried-from <earlier hash> <why>
@@ -418,8 +419,11 @@ git notes --ref=ci-lane add -m 'swaps::' <hash>
 - **A commit that needs no run** (docs or the test scripts alone):
   `--carried-from <hash> <why>` writes its `suite … carried:` line from
   the earlier hash and marks the commit `green: carried from <hash>,
-  <why>`; refused unless that hash's own run marked it green (a carry of
-  a carry is refused).
+  <why>`, its advisories audited afresh (red where they are); refused
+  unless that hash's own run marked it green and the commit comes from
+  it, never over a red mark (a carry of a carry is refused).
+- **A TERM or Ctrl-C stops the run's step first,** then the lock goes;
+  the hash is left unmarked (exit 130).
 - **A failed start is one red `run` line,** `did not run:` and why, no
   mark, and nothing after it: another Mac, a tool not on the PATH (over
   ssh, `bash -lc` gives the login PATH), the lock that cannot be made,
@@ -489,9 +493,10 @@ ci/merge.sh <hash> <source-branch> main
   a repo; where it is `''` (the checkout's origin is this repo), this
   repo's own `main` fast-forwarded, in the folder that has it checked
   out if one does and is clean. One that can't move is said.
-- **Then the source branch goes:** on the remote, in `ci_run_origin`
+- **Then the source branch goes:** on the remote and in `ci_run_origin`
   where that names a repo (its next fetch would bring it back to the
-  checkout; deleted only at the merged tip), here, and in the run Mac's
+  checkout), each only at the merged tip, a commit pushed after it
+  kept; here, and in the run Mac's
   checkout; the worktree removed. A step that fails is said and the
   rest goes on. A branch checked out here stays, said.
 - **The values,** in `ci/lib.sh`'s block: the remote (`ci_remote`), the

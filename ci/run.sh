@@ -14,9 +14,10 @@
 #                               hash's ci-lane note's filter where the
 #                               branch changed a browser path (red where
 #                               it has none), else none
-#   --carried-from <hash> <why> no run: the suite's line carried from an
-#                               earlier hash marked green by a run of its
-#                               own (never a carry), and why
+#   --carried-from <hash> <why> no tests run: the suite's line carried
+#                               from an ancestor marked green by a run of
+#                               its own (never a carry), and why; the
+#                               advisories audited
 #
 # The lane and the app's folder are ci/lib.sh's values; a project with
 # neither refuses its flag. One run a checkout at a time, the next waiting
@@ -108,7 +109,9 @@ mark() {
   fi
 }
 
-# A carried line: only from a hash a run of its own marked green.
+# A carried line: only from a hash a run of its own marked green, never
+# over a red mark; its ancestry and the advisories checked once the hash
+# is checked out (below).
 if [[ -n $from ]]; then
   if ! carried=$(git rev-parse -q --verify --short=8 "$from^{commit}"); then
     echo "ci/run.sh: $from is not in $root" >&2
@@ -125,9 +128,12 @@ if [[ -n $from ]]; then
       exit 1
       ;;
   esac
-  line suite carried "from $carried, $why"
-  mark "green: carried from $carried, $why"
-  exit 0
+  case $(verdict_of "$hash") in
+    red:*)
+      echo "ci/run.sh: $hash is marked red: a carry never covers it" >&2
+      exit 1
+      ;;
+  esac
 fi
 
 missing=()
@@ -150,6 +156,35 @@ until /usr/bin/shlock -p $$ -f "$lock" 2>/dev/null; do
 done
 trap 'rm -f "$lock"' EXIT
 
+# A long step's command, waited on in the background, so a TERM or a
+# Ctrl-C reaches the trap at once: the command stopped and waited for
+# before the lock goes, never left running beside the next run; the hash
+# left unmarked.
+step=
+in_step() {
+  local status=0
+  "$@" &
+  step=$!
+  wait "$step" || status=$?
+  step=
+  return "$status"
+}
+stopped() {
+  if [[ -n $step ]]; then
+    kill -TERM "$step" 2>/dev/null || true
+    wait "$step" 2>/dev/null || true
+  fi
+  echo "ci/run.sh: stopped, $hash left unmarked" >&2
+  exit 130
+}
+trap stopped INT TERM
+
+# The app's tests in its folder, the shell replaced by cargo, so the step's
+# process is the one a TERM reaches.
+app_tests() {
+  cd "$ci_app" && exec cargo nextest run --no-fail-fast
+}
+
 git diff --quiet HEAD || refused "the checkout has changes; run in a checkout of its own"
 if ! git fetch -q origin "$branch" "$ci_main" || ! git checkout -q --force --detach "$hash"; then
   refused "the fetch or the checkout of $hash failed"
@@ -161,6 +196,23 @@ mkdir -p "$out_dir"
 kept() {
   echo "$out_dir/$1.txt"
 }
+
+# A carry: the suite's line from a hash this one comes from, the
+# advisories audited afresh here, as at every hash.
+if [[ -n $from ]]; then
+  if ! git merge-base --is-ancestor "$carried" "$hash"; then
+    echo "ci/run.sh: $carried is not an ancestor of $hash: nothing to carry" >&2
+    exit 1
+  fi
+  line suite carried "from $carried, $why"
+  advisories "$(kept advisories)"
+  if ((red)); then
+    mark "red: advisories, carried from $carried, $why"
+  else
+    mark "green: carried from $carried, $why"
+  fi
+  exit "$red"
+fi
 
 # A nextest run's line from its output and exit: green where it ran tests,
 # none failed and it exited 0; a red one names the tests that failed.
@@ -213,17 +265,17 @@ browser_changed() {
 # The hash's own npm packages first: the suite reads them too (its Alpine
 # test), so a run never tests one hash with another's node_modules.
 out=$(kept npm)
-npm ci --no-audit --no-fund >"$out" 2>&1 || refused "npm ci failed ($out)"
+in_step npm ci --no-audit --no-fund >"$out" 2>&1 || refused "npm ci failed ($out)"
 
 out=$(kept suite)
 status=0
-TEST_DATABASE_URL=${TEST_DATABASE_URL:-"sqlite:///tmp/$name-test.sqlite?mode=rwc"} \
+in_step env TEST_DATABASE_URL="${TEST_DATABASE_URL:-"sqlite:///tmp/$name-test.sqlite?mode=rwc"}" \
   cargo nextest run --workspace >"$out" 2>&1 || status=$?
 tested suite "$out" "$status"
 
 out=$(kept lint)
 status=0
-npm run lint >"$out" 2>&1 || status=$?
+in_step npm run lint >"$out" 2>&1 || status=$?
 passed=$(sed -nE 's/^ℹ pass ([0-9]+)$/\1/p' "$out" | tail -1)
 failed=$(sed -nE 's/^ℹ fail ([0-9]+)$/\1/p' "$out" | tail -1)
 if ((status == 0)) && [[ -n $passed ]]; then
@@ -238,7 +290,7 @@ fi
 if app_changed; then
   out=$(kept app)
   status=0
-  (cd "$ci_app" && cargo nextest run --no-fail-fast) >"$out" 2>&1 || status=$?
+  in_step app_tests >"$out" 2>&1 || status=$?
   tested app "$out" "$status"
 fi
 
@@ -262,9 +314,9 @@ if [[ $lane != none ]]; then
   out=$(kept "$ci_lane")
   status=0
   if [[ $lane == all ]]; then
-    e2e/run.sh "$ci_lane" >"$out" 2>&1 || status=$?
+    in_step e2e/run.sh "$ci_lane" >"$out" 2>&1 || status=$?
   else
-    e2e/run.sh "$ci_lane" "$lane" >"$out" 2>&1 || status=$?
+    in_step e2e/run.sh "$ci_lane" "$lane" >"$out" 2>&1 || status=$?
   fi
   lanes=$(lane_lines "$out")
   if [[ -z $lanes ]]; then

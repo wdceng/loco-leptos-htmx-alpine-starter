@@ -100,8 +100,10 @@ else
   fi
 fi
 
-# The source, gone.
-git push -q "$ci_remote" --delete "$source" 2>/dev/null || left "$source left on $ci_remote: its deletion failed"
+# The source, gone, only where its tip is still the merged hash: a commit
+# pushed after it is kept.
+git push -q --force-with-lease="refs/heads/$source:$full" "$ci_remote" --delete "$source" 2>/dev/null ||
+  left "$source left on $ci_remote: its deletion failed, or its tip there is not $hash"
 # And in the repo the runs fetch, or its next fetch brings the source back
 # to the run checkout (the review of 2026-12-10).
 if [[ -n $ci_run_origin ]]; then

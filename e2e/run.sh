@@ -1277,6 +1277,9 @@ stop() {
   not_booted
 }
 trap stop EXIT
+# A TERM or a Ctrl-C runs it too: bash runs no EXIT trap on a signal it
+# does not trap, which left the site, the driver and the tests running.
+trap 'exit 143' INT TERM
 
 # One app lane of a platform at a time: a platform's lanes build into the
 # same folders (src-tauri/app-for.sh).

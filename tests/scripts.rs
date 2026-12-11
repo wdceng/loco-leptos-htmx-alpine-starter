@@ -1755,6 +1755,13 @@ fn ci_path(scratch: &Scratch, cargo: &str, npm: &str) -> String {
 /// ci/run.sh as the docs launch it: the hash's own copy, by the Mac's own
 /// bash, from the checkout, `args` its words (the hash first).
 fn ci_launch(scratch: &Scratch, args: &[&str], path: &str) -> Output {
+    ci_command(scratch, args, path)
+        .output()
+        .expect("the copy of ci/run.sh runs")
+}
+
+/// `ci_launch`'s command, not yet started.
+fn ci_command(scratch: &Scratch, args: &[&str], path: &str) -> Command {
     let checkout = scratch.path().join("checkout");
     let copy = scratch.write(
         "run-copy.sh",
@@ -1772,7 +1779,7 @@ fn ci_launch(scratch: &Scratch, args: &[&str], path: &str) -> Output {
         .env("CARGO_TARGET_DIR", CALLERS_TARGET)
         .env_remove("CI_BRANCH")
         .stdin(Stdio::null());
-    command.output().expect("the copy of ci/run.sh runs")
+    command
 }
 
 /// ci/run.sh launched at the checkout's branch with `flags`, `cargo` and
@@ -2342,19 +2349,33 @@ fn the_runs_and_lanes_drop_a_callers_target_folder() {
     }
 }
 
-/// `--carried-from <hash> <why>`: no run, the suite's line carried from
-/// an earlier hash a run of its own marked green, the reason in it, and
-/// the carry marked on the hash; refused (exit 1, no line) from a hash
-/// not marked green or itself carried; a wrong call (exit 2) without the
-/// reason.
+/// `--carried-from <hash> <why>`: no tests run, the suite's line carried
+/// from an earlier hash a run of its own marked green, the reason in it,
+/// the advisories audited afresh, and the carry marked on the hash;
+/// refused (exit 1, no line) from a hash not marked green, itself carried
+/// or not an ancestor, or onto a hash marked red; red where the
+/// advisories are; a wrong call (exit 2) without the reason.
 #[test]
 fn a_carried_line_comes_from_a_green_run_alone() {
     let scratch = Scratch::new("ci-carried");
     let hash = ci_checkout(&scratch);
     let checkout = scratch.path().join("checkout");
-    let npm_ran = scratch.path().join("npm-ran");
-    let carry_path =
-        |scratch: &Scratch| ci_path(scratch, "exit 0", &format!("touch '{}'", npm_ran.display()));
+    let npm_ran = scratch.path().join("tests-ran");
+    let ran = npm_ran.display().to_string();
+    let audits = |npm_audit: &str| {
+        ci_path(
+            &scratch,
+            &format!(
+                "case \"$1\" in\n  audit) echo '{{\"vulnerabilities\":{{\"list\":[]}},\"warnings\":{{}}}}' ;;\n  *) touch '{ran}' ;;\nesac"
+            ),
+            &format!("case \"$1\" in\n  audit) echo '{npm_audit}' ;;\n  *) touch '{ran}' ;;\nesac"),
+        )
+    };
+    let carry_path = |_: &Scratch| {
+        audits(
+            r#"{"vulnerabilities":{"old-package":{"via":[{"source":1,"name":"old-package","url":"https://github.com/advisories/GHSA-gggg-hhhh-iiii"}]}}}"#,
+        )
+    };
     let main = git(
         &scratch.path().join("upstream"),
         &["rev-parse", "--short=8", "main"],
@@ -2384,9 +2405,14 @@ fn a_carried_line_comes_from_a_green_run_alone() {
     let ran = carry(&main[..7], &path);
     assert!(ran.status.success(), "{}{}", stdout(&ran), stderr(&ran));
     let carried = format!("{hash} e9t1-words suite M5 carried: from {main}, docs only");
-    assert_eq!(logged(&scratch).last(), Some(&carried));
-    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
-    assert!(!npm_ran.exists(), "a carry ran something");
+    let lines = logged(&scratch);
+    assert_eq!(lines.len(), 5, "{lines:?}");
+    assert_eq!(lines[3], carried);
+    assert!(
+        lines[4].starts_with(&format!("{hash} e9t1-words advisories M5 green: ")),
+        "{lines:?}"
+    );
+    assert!(!npm_ran.exists(), "a carry ran tests");
     assert_eq!(
         verdict(&checkout, &hash),
         format!("green: carried from {main}, docs only")
@@ -2401,7 +2427,119 @@ fn a_carried_line_comes_from_a_green_run_alone() {
         &path,
     );
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
-    assert_eq!(logged(&scratch).len(), 4, "{:?}", logged(&scratch));
+    assert_eq!(logged(&scratch).len(), 5, "{:?}", logged(&scratch));
+
+    // From a green hash this one does not come from.
+    let note = |hash: &str, text: &str| {
+        git(
+            &checkout,
+            &["notes", "--ref=ci", "add", "-f", "-m", text, hash],
+        );
+    };
+    note(&hash, "green: suite, lint, advisories");
+    let behind = ci_launch(
+        &scratch,
+        &[&main, "main", "--carried-from", &hash, "docs", "only"],
+        &path,
+    );
+    assert_eq!(behind.status.code(), Some(1), "{}", stderr(&behind));
+    assert!(
+        stderr(&behind).contains("is not an ancestor"),
+        "{}",
+        stderr(&behind)
+    );
+    assert_eq!(verdict(&checkout, &main), "green: suite, lint, advisories");
+
+    // Onto a hash its own run marked red.
+    note(&hash, "red: suite");
+    let refused = carry(&main, &path);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
+    assert!(
+        stderr(&refused).contains("is marked red"),
+        "{}",
+        stderr(&refused)
+    );
+    assert_eq!(verdict(&checkout, &hash), "red: suite");
+    assert_eq!(logged(&scratch).len(), 5, "{:?}", logged(&scratch));
+
+    // An advisory published since: the carry red.
+    note(&hash, "green: suite, lint, advisories");
+    let new_advisory = audits(
+        r#"{"vulnerabilities":{"new-package":{"via":[{"source":2,"name":"new-package","url":"https://github.com/advisories/GHSA-jjjj-kkkk-llll"}]}}}"#,
+    );
+    let red = carry(&main, &new_advisory);
+    assert_eq!(red.status.code(), Some(1), "{}", stderr(&red));
+    assert!(
+        logged(&scratch)
+            .last()
+            .is_some_and(|line| line.contains(" advisories M5 red: ")),
+        "{:?}",
+        logged(&scratch)
+    );
+    assert_eq!(
+        verdict(&checkout, &hash),
+        format!("red: advisories, carried from {main}, docs only")
+    );
+    assert!(!npm_ran.exists(), "a carry ran tests");
+}
+
+/// A TERM in the middle of a run stops its step before the lock goes,
+/// never left running beside the next run, and leaves the hash unmarked
+/// (exit 130; the review of 2026-12-11).
+#[test]
+fn a_stopped_run_stops_its_step_first() {
+    let scratch = Scratch::new("ci-stopped");
+    let hash = ci_checkout(&scratch);
+    let checkout = scratch.path().join("checkout");
+    let step = scratch.path().join("step.pid");
+    let path = ci_path(
+        &scratch,
+        &format!(
+            "case \"$1\" in\n  nextest) echo $$ > '{}'; exec sleep 60 ;;\nesac",
+            step.display()
+        ),
+        GREEN_NPM,
+    );
+    let run = ci_command(&scratch, &[&hash, "e9t1-words", "--no-app"], &path)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the copy of ci/run.sh starts");
+    let alive = |pid: &str| {
+        Command::new("kill")
+            .args(["-0", pid])
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    let mut waited = Duration::ZERO;
+    while !step.exists() {
+        assert!(waited < Duration::from_secs(30), "the suite never started");
+        std::thread::sleep(Duration::from_millis(100));
+        waited += Duration::from_millis(100);
+    }
+    let pid = fs::read_to_string(&step).expect("the step's pid");
+    let pid = pid.trim();
+    assert!(alive(pid), "the step was not running");
+
+    let stopped = Command::new("kill")
+        .args(["-TERM", &run.id().to_string()])
+        .status()
+        .expect("kill runs");
+    assert!(stopped.success());
+    let output = run.wait_with_output().expect("the run ends");
+    assert_eq!(output.status.code(), Some(130), "{}", stderr(&output));
+    assert!(!alive(pid), "the suite left running");
+    assert!(
+        !checkout.join("target/ci/run.pid").exists(),
+        "the lock left behind"
+    );
+    let marked = Command::new("git")
+        .args(["notes", "--ref=ci", "show", &hash])
+        .current_dir(&checkout)
+        .output()
+        .expect("git runs");
+    assert!(!marked.status.success(), "a stopped run marked");
 }
 
 /// ci/merge.sh's world: `ci_checkout`'s origin `upstream`, left detached
@@ -2666,10 +2804,44 @@ fn a_merge_takes_a_green_tip_alone() {
     assert_eq!(wrong.status.code(), Some(2), "{}", stderr(&wrong));
 }
 
+/// A commit pushed to the task's branch while its merge runs is kept: the
+/// branch deleted from the remote only where its tip is still the merged
+/// hash (the review of 2026-12-11). The push comes from the remote's own
+/// hook, the moment main moves.
+#[test]
+fn a_merge_keeps_a_commit_pushed_after_its_hash() {
+    let scratch = Scratch::new("ci-merge-late");
+    let hash = merge_world(&scratch);
+    let upstream = scratch.path().join("upstream");
+    let checkout = scratch.path().join("checkout");
+    let path = ci_path(&scratch, GREEN_CARGO, GREEN_NPM);
+    git(&checkout, &["fetch", "-q", "origin", "e9t1-words"]);
+    let ran = ci_launch(&scratch, &[&hash, "e9t1-words", "--no-app"], &path);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    scratch.executable(
+        "upstream/.git/hooks/post-receive",
+        "#!/bin/sh\nwhile read -r _ _ ref; do\n  [ \"$ref\" = refs/heads/main ] || continue\n  late=$(git commit-tree -p refs/heads/e9t1-words -m late 'refs/heads/e9t1-words^{tree}')\n  git update-ref refs/heads/e9t1-words \"$late\"\ndone\n",
+    );
+
+    let merged = merge_sh(&scratch, &[&hash, "e9t1-words", "main"]);
+    assert!(merged.status.success(), "{}", stderr(&merged));
+    git(&upstream, &["merge-base", "--is-ancestor", &hash, "main"]);
+    assert!(
+        stderr(&merged).contains("e9t1-words left on origin"),
+        "{}",
+        stderr(&merged)
+    );
+    assert_eq!(
+        git(&upstream, &["log", "-1", "--format=%s", "e9t1-words"]).trim(),
+        "late",
+        "the late commit's branch deleted"
+    );
+}
+
 /// The instruction files' branch (`claude-words`) merges into main alone,
 /// on the same terms as any: refused while unmarked, marked red, or into
-/// another branch; merged on a carry from its green parent, its tip
-/// docs alone; then deleted, as a task's.
+/// another branch; its red mark never covered by a carry from its green
+/// parent; merged on a green rerun; then deleted, as a task's.
 #[test]
 fn the_instruction_files_branch_merges_into_main_alone() {
     let scratch = Scratch::new("ci-merge-claude");
@@ -2724,7 +2896,14 @@ fn the_instruction_files_branch_merges_into_main_alone() {
         ],
         &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
     );
-    assert!(carried.status.success(), "{}", stderr(&carried));
+    assert_eq!(carried.status.code(), Some(1), "{}", stderr(&carried));
+    assert!(stderr(&carried).contains("is marked red"));
+    let rerun = ci_launch(
+        &scratch,
+        &[&tip, "claude-words", "--no-app"],
+        &ci_path(&scratch, GREEN_CARGO, GREEN_NPM),
+    );
+    assert!(rerun.status.success(), "{}", stderr(&rerun));
     let merged = merge_sh(&scratch, &[&tip, "claude-words", "main"]);
     assert!(merged.status.success(), "{}", stderr(&merged));
     git(&upstream, &["merge-base", "--is-ancestor", &tip, "main"]);
