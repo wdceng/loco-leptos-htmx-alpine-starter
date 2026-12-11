@@ -171,6 +171,12 @@ case ${E2E_HALF:-} in
     ;;
 esac
 export -n E2E_HALF 2>/dev/null || true
+# A release build is one app lane's, its files in target/e2e/<lane>-release/,
+# where no bar reads: a bar with it would call every lane "did not run".
+if [[ ${E2E_APP_RELEASE:-} == 1 && $browser =~ ^(desktop|phones|tablets|main|high|all|low|beta|apps)$ ]]; then
+  echo "E2E_APP_RELEASE=1 is one app lane's, not the $browser bar's" >&2
+  exit 2
+fi
 # A low-bar or beta lane does what its top-bar twin does, `kind` its twin's
 # name.
 kind=${browser%-low}
@@ -243,27 +249,9 @@ if [[ -n ${E2E_LANES:-} ]]; then
   read -ra lanes_named <<<"$E2E_LANES"
 fi
 
-# A command given `$1` seconds: its own status, or 124 once it has run out
-# of time and been stopped. macOS has no `timeout`, and `simctl bootstatus
-# -b` waits for good on a Simulator that never finishes booting, which
-# hung its lane and the run with it, as a sister project found
-# (2026-10-13).
-in_time() {
-  local seconds=$1 waited=0 pid
-  shift
-  "$@" &
-  pid=$!
-  while kill -0 "$pid" 2>/dev/null; do
-    if ((waited >= seconds * 2)); then
-      kill "$pid" 2>/dev/null || true
-      wait "$pid" 2>/dev/null || true
-      return 124
-    fi
-    sleep 0.5
-    waited=$((waited + 1))
-  done
-  wait "$pid"
-}
+# A command given its seconds (`in_time`).
+# shellcheck source=e2e/lib/in_time.sh
+source "$root/e2e/lib/in_time.sh"
 
 # Whether a lane starts a device, a Simulator or an emulator.
 is_device() {
@@ -286,6 +274,9 @@ fresh_lane() {
 # are kept.
 summary() {
   local lane=$1 out=$2
+  # The lanes' folder: this checkout's, or the one given, E2E_IOS_CHECKOUT's
+  # (its iOS lanes write their files there).
+  local e2e=${3:-$e2e}
   local counts passed flaky failed skipped=0
   counts=$(nextest_counts "$out")
   # No summary: the lane stopped before its tests (no boot, a port taken),
@@ -450,7 +441,7 @@ if [[ $browser == apps && -n ${E2E_IOS_CHECKOUT:-} ]]; then
   trap - INT TERM
   summary "$android" "$e2e/$android/nextest.txt"
   grep -E "$stopped_because" "$e2e/$android/run.txt" || true
-  for each in "${apps[@]:1}"; do summary "$each" "$beside/target/e2e/$each/nextest.txt"; done
+  for each in "${apps[@]:1}"; do summary "$each" "$beside/target/e2e/$each/nextest.txt" "$beside/target/e2e"; done
   exit "$failed"
 fi
 
@@ -705,7 +696,7 @@ fi
 export E2E_BINARY
 
 # The devices.
-android_sdk=${ANDROID_SDK_ROOT:-/opt/homebrew/share/android-commandlinetools}
+android_sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/homebrew/share/android-commandlinetools}}
 adb="$android_sdk/platform-tools/adb"
 case $browser in
   iphone) device_name=${E2E_IPHONE:-iPhone 18 Pro} ;;

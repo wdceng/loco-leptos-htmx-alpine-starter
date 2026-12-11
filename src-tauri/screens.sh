@@ -27,6 +27,9 @@
 # given (`--https://example.com`); the app built with it for this run
 # alone, its start page and tauri.conf.json left as they are.
 set -euo pipefail
+# The app's builds in src-tauri's own target/, where the Mac app is looked
+# for, never a folder the caller's settings name.
+unset CARGO_TARGET_DIR
 
 usage="usage: src-tauri/screens.sh [--turn] [--http(s)://address]"
 
@@ -206,8 +209,12 @@ on_simulator() {
     own_sim=$udid
   fi
   # Booted is listed before the device has finished starting, ours or one
-  # another project has just booted.
-  xcrun simctl bootstatus "$udid" -b >/dev/null
+  # another project has just booted; one that never does, three minutes.
+  if ! in_time 180 xcrun simctl bootstatus "$udid" -b >/dev/null; then
+    echo "== $device: did not finish booting in three minutes, skipped" >&2
+    shut_down
+    return 0
+  fi
   # A moment for the home screen to settle: an app opened at once on a
   # fresh boot went down with it (an iPad Air, in an islands app on this
   # stack, 2026-10-29).

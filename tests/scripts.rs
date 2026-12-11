@@ -87,7 +87,7 @@ echo "[$(major_version chrome)] [$(major_version firefox)] [$(major_version brok
 /// and its output.
 #[test]
 fn a_command_past_its_time_is_stopped() {
-    let in_time = function("e2e/run.sh", "in_time");
+    let in_time = function("e2e/lib/in_time.sh", "in_time");
     let script = format!(
         r#"{in_time}
 started=$SECONDS
@@ -203,6 +203,7 @@ impl Drop for Scratch {
 fn an_unknown_lane_is_refused_before_the_build() {
     let scratch = Scratch::new("unknown-lane");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     for lane in [
@@ -252,6 +253,7 @@ fn an_unknown_lane_is_refused_before_the_build() {
 fn an_app_lane_on_another_system_is_refused_with_the_apps_lanes() {
     let scratch = Scratch::new("app-system");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     for lane in ["app-android-16", "app-ios-26", "app-ipad-28"] {
@@ -322,6 +324,7 @@ fn a_full_runs_two_halves_are_each_bar_whole() {
 fn an_unknown_half_or_one_with_a_bar_it_does_not_split_is_refused() {
     let scratch = Scratch::new("half");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     for (half, bar, said) in [
@@ -390,6 +393,7 @@ fn an_old_bash_is_refused_with_its_reason_before_anything_starts() {
     }
     let scratch = Scratch::new("old-bash");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     let refused = Command::new("/bin/bash")
@@ -420,6 +424,7 @@ fn an_old_bash_is_refused_with_its_reason_before_anything_starts() {
 fn a_lane_a_halfs_bar_starts_is_not_refused_for_the_half() {
     let scratch = Scratch::new("half-lane");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     let lane = Command::new(bash())
@@ -460,6 +465,7 @@ fn a_second_app_lane_of_a_platform_is_refused_at_its_lock() {
     }
     let scratch = Scratch::new("app-lock");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
@@ -517,6 +523,7 @@ fn the_ipads_app_lane_is_refused_while_the_iphones_holds_the_lock() {
     }
     let scratch = Scratch::new("ios-lock");
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
@@ -658,6 +665,7 @@ fn an_app_lane_runs_alone() {
     ] {
         let scratch = Scratch::new(&format!("alone-{started}"));
         scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+        scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
         scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
         scratch.write("ci/lib.sh", &read("ci/lib.sh"));
         scratch.write(
@@ -751,6 +759,7 @@ fn the_apps_bars_second_checkout_is_clean_and_its_own_or_refused() {
 fn with_run_sh(name: &str) -> Scratch {
     let scratch = Scratch::new(name);
     scratch.write("e2e/run.sh", &read("e2e/run.sh"));
+    scratch.write("e2e/lib/in_time.sh", &read("e2e/lib/in_time.sh"));
     scratch.write("e2e/lib/site.sh", &read("e2e/lib/site.sh"));
     scratch.write("ci/lib.sh", &read("ci/lib.sh"));
     scratch.write(
@@ -2315,7 +2324,14 @@ const CALLERS_TARGET: &str = "/a/target/the/caller/set";
 /// target/ (`ci/run.sh` and `e2e/full.sh` run with one in their tests too).
 #[test]
 fn the_runs_and_lanes_drop_a_callers_target_folder() {
-    for script in ["ci/run.sh", "ci/watch.sh", "e2e/run.sh", "e2e/full.sh"] {
+    for script in [
+        "ci/run.sh",
+        "ci/watch.sh",
+        "e2e/run.sh",
+        "e2e/full.sh",
+        "src-tauri/screens.sh",
+        "src-tauri/links.sh",
+    ] {
         let text = read(script);
         let unset = text.find("\nunset CARGO_TARGET_DIR\n");
         let first_source = text.find("\nsource ");

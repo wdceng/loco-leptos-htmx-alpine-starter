@@ -7,6 +7,9 @@
 # first, and `set -euo pipefail`. As an islands app on this stack splits it.
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here" || exit 1
+# A command given its seconds (`in_time`), as the browser lanes' devices.
+# shellcheck source=e2e/lib/in_time.sh
+source "$here/../e2e/lib/in_time.sh"
 
 # The site: the dev loop's, the development config's own address
 # (config/development.yaml, `host`), unless the script was given one.
@@ -91,7 +94,8 @@ shut_down() {
     sleep 2
     xcrun simctl shutdown "$own_sim" 2>/dev/null || true
   fi
-  [[ -n $own_emulator ]] && { "$adb" -s "$own_emulator" emu kill >/dev/null 2>&1 || true; }
+  # An `emu kill` that hangs holds the run: 20 s, then its process ends it.
+  [[ -n $own_emulator ]] && { in_time 20 "$adb" -s "$own_emulator" emu kill >/dev/null 2>&1 || true; }
   [[ -n $own_emulator_pid ]] && { kill "$own_emulator_pid" 2>/dev/null || true; }
   [[ -n $own_mac ]] && { kill "$own_mac" 2>/dev/null || true; }
   own_sim=
@@ -236,9 +240,16 @@ emulator_up() {
     "$adb" -s "$serial" shell input keyevent KEYCODE_WAKEUP
   else
     # adb lists an emulator as a device before Android has finished
-    # starting, one another project has just started too.
-    until [[ $("$adb" -s "$serial" shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; do
+    # starting, one another project has just started too: three minutes.
+    local booting=0
+    until [[ $("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; do
+      if ((booting >= 180)); then
+        echo "   $avd: did not finish booting in three minutes, skipped" >&2
+        shut_down
+        return 1
+      fi
       sleep 2
+      booting=$((booting + 2))
     done
   fi
   # A fresh emulator says it has booted a moment before its package manager
