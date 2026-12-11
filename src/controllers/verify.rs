@@ -27,10 +27,12 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
+    after,
     mailers::auth::AuthMailer,
-    middleware::rate_limit::auth_limited,
+    middleware::rate_limit::{self, auth_limited},
     models::users,
     render::{render_private_page, render_token_page},
+    sql,
     views::{
         layout::{LANG, PageMeta},
         pages,
@@ -107,31 +109,39 @@ async fn page(
 /// `POST /verify/resend`: an account with the address and not verified yet
 /// gets the welcome mail again, with a fresh link that replaces the old
 /// one, unless one went within `LINK_MAIL_MINUTES`; every post gets the
-/// same page.
+/// same page, at once: the lookup, the write and the mail after the answer
+/// (`after::answer_first`), so its time tells nothing.
 async fn resend(
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Resend>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    let unverified = users::Model::find_by_email_if_any(&ctx.db, &form.email)
-        .await?
-        .filter(|user| user.email_verified_at.is_none());
-    if let Some(user) = unverified {
-        if users::Model::link_mailed_lately(user.email_verification_sent_at) {
-            tracing::info!(
-                pid = user.pid.to_string(),
-                "verification mail sent lately, none again"
-            );
-        } else {
-            let (user, token) = user
-                .into_active_model()
-                .set_email_verification_sent(&ctx.db)
-                .await?;
-            AuthMailer::send_welcome(&ctx, &user, &token).await?;
-            tracing::info!(pid = user.pid.to_string(), "verification mail sent again");
+    let owned = ctx.clone();
+    after::answer_first(&ctx, "verify: the mail not sent again", async move {
+        let unverified = users::Model::find_by_email_if_any(&owned.db, &form.email)
+            .await?
+            .filter(|user| user.email_verified_at.is_none());
+        // The site's mail bucket asked before the link is written: past
+        // it, the link mailed before stays the one that works.
+        let Some(user) = unverified.filter(|_| rate_limit::mail_allowed(&owned)) else {
+            return Ok(());
+        };
+        let renewed =
+            users::Model::renew_link(sql::pool(&owned), user.id, users::Link::Verification)
+                .await
+                .map_err(Error::wrap)?;
+        let pid = user.pid.to_string();
+        match renewed {
+            Some(token) => {
+                AuthMailer::send_welcome(&owned, &user, &token).await?;
+                tracing::info!(pid, "verification mail sent again");
+            }
+            None => tracing::info!(pid, "verification mail sent lately, none again"),
         }
-    }
+        Ok(())
+    })
+    .await?;
     render_private_page(&ctx, req, meta(), StatusCode::OK, || {
         view! { <ResendSent /> }
     })
@@ -146,15 +156,20 @@ async fn submit(
     Form(form): Form<Link>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    let Ok(user) = users::Model::find_by_verification_token(&ctx.db, &form.token).await else {
-        return render_token_page(
-            &ctx,
-            req,
-            meta(),
-            StatusCode::BAD_REQUEST,
-            || view! { <VerifyExpired /> },
-        )
-        .await;
+    // A database error is an error; any other refusal, the link run out.
+    let user = match users::Model::find_by_verification_token(&ctx.db, &form.token).await {
+        Ok(user) => user,
+        Err(e @ ModelError::DbErr(_)) => return Err(e.into()),
+        Err(_) => {
+            return render_token_page(
+                &ctx,
+                req,
+                meta(),
+                StatusCode::BAD_REQUEST,
+                || view! { <VerifyExpired /> },
+            )
+            .await;
+        }
     };
     if user.email_verified_at.is_none() {
         let user = user.into_active_model().verified(&ctx.db).await?;

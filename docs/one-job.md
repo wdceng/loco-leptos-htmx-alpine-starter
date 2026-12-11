@@ -178,7 +178,7 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | A signed-in session: opened, found, closed | `Session` | `src/models/sessions.rs` |
 | "Is this a developer's machine or the tests?" (development, test, e2e) | `settings::is_local` | `src/settings.rs` |
 | The app's typed settings | `Settings` | `src/settings.rs` |
-| A rate-limit bucket | `site_bucket`, `auth_bucket`, `files_bucket`; on an auth form's POST alone, `auth_limited` | `src/middleware/rate_limit.rs` |
+| A rate-limit bucket | `site_bucket`, `auth_bucket`, `code_bucket`, `files_bucket`; on an auth form's POST alone, `auth_limited`; on the code's posts, `code_limited`; the site's mail, `mail_bucket` | `src/middleware/rate_limit.rs` |
 | Who is signed in | `Signed`, a handler's extractor (nobody: to `/login`); `signed_in` read directly by the sign-out alone, which answers a visitor the same | `src/controllers/signed.rs` |
 | A page for a visitor alone (the sign-in, the sign-up): someone signed in sent to the account. Guarded (`every_guest_page_sends_a_signed_in_person_to_their_own`, its list `GUEST`) | `Guest`, a handler's extractor | `src/controllers/signed.rs`, `tests/requests/canaries.rs` |
 | A post another site's page sent, refused, logged by its route's pattern, its 403 the site's error page. Guarded | The layer `CrossSite`, tower-http's `CsrfLayer` on every route: `Sec-Fetch-Site` first, the `Origin` where an old browser sends none; never those headers read by our own code | `src/middleware/cross_site.rs` |
@@ -189,8 +189,11 @@ a **one-job break** (CLAUDE.md, Rule no. 1).
 | Job | Use | Where |
 |---|---|---|
 | A mail's HTML part, never a Tera template. Guarded (`a_mail_is_a_view`) | a component in `views/mail.rs`, wrapped by `document` | `src/views/mail.rs` |
-| Send a mail: sender, link origin, subject and text, 5 s at most, after the answer | `AuthMailer`'s `send` | `src/mailers/auth.rs` |
+| Send a mail: sender, link origin, subject and text, 5 s at most, after the answer, its failure logged without the server's text | `AuthMailer`'s `send` (`send_now`) | `src/mailers/auth.rs` |
+| A mail to an address nobody verified, under the site's one mail bucket, asked before its link is written (the sign-up, a new welcome mail, a reset link) | `rate_limit::mail_allowed` (`MailLimit`, `settings.rate_limit.mail`) | `src/middleware/rate_limit.rs` |
+| A new reset or welcome link, at most one in `LINK_MAIL_MINUTES`, decided in the one write | `users::Model::renew_link` (`Link`) | `src/models/users.rs` |
 | Work after the answer, or that must outlive a dropped request, waited for at a stop. Guarded (`work_after_the_answer_is_waited_for_at_a_stop`, its list `SPAWNS`) | `after::spawn` | `src/after.rs`, `src/app.rs` (`serve`) |
+| Work after the answer where the workers run in the background, awaited in the foreground (a mail, a form whose time must tell nothing) | `after::answer_first` | `src/after.rs` |
 
 ## Runs and merges
 

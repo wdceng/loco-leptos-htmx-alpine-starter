@@ -77,11 +77,13 @@ so the suite runs in about a second.
   - dev-server, staging and production: `CfConnectingIp`, burst 120
   - locally: `ConnectInfo`, the live-reload socket
   - dev-server and staging only: `X-Robots-Tag`
-  - dev-server: the same config as staging, apart from the defaults the
-    unit replaces (host, database, secrets)
+  - staging shaped like production (`staging_is_shaped_like_production`);
+    the dev server keeps its debug logs and mail placeholders
+    (`the_dev_server_keeps_its_debug_logs_and_placeholders`)
   - test: burst 20
-  - test and deployed: the auth API's own bucket, ten at once, then one per
-    30 s
+  - test and deployed: the auth forms' own bucket, ten at once, then one
+    per 30 s; the code's, ten at once, then one a minute; the site's one
+    mail bucket, a hundred at once, then one a minute
   - nightly restart: off locally, on (hour 3) when deployed
   - static-file limit: off locally, on when deployed (burst 300, one token
     per 100 ms)
@@ -133,8 +135,8 @@ so the suite runs in about a second.
   - The web manifest (a route, `no-cache`) is JSON with `APP_NAME`,
     `BRAND_HEX`, `SURFACE_HEX`, `standalone`, and icons that are current
     versioned files in `public/`.
-  - The three auth mails are sent and each link is requested: all three
-    answer 200.
+  - The two auth mails (welcome, reset) are sent and each link is
+    requested: both answer 200.
 - `tests/requests/reset.rs`: the reset page as a person uses it. The mail's
   link shows the form (`no-store`, `no-referrer`, `noindex`); a short
   password shows it again with the reason; a good one changes the password,
@@ -195,10 +197,14 @@ so the suite runs in about a second.
     non-page responses and a request id, so the limiter sits inside
     `secure_headers` and `request_id`. An unmatched path is still a 404:
     the limiter only covers routes.
-  - The auth bucket (`auth.burst: 10`): ten logins are 401s, no bucket
-    state on them either, the eleventh is
-    the 429 page with about 30 s in `retry-after`. `/robots.txt` still
-    answers, since the site-wide bucket has tokens left.
+  - The auth bucket (`auth.burst: 10`): the four forms (sign-in, sign-up,
+    forgot, a new welcome mail) taking turns are answered as themselves,
+    no bucket state on them; then each of them and the account's three
+    posts are the 429 page with about 30 s in `retry-after`. `/robots.txt`
+    still answers, since the site-wide bucket has tokens left.
+  - The code's own bucket (`second_step.burst: 10`): ten posts of a code
+    or a new one pass, the next is the 429 with the code's wait, while
+    the sign-in's password still answers.
 - `tests/requests/security_headers.rs`:
   - On the home page, the CSP nonce matches every inline script. The CSP
     has `'wasm-unsafe-eval'` and `frame-ancestors 'none'`, no
@@ -248,9 +254,11 @@ so the suite runs in about a second.
 
 **Unit tests in `src/`:**
 
-- `src/assets.rs`: parsing the `css:` line of cargo-leptos's hash file. The
-  boot-time checks (stale hash file, hashed site without one) are manual,
-  see "Hashed asset names". They're skipped in the test environment, so
+- `src/assets.rs`: the served folder, the hash file's lines, a build
+  without `--split` refused, the lazy islands' loaders found plain and
+  hashed (one missing refused), and the build's name. The stale hash file
+  check is manual, see "Hashed asset names". They're skipped in the test
+  environment, so
   `cargo test` passes whatever the last build left in `target/site`.
   Request tests run without a hash file, so they expect the plain
   `/pkg/app.css`.
@@ -1485,8 +1493,10 @@ a fresh boot.
 
 ### Request timeout
 
-Nothing in the app hangs, so there's no automated test. To check the 15 s
-`timeout_request`, add this to `src/controllers/home.rs` for a moment:
+`src/middleware/timeout.rs` tests the limit itself
+(`a_request_past_its_limit_is_answered_408_and_an_upload_has_its_own`).
+To check the 15 s `timeout_request` on a running server, add this to
+`src/controllers/home.rs` for a moment:
 
 ```rust
 async fn slow() -> Result<Response> {
@@ -1672,10 +1682,7 @@ The tests to add with the features they cover.
 
 - **Each new page:** a request test for status, `lang` and one distinctive
   string.
-- **The first island** (a login or registration form): validation rejects
-  bad input, a valid submission reaches the JSON API (its rate-limit bucket
-  is already covered in `tests/requests/rate_limit.rs`). A natural home for
-  `rstest`. Its request test checks the server render:
+- **Each new island:** its request test checks the server render:
   `<leptos-island data-component="Name_` (prefix only, the name carries a
   hash) and `<leptos-children>`, which proves the content went in as
   children and stayed out of the wasm.

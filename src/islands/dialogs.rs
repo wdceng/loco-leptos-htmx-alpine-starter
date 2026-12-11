@@ -61,7 +61,9 @@ pub(super) fn pressed(ev: &web_sys::Event) {
 
 /// A dialog the page drew to open as it arrives (`data-reopen`, the
 /// `Dialog`'s `opened`: its form refused) shown modal, the browser's own
-/// focus then on its `[autofocus]` field, the refused one.
+/// focus then on its `[autofocus]` field, the refused one. The mark is
+/// used once: a later swap (another form's failure keeps the page) leaves
+/// a dialog the visitor closed closed.
 pub(super) fn reopen() {
     if let Some(dialog) = document()
         .query_selector("dialog[data-reopen]:not([open])")
@@ -69,6 +71,7 @@ pub(super) fn reopen() {
         .flatten()
         .and_then(|dialog| dialog.dyn_into::<web_sys::HtmlDialogElement>().ok())
     {
+        let _ = dialog.remove_attribute("data-reopen");
         let _ = dialog.show_modal();
     }
 }

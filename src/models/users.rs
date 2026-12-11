@@ -4,6 +4,7 @@ use loco_rs::{auth::jwt, hash, prelude::*};
 use sea_orm::SqlErr;
 use serde::Deserialize;
 use serde_json::Map;
+use sqlx::SqlitePool;
 use uuid::Uuid;
 use validator::ValidationError;
 
@@ -26,6 +27,15 @@ pub const EMAIL_VERIFICATION_EXPIRATION_HOURS: i64 = 24;
 /// it is used nor fill the inbox. A reset link lasts as long, so a live one
 /// is never replaced.
 pub const LINK_MAIL_MINUTES: i64 = 30;
+
+/// A mailed link's kind ([`Model::renew_link`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Link {
+    /// The forgot page's, to the reset page.
+    Reset,
+    /// The welcome mail's, to the verify page.
+    Verification,
+}
 
 /// A fresh token for a mailed link, and what the row keeps of it: its
 /// digest (src/secret.rs), as for a session, so a copy of the database
@@ -287,6 +297,51 @@ impl Model {
     #[must_use]
     pub fn link_mailed_lately(sent_at: Option<DateTimeWithTimeZone>) -> bool {
         sent_at.is_some_and(|sent_at| sent_at + Duration::minutes(LINK_MAIL_MINUTES) > Local::now())
+    }
+
+    /// A new link of kind `link` for account `id`, its token for the mail
+    /// (the row keeps its digest, [`link_token`]); none while one mailed
+    /// within [`LINK_MAIL_MINUTES`] stands, decided by the database in the
+    /// one write, so of two posts at once one mails. The pages' one way to
+    /// a new link.
+    ///
+    /// # Errors
+    /// The database refused the write.
+    pub async fn renew_link(
+        pool: &SqlitePool,
+        id: i64,
+        link: Link,
+    ) -> sqlx::Result<Option<String>> {
+        let (token, digest) = link_token();
+        let now: DateTimeWithTimeZone = Local::now().into();
+        let before = now - Duration::minutes(LINK_MAIL_MINUTES);
+        let renewed = match link {
+            Link::Reset => sqlx::query!(
+                "UPDATE users SET reset_token = ?, reset_sent_at = ?
+                 WHERE id = ? AND (reset_sent_at IS NULL
+                   OR unixepoch(reset_sent_at, 'subsec') <= unixepoch(?, 'subsec'))",
+                digest,
+                now,
+                id,
+                before,
+            )
+            .execute(pool)
+            .await?
+            .rows_affected(),
+            Link::Verification => sqlx::query!(
+                "UPDATE users SET email_verification_token = ?, email_verification_sent_at = ?
+                 WHERE id = ? AND (email_verification_sent_at IS NULL
+                   OR unixepoch(email_verification_sent_at, 'subsec') <= unixepoch(?, 'subsec'))",
+                digest,
+                now,
+                id,
+                before,
+            )
+            .execute(pool)
+            .await?
+            .rows_affected(),
+        };
+        Ok((renewed > 0).then_some(token))
     }
 
     /// finds a user by the provided verification token

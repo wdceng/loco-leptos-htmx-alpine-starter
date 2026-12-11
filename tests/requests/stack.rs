@@ -25,13 +25,16 @@ async fn the_sites_own_layers_stand_where_they_must() {
         // The site's files and misses first, so every layer wraps them.
         assert_eq!(at("site"), 0, "{names:?}");
         assert!(!names.contains(&"static") && !names.contains(&"fallback"));
-        // The limiter just outside remote_ip, which it reads the visitor by.
-        assert_eq!(at("rate_limit"), at("remote_ip") + 1, "{names:?}");
-        // The cross-site posts refused just outside the time limit, the
-        // error pages just outside them, so a refusal is the site's 403
-        // page, all inside the headers, the request log and the request id.
-        assert_eq!(at("cross_site"), at("timeout_request") + 1, "{names:?}");
-        assert_eq!(at("error_page"), at("cross_site") + 1, "{names:?}");
+        // The cross-site check, then the limiter just outside it, outside
+        // remote_ip, which the limiter reads the visitor by: a refused
+        // cross-site post spends a token.
+        assert_eq!(at("cross_site"), at("remote_ip") + 1, "{names:?}");
+        assert_eq!(at("rate_limit"), at("cross_site") + 1, "{names:?}");
+        // The error pages outside the time limit and the cross-site check,
+        // so a refusal is the site's 403 page, all inside the headers, the
+        // request log and the request id.
+        assert_eq!(at("error_page"), at("timeout_request") + 1, "{names:?}");
+        assert!(at("error_page") > at("cross_site"), "{names:?}");
         assert!(
             at("error_page") < at("secure_headers")
                 && at("secure_headers") < at("logger")

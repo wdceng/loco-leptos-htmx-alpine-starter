@@ -260,6 +260,63 @@ async fn can_set_forgot_password_sent() {
     );
 }
 
+/// A new link is decided in the one write: none while one mailed within
+/// `LINK_MAIL_MINUTES` stands, against the time Sea-ORM wrote too; one
+/// again once that time has passed, its token the one the row keeps.
+#[tokio::test]
+#[serial]
+async fn a_new_link_goes_once_in_its_minutes() {
+    let boot = boot_test::<App>()
+        .await
+        .expect("Failed to boot test application");
+    seed::<App>(&boot.app_context)
+        .await
+        .expect("Failed to seed database");
+    let ctx = &boot.app_context;
+    let pool = app::sql::pool(ctx);
+    let user = Model::find_by_pid(&ctx.db, "11111111-1111-1111-1111-111111111111")
+        .await
+        .expect("the user");
+
+    for link in [users::Link::Reset, users::Link::Verification] {
+        let first = Model::renew_link(pool, user.id, link)
+            .await
+            .expect("written");
+        assert!(first.is_some(), "{link:?}: the first link");
+        let again = Model::renew_link(pool, user.id, link).await.expect("asked");
+        assert_eq!(again, None, "{link:?}: one within the minutes");
+    }
+
+    // Sea-ORM's own time, past the minutes: a new one goes.
+    let row = Model::find_by_pid(&ctx.db, "11111111-1111-1111-1111-111111111111")
+        .await
+        .expect("the user");
+    let past = Local::now() - Duration::minutes(users::LINK_MAIL_MINUTES + 1);
+    let mut active = row.into_active_model();
+    active.reset_sent_at = ActiveValue::set(Some(past.into()));
+    active.update(&ctx.db).await.expect("moved into the past");
+    let token = Model::renew_link(pool, user.id, users::Link::Reset)
+        .await
+        .expect("written")
+        .expect("a new link");
+    assert!(Model::find_by_reset_token(&ctx.db, &token).await.is_ok());
+
+    // Sea-ORM's own time, within the minutes: none.
+    let row = Model::find_by_pid(&ctx.db, "11111111-1111-1111-1111-111111111111")
+        .await
+        .expect("the user");
+    let lately = Local::now() - Duration::minutes(users::LINK_MAIL_MINUTES - 1);
+    let mut active = row.into_active_model();
+    active.reset_sent_at = ActiveValue::set(Some(lately.into()));
+    active.update(&ctx.db).await.expect("moved");
+    assert_eq!(
+        Model::renew_link(pool, user.id, users::Link::Reset)
+            .await
+            .expect("asked"),
+        None
+    );
+}
+
 #[tokio::test]
 #[serial]
 async fn can_verified() {

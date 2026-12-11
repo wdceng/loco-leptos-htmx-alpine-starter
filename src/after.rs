@@ -9,6 +9,7 @@
 
 use std::{future::Future, sync::LazyLock, time::Duration};
 
+use loco_rs::{Result, app::AppContext, config::WorkerMode};
 use tokio::task::JoinHandle;
 use tokio_util::task::TaskTracker;
 use tracing::Instrument;
@@ -27,6 +28,31 @@ static AFTER: LazyLock<After> = LazyLock::new(After::default);
 /// request awaits that must finish should the request be dropped.
 pub fn spawn<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static) -> JoinHandle<T> {
     AFTER.spawn(work)
+}
+
+/// `work` after the answer where the workers run in the background (every
+/// deployed config), in a task [`spawn`] starts, a failure logged as
+/// `what`; in the foreground (the tests, the `user:create` task), awaited,
+/// a failure the caller's. A mail, and a form whose answer must not wait
+/// on the database (its time would tell whether an address has an
+/// account), go this one way.
+///
+/// # Errors
+/// In the foreground, `work`'s own.
+pub async fn answer_first(
+    ctx: &AppContext,
+    what: &'static str,
+    work: impl Future<Output = Result<()>> + Send + 'static,
+) -> Result<()> {
+    if matches!(ctx.config.workers.mode, WorkerMode::ForegroundBlocking) {
+        return work.await;
+    }
+    spawn(async move {
+        if let Err(e) = work.await {
+            tracing::warn!(error = %e, "{what}");
+        }
+    });
+    Ok(())
 }
 
 /// The work [`spawn`] started waited for, at most `within`; what is still

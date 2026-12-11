@@ -307,7 +307,7 @@ async fn password(
 ) -> Result<Response> {
     let browser = label_of(&parts.headers);
     let confirmed = signed
-        .confirm_password(&ctx, &parts.headers, &form.current)
+        .confirm_password(&ctx, &parts.headers, form.current)
         .await?;
     let req = Request::from_parts(parts, Body::empty());
     let refused = match confirmed {
@@ -329,7 +329,9 @@ async fn password(
     let user = signed.user.clone();
     let kept = signed.session.id;
     let how = sessions::NewPassword::Changed { kept };
-    Session::set_password(sql::pool(&ctx), user.id, &form.password, how).await?;
+    if !Session::set_password(sql::pool(&ctx), user.id, &form.password, how).await? {
+        return closed_meanwhile(&ctx, &user, "password not changed");
+    }
     signed.session.proven_at = chrono::Utc::now();
     tracing::info!(
         pid = user.pid.to_string(),
@@ -360,7 +362,7 @@ async fn delete(
         Some(TYPE_PASSWORD.to_string())
     } else {
         match signed
-            .confirm_password(&ctx, &parts.headers, &form.password)
+            .confirm_password(&ctx, &parts.headers, form.password)
             .await?
         {
             Confirmed::Right => None,
@@ -382,21 +384,42 @@ async fn delete(
         .await;
     }
     let Avatars(folder) = stored(&ctx)?;
-    let (pool, db, user_id) = (sql::pool(&ctx).clone(), ctx.db.clone(), signed.user.id);
+    let (pool, user_id, kept) = (sql::pool(&ctx).clone(), signed.user.id, signed.session.id);
     // In the uploads' turn: no save of the same picture keeps its file meanwhile.
-    uploads::in_turn(async move {
+    let deleted = uploads::in_turn(async move {
         let avatar = avatars::of(&pool, user_id).await.map_err(Error::wrap)?;
-        users::Entity::delete_by_id(user_id).exec(&db).await?;
+        if !Session::delete_account(&pool, user_id, kept)
+            .await
+            .map_err(Error::wrap)?
+        {
+            return Ok(false);
+        }
         // The picture with the account, once nobody else shows it.
         if let Some(avatar) = avatar {
             forget_unused(&pool, &folder, &avatar).await?;
         }
-        Ok::<_, Error>(())
+        Ok::<_, Error>(true)
     })
     .await??;
+    if !deleted {
+        return closed_meanwhile(&ctx, &signed.user, "account not deleted");
+    }
     tracing::info!(pid = signed.user.pid.to_string(), "account deleted");
     let mut res = (StatusCode::SEE_OTHER, [(LOCATION, DELETED)]).into_response();
     login::signed_out_cookies(&mut res, cookies::secure(&ctx))?;
+    Ok(res)
+}
+
+/// The session was closed between its read and the write (a reset, or a
+/// new password in another browser): nothing changed, and the browser is
+/// signed out to the sign-in, as the next request would find it.
+fn closed_meanwhile(ctx: &AppContext, user: &users::Model, what: &str) -> Result<Response> {
+    tracing::info!(
+        pid = user.pid.to_string(),
+        "{what}: the session was closed meanwhile"
+    );
+    let mut res = (StatusCode::SEE_OTHER, [(LOCATION, login::PATH)]).into_response();
+    login::signed_out_cookies(&mut res, cookies::secure(ctx))?;
     Ok(res)
 }
 

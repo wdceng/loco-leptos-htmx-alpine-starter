@@ -24,7 +24,7 @@ use crate::{
     controllers::signed::Guest,
     hashing::Password,
     mailers::auth::AuthMailer,
-    middleware::rate_limit::auth_limited,
+    middleware::rate_limit::{self, auth_limited},
     models::users::{self, RegisterParams, sign_up_problem},
     render::render_private_page,
     views::{
@@ -107,6 +107,11 @@ async fn submit(
         password: form.password,
     };
     match users::Model::create_with_password(&ctx.db, &params).await {
+        // The site's mail bucket asked before the link is written: past
+        // it, no link the person never got, so a new mail asked later goes.
+        Ok(user) if !rate_limit::mail_allowed(&ctx) => {
+            tracing::info!(pid = user.pid.to_string(), "signed up, its welcome held");
+        }
         Ok(user) => {
             let (user, token) = user
                 .into_active_model()

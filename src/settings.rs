@@ -182,6 +182,12 @@ pub struct RateLimitSettings {
     /// and a code guessed spends none of the password's. Off together with
     /// `enable`.
     pub second_step: RouteRateLimit,
+    /// One bucket for the whole site, not a visitor: the mails to
+    /// addresses nobody verified (the welcome, sent again, a reset link),
+    /// so many visitors together cannot spend the mail service's quota.
+    /// A mail past it is not sent, the page the same. Off together with
+    /// `enable`.
+    pub mail: RouteRateLimit,
 }
 
 impl RateLimitSettings {
@@ -195,7 +201,11 @@ impl RateLimitSettings {
                     .into(),
             ));
         }
-        for (name, bucket) in [("auth", &self.auth), ("second_step", &self.second_step)] {
+        for (name, bucket) in [
+            ("auth", &self.auth),
+            ("second_step", &self.second_step),
+            ("mail", &self.mail),
+        ] {
             if bucket.per_second == 0 || bucket.burst == 0 {
                 return Err(Error::Message(format!(
                     "config: settings.rate_limit.{name}.per_second and .burst must be at least 1 when enabled"
@@ -334,7 +344,8 @@ mod tests {
                 "per_second": 1,
                 "burst": 120,
                 "auth": { "per_second": 30, "burst": 10 },
-                "second_step": { "per_second": 60, "burst": 10 }
+                "second_step": { "per_second": 60, "burst": 10 },
+                "mail": { "per_second": 60, "burst": 100 }
             },
             "security": { "content_security_policy": CSP, "contact": CONTACT },
             "mail": { "from": FROM }
@@ -481,6 +492,22 @@ mod tests {
     }
 
     #[test]
+    fn mail_bucket_is_required_and_needs_positive_numbers_when_enabled() {
+        let mut block = base();
+        block["rate_limit"]
+            .as_object_mut()
+            .expect("an object")
+            .remove("mail");
+        let err = parse(&block).expect_err("the mail bucket is not optional");
+        assert!(err.to_string().contains("mail"), "{err}");
+
+        let mut block = base();
+        block["rate_limit"]["mail"]["burst"] = json!(0);
+        let err = parse(&block).expect_err("zero mail burst must fail");
+        assert!(err.to_string().contains("rate_limit.mail"), "{err}");
+    }
+
+    #[test]
     fn zero_values_are_fine_when_disabled() {
         let mut block = base();
         block["rate_limit"] = json!({
@@ -488,7 +515,8 @@ mod tests {
             "per_second": 0,
             "burst": 0,
             "auth": { "per_second": 0, "burst": 0 },
-            "second_step": { "per_second": 0, "burst": 0 }
+            "second_step": { "per_second": 0, "burst": 0 },
+            "mail": { "per_second": 0, "burst": 0 }
         });
         parse(&block).expect("disabled limiter needs no numbers");
     }

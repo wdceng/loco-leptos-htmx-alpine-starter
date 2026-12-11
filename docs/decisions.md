@@ -270,7 +270,10 @@ moves to `tried-and-dropped.md`.
 - 2026-12-05: **A picture's shrink holds its form in the busy look:**
   the form marked `data-shrinking` by the run that holds it, the latest
   run releasing it, so a run on a form a move took away frees no other;
-  its buttons `disabled` while nothing can be posted.
+  its buttons `disabled` while nothing can be posted. Since 2026-12-11
+  `aria-disabled`, htmx's request from the marked form called off: a
+  `disabled` button left the Tab order, and a Tab skipped to the next
+  form's "Sign out".
 - 2026-12-02: **The WASM has a budget,** today's sizes measured once with
   gzip on a release build of the browser half (`docs/development.md`, WASM
   size): the main file 60 KB, its glue 6.4 KB, the lazy `IslandsCheck`
@@ -645,6 +648,10 @@ moves to `tried-and-dropped.md`.
   turn (`EXISTS`, the first match enough), and `sessions.user_id`,
   `sign_ins.user_id`. The account page lists 20 browsers at most, this
   one first, and says how many more.
+- 2026-12-11: **The mailed links' tokens indexed**
+  (`m20261211_120000_token_indexes`): `users.reset_token` and
+  `users.email_verification_token`, partial (`IS NOT NULL`), so a link's
+  page finds its account without reading every row.
 - 2026-12-05: **An upload has its own time limit,** 110 s on the
   server (`TimeLimit` in Loco's `timeout_request` place,
   `settings.uploads.upload_seconds`) and 115 s in the browser

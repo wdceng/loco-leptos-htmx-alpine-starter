@@ -119,15 +119,20 @@ async fn submit(
         )
         .await;
     }
-    let Ok(user) = users::Model::find_by_reset_token(&ctx.db, &form.token).await else {
-        return render_token_page(
-            &ctx,
-            req,
-            meta(),
-            StatusCode::BAD_REQUEST,
-            || view! { <ResetExpired /> },
-        )
-        .await;
+    // A database error is an error; any other refusal, the link run out.
+    let user = match users::Model::find_by_reset_token(&ctx.db, &form.token).await {
+        Ok(user) => user,
+        Err(e @ ModelError::DbErr(_)) => return Err(e.into()),
+        Err(_) => {
+            return render_token_page(
+                &ctx,
+                req,
+                meta(),
+                StatusCode::BAD_REQUEST,
+                || view! { <ResetExpired /> },
+            )
+            .await;
+        }
     };
     // The token used up in the same write: of two posts of one link, the
     // second finds it gone.

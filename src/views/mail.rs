@@ -27,10 +27,12 @@ pub fn document(body: impl IntoView + 'static) -> String {
     format!("<!DOCTYPE html>{html}")
 }
 
+/// The welcome mail. No name: whoever registers types it, and the mail goes
+/// to any address they give, verified by nobody yet.
 #[component]
-pub fn WelcomeMail(name: String, verify_link: String) -> impl IntoView {
+pub fn WelcomeMail(verify_link: String) -> impl IntoView {
     view! {
-        <p>{format!("Dear {name},")}</p>
+        <p>"Hello,"</p>
         <p>
             {format!(
                 "Welcome to {APP_NAME}! Verify your address with the link below, then sign in:",
@@ -44,10 +46,12 @@ pub fn WelcomeMail(name: String, verify_link: String) -> impl IntoView {
     }
 }
 
+/// The reset link's mail. No name, as [`WelcomeMail`]: the account's
+/// address may be one nobody verified.
 #[component]
-pub fn ForgotPasswordMail(name: String, reset_link: String) -> impl IntoView {
+pub fn ForgotPasswordMail(reset_link: String) -> impl IntoView {
     view! {
-        <p>{format!("Hey {name},")}</p>
+        <p>"Hello,"</p>
         <p>"Forgot your password? No worries! You can reset it by clicking the link below:"</p>
         <p>
             <a href=reset_link>"Reset Your Password"</a>
@@ -147,15 +151,11 @@ mod tests {
         );
     }
 
-    fn welcome(name: &str) -> String {
-        document(view! {
-            <WelcomeMail name=name.to_string() verify_link="https://example.com/api/auth/verify/t0k3n".to_string() />
-        })
-    }
-
     #[test]
     fn mail_is_a_whole_document_with_the_link() {
-        let html = welcome("Ana");
+        let html = document(view! {
+            <WelcomeMail verify_link="https://example.com/api/auth/verify/t0k3n".to_string() />
+        });
         assert!(
             html.starts_with("<!DOCTYPE html><html lang=\"en\">"),
             "{html}"
@@ -164,16 +164,17 @@ mod tests {
             html.contains("href=\"https://example.com/api/auth/verify/t0k3n\""),
             "{html}"
         );
-        assert!(html.contains("Dear Ana"), "{html}");
+        assert!(html.contains("Hello,"), "{html}");
         assert!(html.trim_end().ends_with("</html>"), "{html}");
         // One text node per paragraph: no hydration markers in a mail.
         assert!(!html.contains("<!>"), "{html}");
     }
 
-    /// The name is typed by whoever registers, so it must arrive as text.
+    /// A browser's name comes from its request, so it must arrive as text.
     #[test]
-    fn a_visitors_name_is_escaped() {
-        let html = welcome("<script>alert(1)</script> & \"x\"");
+    fn a_visitors_text_is_escaped() {
+        let browser = "<script>alert(1)</script> & \"x\"".to_string();
+        let html = document(view! { <CodeFailuresMail tries=5 browser=browser /> });
         assert!(!html.contains("<script>"), "{html}");
         assert!(html.contains("&lt;script&gt;"), "{html}");
         assert!(html.contains("&amp;"), "{html}");

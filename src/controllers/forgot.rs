@@ -19,10 +19,12 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
+    after,
     mailers::auth::AuthMailer,
-    middleware::rate_limit::auth_limited,
-    models::users,
+    middleware::rate_limit::{self, auth_limited},
+    models::users::{self, Link},
     render::render_private_page,
+    sql,
     views::{
         forgot::{ForgotForm, ForgotSent},
         layout::{LANG, PageMeta},
@@ -64,29 +66,38 @@ async fn page(State(ctx): State<AppContext>, req: Request) -> Result<Response> {
 /// `POST /forgot`: an account with the address gets the reset link, unless
 /// one went within `LINK_MAIL_MINUTES`: that one stays the link that
 /// works, so nobody who knows the address can replace it before it is used.
-/// Every post gets the same page.
+/// Every post gets the same page, at once: the lookup, the write and the
+/// mail after the answer (`after::answer_first`), so its time tells nothing.
 async fn submit(
     State(ctx): State<AppContext>,
     parts: Parts,
     Form(form): Form<Submitted>,
 ) -> Result<Response> {
     let req = Request::from_parts(parts, Body::empty());
-    let user = users::Model::find_by_email_if_any(&ctx.db, &form.email).await?;
-    if let Some(user) = user {
-        if users::Model::link_mailed_lately(user.reset_sent_at) {
-            tracing::info!(
-                pid = user.pid.to_string(),
-                "reset link sent lately, none again"
-            );
-        } else {
-            let (user, token) = user
-                .into_active_model()
-                .set_forgot_password_sent(&ctx.db)
-                .await?;
-            AuthMailer::forgot_password(&ctx, &user, &token).await?;
-            tracing::info!(pid = user.pid.to_string(), "reset link sent");
+    let owned = ctx.clone();
+    after::answer_first(&ctx, "forgot: the reset link not sent", async move {
+        let Some(user) = users::Model::find_by_email_if_any(&owned.db, &form.email).await? else {
+            return Ok(());
+        };
+        // An address nobody verified, under the site's mail bucket, asked
+        // before the link is written: past it, the live link stays.
+        if user.email_verified_at.is_none() && !rate_limit::mail_allowed(&owned) {
+            return Ok(());
         }
-    }
+        let renewed = users::Model::renew_link(sql::pool(&owned), user.id, Link::Reset)
+            .await
+            .map_err(Error::wrap)?;
+        let pid = user.pid.to_string();
+        match renewed {
+            Some(token) => {
+                AuthMailer::forgot_password(&owned, &user, &token).await?;
+                tracing::info!(pid, "reset link sent");
+            }
+            None => tracing::info!(pid, "reset link sent lately, none again"),
+        }
+        Ok(())
+    })
+    .await?;
     render_private_page(&ctx, req, meta(), StatusCode::OK, || {
         view! { <ForgotSent /> }
     })

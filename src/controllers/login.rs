@@ -32,7 +32,7 @@ use crate::{
     mailers::auth::AuthMailer,
     middleware::rate_limit::{auth_limited, code_limited},
     models::{
-        auth_events::{self, Event},
+        auth_events,
         roles::Role,
         sessions::{Session, label_of},
         sign_ins::{Checked, SignIn},
@@ -162,9 +162,6 @@ async fn open_session(
         );
         return to_password(ctx);
     };
-    auth_events::record(pool, user.id, Event::SignedIn)
-        .await
-        .map_err(Error::wrap)?;
     tracing::info!(pid = user.pid.to_string(), "signed in");
     // Back to the page that sent here (src/return_to.rs), once; else home.
     let to = return_to::kept(headers).unwrap_or_else(|| home::PATH.to_owned());
@@ -338,7 +335,8 @@ async fn code_submit(
                 if left == 1 { "try" } else { "tries" }
             );
             let problem = Some(CodeProblem::Wrong(problem));
-            show_code(&ctx, req, StatusCode::BAD_REQUEST, problem, None, true).await
+            let mailed = sign_in.code_mailed();
+            show_code(&ctx, req, StatusCode::BAD_REQUEST, problem, None, mailed).await
         }
         Checked::Spent { tell } => {
             if tell {

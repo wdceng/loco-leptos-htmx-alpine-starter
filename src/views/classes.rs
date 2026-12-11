@@ -17,8 +17,9 @@ pub const BODY: &str = "min-h-dvh bg-surface text-ink";
 /// A page's heading, its `<h1>`.
 pub const TITLE: &str = "text-4xl font-bold tracking-tight";
 
-/// The line under a page's heading.
-pub const LEAD: &str = "mt-4 text-lg text-ink-muted";
+/// The line under a page's heading. A typed value in it (an address)
+/// breaks inside a word rather than overflow.
+pub const LEAD: &str = "mt-4 text-lg text-ink-muted wrap-break-word";
 
 /// A field's label, over it. A label after another field adds its margin
 /// (`format!("mt-6 {LABEL}")`).
@@ -67,9 +68,14 @@ pub const BUTTON: &str = concat!(
 pub const DANGER_BUTTON: &str =
     concat!(button_shape!(), " bg-danger text-on-danger ", busy_look!());
 
-/// A button beside a form's main one that leaves without doing it: a
-/// dialog's "Cancel". The main button's shape, its outline alone.
-pub const QUIET_BUTTON: &str = concat!(button_shape!(), " border border-ink-muted text-ink");
+/// A secondary button: a dialog's "Cancel", the code page's "Mail me a new
+/// code". The main button's shape, its outline alone, the busy look too
+/// (`busy:` reaches a submit button alone, so a Cancel never takes it).
+pub const QUIET_BUTTON: &str = concat!(
+    button_shape!(),
+    " border border-ink-muted text-ink ",
+    busy_look!()
+);
 
 /// Every link's tap target, a finger's height (`min-h-11`, 44px): a macro,
 /// so each link's class is a whole literal the stylesheet's scan reads.

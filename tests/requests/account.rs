@@ -6,7 +6,7 @@ use app::{
     app::App,
     models::{
         auth_events::{self, Event},
-        sessions::Session,
+        sessions::{self, Session},
         sign_ins::SignIn,
         users,
     },
@@ -721,6 +721,71 @@ async fn a_picture_over_the_limit_is_told_so() {
         let page = refused.text();
         assert!(page.contains(uploads::TOO_LARGE), "{page}");
         assert_field_refused(&page, "avatar", "avatar-problem");
+    })
+    .await;
+}
+
+/// An empty file field, or none, is asked for a picture, the field marked.
+#[tokio::test]
+#[serial]
+async fn no_picture_sent_is_asked_for_one() {
+    request::<App, _, _>(|request, ctx| async move {
+        user(&ctx, EMAIL, true).await;
+        let here = session_cookie(&request, EMAIL, MAC).await;
+        const BOUNDARY: &str = "picture-boundary";
+        let kind = format!("multipart/form-data; boundary={BOUNDARY}");
+        let empty = avatar_form(b"").1;
+        let other_field = format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"other\"\r\n\r\nx\r\n--{BOUNDARY}--\r\n"
+        );
+        for (what, body) in [("empty", empty), ("no field", other_field.into())] {
+            let refused = request
+                .post("/account/avatar")
+                .add_header("cookie", here.clone())
+                .bytes(body)
+                .content_type(&kind)
+                .await;
+            assert_eq!(refused.status_code(), 400, "{what}");
+            let page = refused.text();
+            assert!(page.contains("Choose a picture first."), "{what}: {page}");
+            assert_field_refused(&page, "avatar", "avatar-problem");
+        }
+    })
+    .await;
+}
+
+/// Past the browsers listed, the page says how many more, one or many.
+#[tokio::test]
+#[serial]
+async fn the_browsers_left_out_are_counted() {
+    request::<App, _, _>(|request, ctx| async move {
+        let user = user(&ctx, EMAIL, true).await;
+        let here = session_cookie(&request, EMAIL, MAC).await;
+        let pool = sql::pool(&ctx);
+        let listed = usize::try_from(sessions::BROWSERS_LISTED).expect("small");
+        for _ in 1..=listed {
+            Session::open(pool, &user, "Safari on an iPhone")
+                .await
+                .expect("written");
+        }
+        let page = request
+            .get("/account")
+            .add_header("cookie", here.clone())
+            .await
+            .text();
+        assert!(page.contains("And 1 more browser, used earlier."), "{page}");
+        Session::open(pool, &user, "Safari on an iPhone")
+            .await
+            .expect("written");
+        let page = request
+            .get("/account")
+            .add_header("cookie", here)
+            .await
+            .text();
+        assert!(
+            page.contains("And 2 more browsers, used earlier."),
+            "{page}"
+        );
     })
     .await;
 }

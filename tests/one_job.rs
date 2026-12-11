@@ -715,12 +715,12 @@ fn every_form_is_sent_in_the_one_sending_state() {
         &[],
         "the form's `aria-busy` and the `busy:` variant, `BusyForm` (views/layout.rs)",
     );
-    // A shrinking picture's hold, its one other use, marks the form for
-    // the same `busy:` look (2026-12-05).
+    // A shrinking picture's hold marks its form for the same `busy:` look,
+    // its buttons `aria-disabled`, never `disabled` (2026-12-11).
     assert_one_home(
         "set_disabled(",
-        &["islands/shrink.rs"],
-        "the shrink's hold (islands/shrink.rs), its form marked for the `busy:` look",
+        &[],
+        "the form's `busy:` look; a shrink's hold sets `aria-disabled` (islands/shrink.rs)",
     );
 }
 

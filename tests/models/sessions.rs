@@ -130,6 +130,81 @@ async fn no_session_opens_after_a_new_password() {
     assert_eq!(Session::count(pool, checked.id).await.expect("counted"), 1);
 }
 
+/// A new password from a session a reset or another browser closed
+/// meanwhile sets nothing: the old password stays, the other ways in too.
+#[tokio::test]
+#[serial]
+async fn a_new_password_from_a_session_closed_meanwhile_sets_nothing() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let user = user(ctx, "closed-meanwhile@example.com").await;
+    let (_, kept) = open(pool, &user, BROWSER).await;
+    open(pool, &user, BROWSER).await;
+    Session::close(pool, kept.id).await.expect("closed");
+
+    let how = NewPassword::Changed { kept: kept.id };
+    let set = Session::set_password(pool, user.id, &"a-new-password".into(), how)
+        .await
+        .expect("asked");
+    assert!(!set, "its session closed");
+    let row = users::Model::find_by_email(&ctx.db, "closed-meanwhile@example.com")
+        .await
+        .expect("the user");
+    assert!(row.verify_password(&"12341234".into()).await, "the old one");
+    assert_eq!(Session::count(pool, user.id).await.expect("counted"), 1);
+}
+
+/// An account is deleted only from a session still open: a reset or a new
+/// password elsewhere meanwhile, which closed it, wins.
+#[tokio::test]
+#[serial]
+async fn an_account_is_deleted_only_from_an_open_session() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let user = user(ctx, "deleted@example.com").await;
+    let (_, closed) = open(pool, &user, BROWSER).await;
+    let (_, live) = open(pool, &user, BROWSER).await;
+    Session::close(pool, closed.id).await.expect("closed");
+
+    let deleted = Session::delete_account(pool, user.id, closed.id)
+        .await
+        .expect("asked");
+    assert!(!deleted, "its session closed");
+    assert!(
+        Session::delete_account(pool, user.id, live.id)
+            .await
+            .expect("deleted")
+    );
+    assert!(
+        users::Model::find_by_email(&ctx.db, "deleted@example.com")
+            .await
+            .is_err(),
+        "the row gone"
+    );
+    assert_eq!(Session::count(pool, user.id).await.expect("counted"), 0);
+}
+
+/// A session opened is a sign-in recorded, in the same write.
+#[tokio::test]
+#[serial]
+async fn a_session_opened_records_its_sign_in() {
+    let boot = boot_test::<App>().await.expect("the app boots");
+    let ctx = &boot.app_context;
+    let pool = sql::pool(ctx);
+    let user = user(ctx, "recorded@example.com").await;
+    open(pool, &user, BROWSER).await;
+    let recorded = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!: i64" FROM auth_events WHERE user_id = ?"#,
+        user.id
+    )
+    .fetch_one(pool)
+    .await
+    .expect("counted");
+    assert_eq!(recorded, 1);
+}
+
 /// A password through the mailed link uses its token up in the same write:
 /// a token that isn't the account's sets nothing and ends nothing; the
 /// right one ends every session and can't be used twice.

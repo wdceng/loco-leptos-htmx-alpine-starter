@@ -1394,6 +1394,27 @@ fn the_sign_in_and_its_code_have_their_own_buckets(
     );
 }
 
+/// The site's one mail bucket (`rate_limit.mail`), by value in every env:
+/// a hundred mails to unverified addresses at once, then one a minute;
+/// development and the browser tests one a second.
+#[rstest]
+#[case::development(Environment::Development, (100, 1))]
+#[case::test_env(Environment::Test, (100, 60))]
+#[case::staging(staging(), (100, 60))]
+#[case::dev_server(dev_server(), (100, 60))]
+#[case::production(Environment::Production, (100, 60))]
+#[case::e2e(e2e(), (100, 1))]
+fn the_sites_mail_has_one_bucket(#[case] env: Environment, #[case] mail: (u32, u64)) {
+    let limits = Settings::from_config(&load(&env))
+        .expect("settings")
+        .rate_limit;
+    assert_eq!(
+        (limits.mail.burst, limits.mail.per_second),
+        mail,
+        "{env}: rate_limit.mail (burst, per_second)"
+    );
+}
+
 /// The app's start page (src-tauri/offline/start.js) asks `SITE` for
 /// `/up`, which the app's CSP allows only to `connect-src`
 /// (src-tauri/tauri.conf.json): one address in two places. Apart, the start

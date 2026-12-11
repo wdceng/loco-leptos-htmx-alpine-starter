@@ -9,6 +9,7 @@ mod m20261104_140000_user_avatars;
 mod m20261104_150000_sign_ins;
 mod m20261104_160000_auth_events;
 mod m20261205_120000_lookup_indexes;
+mod m20261211_120000_token_indexes;
 
 pub struct Migrator;
 
@@ -24,6 +25,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261104_150000_sign_ins::Migration),
             Box::new(m20261104_160000_auth_events::Migration),
             Box::new(m20261205_120000_lookup_indexes::Migration),
+            Box::new(m20261211_120000_token_indexes::Migration),
             // inject-above (do not remove this comment)
         ]
     }

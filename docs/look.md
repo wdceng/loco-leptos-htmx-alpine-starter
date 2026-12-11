@@ -32,7 +32,7 @@ One scale, lowest first. Every `z-` in the code is one of these.
 |---|---|---|
 | A dialog over the page | `Dialog`, `DialogCancel`, opened by `opens` | A modal `<dialog>`: the page under it inert, the focus on Cancel; Escape, a press outside and Cancel close it |
 | The main button of a step that can't be undone | `DANGER_BUTTON` (`src/views/layout.rs`) | `BUTTON`'s shape in the danger colour, all three buttons from one shape |
-| A button that leaves without doing the step | `QUIET_BUTTON` (`src/views/layout.rs`) | A dialog's Cancel |
+| A secondary button | `QUIET_BUTTON` (`src/views/layout.rs`) | A dialog's Cancel, the code page's "Mail me a new code"; a submit one takes the busy look |
 | A part folded under its heading | `Fold` | The native `<details>` |
 | A count beside what it counts | `Badge` | The number to the eye, the number and its words to a screen reader |
 
