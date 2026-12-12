@@ -2471,6 +2471,36 @@ fn a_carried_line_comes_from_a_green_run_alone() {
     assert!(!npm_ran.exists(), "a carry ran tests");
 }
 
+/// A lane sent TERM runs its cleanup (`stop`, the EXIT trap): bash runs no
+/// EXIT trap on a signal it does not trap, which left the site, the driver
+/// and the tests running (the review of 2026-12-11). The lane's own two
+/// trap lines, around a stand-in `stop`, while the lane waits on its tests.
+#[test]
+fn a_lane_sent_term_runs_its_cleanup() {
+    let script = read("e2e/run.sh");
+    let traps: Vec<&str> = script
+        .lines()
+        .skip_while(|line| *line != "trap stop EXIT")
+        .filter(|line| line.starts_with("trap "))
+        .take(2)
+        .collect();
+    assert_eq!(
+        traps,
+        ["trap stop EXIT", "trap 'exit 143' INT TERM"],
+        "the lane's cleanup trap and its signals' trap"
+    );
+    let said = run(
+        &format!(
+            "stop() {{ kill \"$tests\"; echo cleaned; }}\n{}\n(sleep 1; kill -TERM $$) >/dev/null 2>&1 &\nsleep 30 >/dev/null 2>&1 &\ntests=$!\nwait \"$tests\"\necho went on",
+            traps.join("\n")
+        ),
+        &[],
+        &[],
+    );
+    assert_eq!(said.status.code(), Some(143), "{}", stderr(&said));
+    assert_eq!(stdout(&said).trim(), "cleaned");
+}
+
 /// A TERM in the middle of a run stops its step before the lock goes,
 /// never left running beside the next run, and leaves the hash unmarked
 /// (exit 130; the review of 2026-12-11).

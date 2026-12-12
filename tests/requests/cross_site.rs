@@ -48,6 +48,36 @@ async fn an_old_browsers_post_is_refused_by_its_origin() {
     .await;
 }
 
+/// `settings.rate_limit.burst` in `config/test.yaml`, the site-wide bucket.
+const BURST: u32 = 20;
+
+/// A refused cross-site post spends a token of the site-wide bucket: the
+/// refusal is inside the limiter (src/app.rs), so a page another site
+/// sends posting in a loop is slowed like any other.
+#[tokio::test]
+#[serial]
+async fn a_refused_cross_site_post_spends_a_token() {
+    request::<App, _, _>(|request, _ctx| async move {
+        for attempt in 0..BURST {
+            let res = request
+                .post("/forgot")
+                .add_header("sec-fetch-site", "cross-site")
+                .form(&forgot())
+                .await;
+            assert_eq!(res.status_code(), 403, "post {attempt}");
+        }
+        let res = request
+            .post("/forgot")
+            .add_header("sec-fetch-site", "cross-site")
+            .form(&forgot())
+            .await;
+        assert_eq!(res.status_code(), 429, "the refusals spent no token");
+        let res = request.get("/robots.txt").await;
+        assert_eq!(res.status_code(), 429, "the site-wide bucket not spent");
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 async fn the_browsers_word_wins_and_no_header_passes() {
