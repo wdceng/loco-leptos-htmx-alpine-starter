@@ -1,4 +1,8 @@
-use app::app::App;
+use app::{
+    app::{App, stored},
+    middleware::rate_limit::MailLimit,
+    models::users,
+};
 use axum::http::HeaderValue;
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
@@ -214,6 +218,53 @@ async fn the_code_has_its_own_bucket() {
             res.status_code(),
             429,
             "the sign-in spent the code's bucket"
+        );
+    })
+    .await;
+}
+
+/// The site's one mail bucket (`settings.rate_limit.mail`,
+/// `rate_limit::mail_allowed`), emptied: a sign-up still makes its account
+/// and answers as ever, but its welcome is held and no link written; a
+/// forgotten password's and a new welcome's mail to that unverified
+/// address are held too.
+#[tokio::test]
+#[serial]
+async fn an_empty_mail_bucket_holds_the_mails_to_unverified_addresses() {
+    request::<App, _, _>(|request, ctx| async move {
+        let Ok(MailLimit(Some(bucket))) = stored::<MailLimit>(&ctx) else {
+            panic!("no mail bucket: the limiter is on in config/test.yaml");
+        };
+        while bucket.check().is_ok() {}
+
+        let email = "held@example.com";
+        let sign_up = serde_json::json!({ "name": "held", "email": email, "password": "12341234" });
+        let res = request.post("/register").form(&sign_up).await;
+        assert_eq!(res.status_code(), 200);
+        assert!(res.text().contains("Check your mail"));
+        for path in ["/forgot", "/verify/resend"] {
+            let res = request
+                .post(path)
+                .form(&serde_json::json!({ "email": email }))
+                .await;
+            assert_eq!(res.status_code(), 200, "{path}");
+        }
+
+        let user = users::Model::find_by_email(&ctx.db, email)
+            .await
+            .expect("the account made");
+        assert!(
+            user.email_verification_token.is_none(),
+            "a welcome link written that was never mailed"
+        );
+        assert!(
+            user.reset_token.is_none(),
+            "a reset link written that was never mailed"
+        );
+        assert_eq!(
+            ctx.mailer.expect("stub mailer").deliveries().count,
+            0,
+            "a mail went past the empty bucket"
         );
     })
     .await;
